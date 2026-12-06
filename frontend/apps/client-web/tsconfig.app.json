@@ -1,0 +1,18 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "../../node_modules/.tmp/client-web.app.tsbuildinfo",
+    "lib": ["ES2023", "DOM"],
+    "module": "esnext",
+    "types": ["vite/client"],
+    "allowArbitraryExtensions": true,
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "paths": {
+      "@/*": ["./src/*"],
+      // JustValidate 4.3 cung cấp kiểu dữ liệu nhưng thiếu mục types trong exports.
+      "just-validate": ["../../node_modules/just-validate/dist/main.d.ts"]
+    }
+  },
+  "include": ["src"]
+}

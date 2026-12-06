@@ -1,0 +1,830 @@
+{
+  "studentName": "Đỗ Minh Quân",
+  "status": "Đang theo học",
+  "goal": "Mục tiêu: LC 395, RC 355, tổng 750/990",
+  "courseDetails": [
+    [
+      "Khóa học",
+      "SUBMARINE TOEIC 700+"
+    ],
+    [
+      "Lớp",
+      "EC-S01"
+    ],
+    [
+      "Giảng viên",
+      "Cô Lan Hương"
+    ],
+    [
+      "Cơ sở",
+      "Cơ sở 1 – Hà Đông"
+    ],
+    [
+      "Lịch học",
+      "Thứ 3, Thứ 5, Thứ 7, 19:30 – 21:30"
+    ],
+    [
+      "Khai giảng",
+      "5/11/2026"
+    ]
+  ],
+  "dashboard": [
+    [
+      "Điểm đầu vào và lộ trình",
+      "550/750",
+      "Đầu vào 550, mục tiêu 750"
+    ],
+    [
+      "Hoàn thành bài tập",
+      "3/4",
+      "Đạt 2, chưa đạt 0, còn thiếu 0"
+    ],
+    [
+      "Chuyên cần",
+      "13 buổi",
+      "Nghỉ 1, muộn 1"
+    ],
+    [
+      "Kết quả thi",
+      "Mid 665",
+      "Final: chưa có. Mục tiêu 750"
+    ]
+  ],
+  "totals": [
+    4,
+    3,
+    2,
+    0,
+    0
+  ],
+  "attendanceTotals": [
+    24,
+    13,
+    1,
+    1
+  ],
+  "assignments": [
+    {
+      "code": "BTVN04",
+      "title": "Part 1 + Part 2 nâng cao & Lesson 1: Cấu trúc câu, Động từ",
+      "status": "todo",
+      "driveLink": "",
+      "paragraphs": [
+        {
+          "kind": "notice",
+          "runs": [
+            {
+              "text": " 1. CÁC BẠN LẦN ĐẦU HỌC TẠI ENGLISH CENTER BẮT BUỘC phải xem video trước khi làm BTVN: ",
+              "style": "text"
+            },
+            {
+              "text": "Hướng dẫn sử dụng Trang QLLH và Nộp BTVN",
+              "style": "resource"
+            },
+            {
+              "text": " ",
+              "style": "text"
+            },
+            {
+              "text": "– 10 phút",
+              "style": "text"
+            },
+            {
+              "text": " ",
+              "style": "text"
+            }
+          ]
+        },
+        {
+          "kind": "notice",
+          "runs": [
+            {
+              "text": " 2. 100% Học viên tải ",
+              "style": "text"
+            },
+            {
+              "text": "Giáo trình, tài liệu Submarine",
+              "style": "resource"
+            },
+            {
+              "text": " ",
+              "style": "text"
+            },
+            {
+              "text": "(PDF giáo trình, file âm thanh, đáp án)",
+              "style": "text"
+            },
+            {
+              "text": " về máy tính cá nhân và giải nén. ",
+              "style": "text"
+            }
+          ]
+        },
+        {
+          "kind": "heading",
+          "runs": [
+            {
+              "text": "I. LC (105 phút)",
+              "style": "text"
+            }
+          ]
+        },
+        {
+          "kind": "task",
+          "runs": [
+            {
+              "text": " ",
+              "style": "text"
+            },
+            {
+              "text": "1.",
+              "style": "bold"
+            },
+            {
+              "text": " ",
+              "style": "text"
+            },
+            {
+              "text": "Nộp ảnh chụp sau khi nghe Video hướng dẫn",
+              "style": "bold"
+            },
+            {
+              "text": " ",
+              "style": "text"
+            },
+            {
+              "text": "Part 1 nâng cao",
+              "style": "resource"
+            },
+            {
+              "text": " + ",
+              "style": "text"
+            },
+            {
+              "text": "Part 2 nâng cao",
+              "style": "resource"
+            },
+            {
+              "text": " và ghi chép lại nội dung quan trọng vào vở – 30 phút ",
+              "style": "text"
+            }
+          ]
+        },
+        {
+          "kind": "task",
+          "runs": [
+            {
+              "text": " ",
+              "style": "text"
+            },
+            {
+              "text": "2.",
+              "style": "bold"
+            },
+            {
+              "text": " ",
+              "style": "text"
+            },
+            {
+              "text": "Nộp ảnh chụp bài Làm + Chữa",
+              "style": "bold"
+            },
+            {
+              "text": " ",
+              "style": "text"
+            },
+            {
+              "text": "Part 1 + Part 2 (BTVN 1)",
+              "style": "resource"
+            },
+            {
+              "text": " ",
+              "style": "text"
+            }
+          ]
+        },
+        {
+          "kind": "step",
+          "runs": [
+            {
+              "text": "- Bước 1 - Làm bài:",
+              "style": "bold"
+            },
+            {
+              "text": " Nghe 1 lần, chọn đáp án -> đếm số câu đúng và điền điểm vào Sheet Theo dõi bài tập",
+              "style": "text"
+            }
+          ]
+        },
+        {
+          "kind": "step",
+          "runs": [
+            {
+              "text": "- Bước 2 - Chữa bài (Áp dụng với tối thiểu 10 câu sai/khó):",
+              "style": "bold"
+            },
+            {
+              "text": " Vào ",
+              "style": "text"
+            },
+            {
+              "text": "Bộ video chữa chi tiết",
+              "style": "resource"
+            },
+            {
+              "text": ", xem video giải thích chi tiết đồng thời mở phần đáp án cuối sách để:",
+              "style": "text"
+            }
+          ]
+        },
+        {
+          "kind": "step",
+          "runs": [
+            {
+              "text": "+ Tra phiên âm và dịch nghĩa từ mới của toàn bộ câu hỏi & đáp án",
+              "style": "text"
+            }
+          ]
+        },
+        {
+          "kind": "step",
+          "runs": [
+            {
+              "text": "+ Part 1: Gạch từ khóa sai nằm trong 3 đáp án sai (sai chủ thể/ bối cảnh/ hành động/ trang phục/ yếu tố khác)",
+              "style": "text"
+            }
+          ]
+        },
+        {
+          "kind": "step",
+          "runs": [
+            {
+              "text": "+ Part 2: Highlight từ khóa ở câu hỏi và dịch ngắn gọn câu hỏi. Phân tích đáp án: đáp đúng là trả lời trực tiếp/ gián tiếp, đáp án sai trả lời cho câu hỏi gì?",
+              "style": "text"
+            }
+          ]
+        },
+        {
+          "kind": "task",
+          "runs": [
+            {
+              "text": " ",
+              "style": "text"
+            },
+            {
+              "text": "3.",
+              "style": "bold"
+            },
+            {
+              "text": " ",
+              "style": "text"
+            },
+            {
+              "text": "Nộp video Nghe - nhắc lại tiếng Anh - dịch nghĩa sang tiếng Việt cả câu hỏi và 3 đáp án, áp dụng với 10 câu (7, 8, 9, 11, 15, 17, 20, 24, 28, 31)",
+              "style": "bold"
+            },
+            {
+              "text": " ",
+              "style": "text"
+            }
+          ]
+        },
+        {
+          "kind": "step",
+          "runs": [
+            {
+              "text": "- Bước 1 - Luyện tập:",
+              "style": "text"
+            }
+          ]
+        },
+        {
+          "kind": "step",
+          "runs": [
+            {
+              "text": "+ TEXT: Bật file nghe và nhắc lại từng câu có nhìn text (tối thiểu 5 lần/ câu) cho tới khi trôi chảy",
+              "style": "text"
+            }
+          ]
+        },
+        {
+          "kind": "step",
+          "runs": [
+            {
+              "text": "+ NO TEXT: Bật file nghe và nhắc lại từng câu KHÔNG nhìn text (tối thiểu 5 lần/ câu) cho tới khi trôi chảy",
+              "style": "text"
+            }
+          ]
+        },
+        {
+          "kind": "step",
+          "runs": [
+            {
+              "text": "- Bước 2 - Quay video:",
+              "style": "bold"
+            },
+            {
+              "text": " Quay video nghe, nhắc lại và dịch nghĩa từng câu (đảm bảo tiêu chí: 1 HƠI, NHẮC LẠI TIẾNG ANH & DỊCH TIẾNG VIỆT, KHÔNG NHÌN GIẤY)",
+              "style": "text"
+            }
+          ]
+        },
+        {
+          "kind": "heading",
+          "runs": [
+            {
+              "text": "II. RC (90 phút)",
+              "style": "text"
+            }
+          ]
+        },
+        {
+          "kind": "task",
+          "runs": [
+            {
+              "text": " ",
+              "style": "text"
+            },
+            {
+              "text": "1.",
+              "style": "bold"
+            },
+            {
+              "text": " ",
+              "style": "text"
+            },
+            {
+              "text": "Nộp ảnh chụp sau khi nghe lý thuyết",
+              "style": "bold"
+            },
+            {
+              "text": " ",
+              "style": "text"
+            },
+            {
+              "text": "Lesson 1: Cấu trúc câu, Động từ",
+              "style": "resource"
+            },
+            {
+              "text": " và ghi chép lại nội dung quan trọng vào vở – 30 phút ",
+              "style": "text"
+            }
+          ]
+        },
+        {
+          "kind": "task",
+          "runs": [
+            {
+              "text": " ",
+              "style": "text"
+            },
+            {
+              "text": "2.",
+              "style": "bold"
+            },
+            {
+              "text": " ",
+              "style": "text"
+            },
+            {
+              "text": "Nộp ảnh chụp bài Làm + Chữa",
+              "style": "bold"
+            },
+            {
+              "text": " ",
+              "style": "text"
+            },
+            {
+              "text": "20 câu Bài tập thực hành trong Lesson 1 - Reading",
+              "style": "resource"
+            },
+            {
+              "text": " (Học viên có thể in tài liệu để làm hoặc chép ra vở hoặc dùng bản ",
+              "style": "text"
+            },
+            {
+              "text": "PDF",
+              "style": "resource"
+            },
+            {
+              "text": ") ",
+              "style": "text"
+            }
+          ]
+        },
+        {
+          "kind": "step",
+          "runs": [
+            {
+              "text": "- Bước 1 - Làm bài:",
+              "style": "bold"
+            },
+            {
+              "text": " Chọn đáp án trong thời gian tối đa 20 phút, không sử dụng từ điển hay công cụ hỗ trợ -> đếm số câu đúng và điền điểm vào Sheet Theo dõi bài tập – 20 phút",
+              "style": "text"
+            }
+          ]
+        },
+        {
+          "kind": "step",
+          "runs": [
+            {
+              "text": "- Bước 2 - Chữa bài:",
+              "style": "bold"
+            },
+            {
+              "text": " Vào ",
+              "style": "text"
+            },
+            {
+              "text": "Bộ video chữa chi tiết",
+              "style": "resource"
+            },
+            {
+              "text": ", xem video giải thích chi tiết và chữa theo + ghi chú vào giáo trình – 40 phút",
+              "style": "text"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "BTVN03",
+      "title": "",
+      "status": "submitted",
+      "driveLink": "https://drive.google.com/drive/folders/english-center-btvn03-dominhquan",
+      "paragraphs": [
+        {
+          "kind": "heading",
+          "runs": [
+            {
+              "text": "I. LC (35 phút)",
+              "style": "text"
+            }
+          ]
+        },
+        {
+          "kind": "task",
+          "runs": [
+            {
+              "text": " Nộp ảnh chụp bài Làm + Chữa Part 1, 2 trong ",
+              "style": "text"
+            },
+            {
+              "text": "Lesson 1 - Listening",
+              "style": "resource"
+            },
+            {
+              "text": " ",
+              "style": "text"
+            }
+          ]
+        },
+        {
+          "kind": "step",
+          "runs": [
+            {
+              "text": "- Bước 1 - Làm bài:",
+              "style": "bold"
+            },
+            {
+              "text": " Nghe 1 lần, chọn đáp án -> đếm số câu đúng và điền điểm vào Sheet Theo dõi bài tập",
+              "style": "text"
+            }
+          ]
+        },
+        {
+          "kind": "step",
+          "runs": [
+            {
+              "text": "- Bước 2 - Chữa bài (Áp dụng với tối thiểu 10 câu sai/khó):",
+              "style": "bold"
+            },
+            {
+              "text": " Vào Tập tin của Khóa học trên Canvas LMS, xem video giải thích chi tiết đồng thời mở phần đáp án cuối sách để:",
+              "style": "text"
+            }
+          ]
+        },
+        {
+          "kind": "step",
+          "runs": [
+            {
+              "text": "+ Tra phiên âm và dịch nghĩa từ mới của toàn bộ câu hỏi & đáp án",
+              "style": "text"
+            }
+          ]
+        },
+        {
+          "kind": "step",
+          "runs": [
+            {
+              "text": "+ Part 1: Gạch từ khóa sai nằm trong 3 đáp án sai (sai chủ thể/ bối cảnh/ hành động/ trang phục/ yếu tố khác)",
+              "style": "text"
+            }
+          ]
+        },
+        {
+          "kind": "step",
+          "runs": [
+            {
+              "text": "+ Part 2: Highlight từ khóa ở câu hỏi và dịch ngắn gọn câu hỏi. Phân tích đáp án: đáp đúng là trả lời trực tiếp/ gián tiếp, đáp án sai trả lời cho câu hỏi gì?",
+              "style": "text"
+            }
+          ]
+        },
+        {
+          "kind": "heading",
+          "runs": [
+            {
+              "text": "II. RC (125 phút)",
+              "style": "text"
+            }
+          ]
+        },
+        {
+          "kind": "task",
+          "runs": [
+            {
+              "text": " ",
+              "style": "text"
+            },
+            {
+              "text": "1.",
+              "style": "bold"
+            },
+            {
+              "text": " ",
+              "style": "text"
+            },
+            {
+              "text": "Nộp ảnh chụp bài Chữa + Nộp video dịch",
+              "style": "bold"
+            },
+            {
+              "text": " ",
+              "style": "text"
+            },
+            {
+              "text": "30 câu Bài tập Chia Động từ (BTVN 1)",
+              "style": "resource"
+            },
+            {
+              "text": " ",
+              "style": "text"
+            }
+          ]
+        },
+        {
+          "kind": "step",
+          "runs": [
+            {
+              "text": "- Bước 1 - Chữa bài:",
+              "style": "bold"
+            },
+            {
+              "text": " Vào Tập tin của Khóa học trên Canvas LMS, xem video giải thích chi tiết và chữa theo + ghi chú vào giáo trình ",
+              "style": "text"
+            },
+            {
+              "text": "(Áp dụng với tối thiểu 15 câu sai/khó)",
+              "style": "bold"
+            },
+            {
+              "text": " – 30 phút",
+              "style": "text"
+            }
+          ]
+        },
+        {
+          "kind": "step",
+          "runs": [
+            {
+              "text": "- Bước 2 - Luyện dịch toàn bộ các câu",
+              "style": "bold"
+            },
+            {
+              "text": " – 30 phút",
+              "style": "text"
+            }
+          ]
+        },
+        {
+          "kind": "step",
+          "runs": [
+            {
+              "text": "- Bước 3 - Quay video dịch toàn bộ các câu.",
+              "style": "bold"
+            },
+            {
+              "text": " ",
+              "style": "text"
+            },
+            {
+              "text": "Lưu ý: Chỉ tay vào giáo trình bản PDF trắng (không take note)",
+              "style": "bold"
+            },
+            {
+              "text": " – 15 phút",
+              "style": "text"
+            }
+          ]
+        },
+        {
+          "kind": "task",
+          "runs": [
+            {
+              "text": " ",
+              "style": "text"
+            },
+            {
+              "text": "2.",
+              "style": "bold"
+            },
+            {
+              "text": " ",
+              "style": "text"
+            },
+            {
+              "text": "Nộp ảnh chụp sau khi nghe lý thuyết",
+              "style": "bold"
+            },
+            {
+              "text": " ",
+              "style": "text"
+            },
+            {
+              "text": "Lesson 2: Động từ đặc biệt: to V, Ving, PII",
+              "style": "resource"
+            },
+            {
+              "text": " và ghi chép lại nội dung quan trọng vào vở – 25 phút ",
+              "style": "text"
+            }
+          ]
+        },
+        {
+          "kind": "task",
+          "runs": [
+            {
+              "text": " ",
+              "style": "text"
+            },
+            {
+              "text": "3.",
+              "style": "bold"
+            },
+            {
+              "text": " ",
+              "style": "text"
+            },
+            {
+              "text": "Nộp ảnh chụp giáo trình phần làm",
+              "style": "bold"
+            },
+            {
+              "text": " ",
+              "style": "text"
+            },
+            {
+              "text": "20 câu Bài tập thực hành Động từ trong Lesson 2 - Reading",
+              "style": "resource"
+            },
+            {
+              "text": " ",
+              "style": "text"
+            }
+          ]
+        },
+        {
+          "kind": "step",
+          "runs": [
+            {
+              "text": "- Bước 1:",
+              "style": "bold"
+            },
+            {
+              "text": " Chọn đáp án trong thời gian tối đa 20 phút, không sử dụng từ điển hay công cụ hỗ trợ – 20 phút",
+              "style": "text"
+            }
+          ]
+        },
+        {
+          "kind": "step",
+          "runs": [
+            {
+              "text": "- Bước 2:",
+              "style": "bold"
+            },
+            {
+              "text": " Đếm số câu đúng và điền điểm vào Sheet Theo dõi bài tập – 5 phút",
+              "style": "text"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "BTVN02",
+      "title": "Bài tập buổi 2",
+      "status": "passed",
+      "driveLink": "",
+      "paragraphs": []
+    },
+    {
+      "code": "BTVN01",
+      "title": "Bài tập buổi 1",
+      "status": "passed",
+      "driveLink": "",
+      "paragraphs": []
+    }
+  ],
+  "attendance": [
+    [
+      "1",
+      "Thứ 5, 05/11",
+      "",
+      "Đúng giờ",
+      "—"
+    ],
+    [
+      "2",
+      "Thứ 7, 07/11",
+      "",
+      "Đúng giờ",
+      "—"
+    ],
+    [
+      "4",
+      "Thứ 4, 11/11",
+      "",
+      "Đúng giờ",
+      "—"
+    ],
+    [
+      "5",
+      "Thứ 6, 13/11",
+      "",
+      "Muộn",
+      "Đến muộn 10 phút do tắc đường, đã bổ sung bài ghi đầy đủ."
+    ],
+    [
+      "6",
+      "CN, 15/11",
+      "",
+      "Đúng giờ",
+      "—"
+    ],
+    [
+      "7",
+      "Thứ 3, 17/11",
+      "Buổi 07: Kỹ thuật đọc trước câu hỏi Part 3 & Đại từ",
+      "Đúng giờ",
+      "—"
+    ]
+  ],
+  "grades": [
+    {
+      "name": "Mid Test",
+      "values": [
+        4,
+        20,
+        29,
+        21,
+        74,
+        24,
+        11,
+        19,
+        15,
+        69,
+        370,
+        335,
+        705
+      ]
+    },
+    {
+      "name": "Final Test",
+      "values": [
+        5,
+        22,
+        32,
+        24,
+        83,
+        26,
+        12,
+        22,
+        18,
+        78,
+        420,
+        385,
+        805
+      ]
+    }
+  ],
+  "branches": [
+    "Cơ sở 1 – Hà Đông",
+    "Cơ sở 2 – Cầu Giấy",
+    "Cơ sở 3 – Hai Bà Trưng",
+    "Học trực tuyến (Online)"
+  ]
+}

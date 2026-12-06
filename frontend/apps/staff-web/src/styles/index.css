@@ -1,0 +1,19 @@
+@import 'tailwindcss';
+@import './workflow.css';
+@import './shell.css';
+@import './tables.css';
+@import './admin-actions.css';
+@source "../../../../packages/ui/src";
+
+.portal-frame:is([data-role='SALES'], [data-role='ACADEMIC'], [data-role='TEACHER']) .portal-page > .wf > h1 {
+  @apply sr-only;
+  margin: 0;
+}
+
+body {
+  font-family: var(--ec-font-sans);
+  background-color: var(--ec-staff-bg);
+  color: var(--ec-staff-text);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}

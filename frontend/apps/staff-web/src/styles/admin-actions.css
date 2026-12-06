@@ -1,0 +1,67 @@
+/* Account and course workflows define the common button surface in workflow.css. */
+.portal-frame[data-role='ADMIN'] {
+  & [data-action-variant='danger'],
+  & [data-result='incorrect'] {
+    color: var(--action-danger);
+    background: #fff3f2;
+    border-color: #e4baba;
+  }
+
+  & [data-result='correct'] {
+    background: #e3f5ec;
+    border-color: #77b095;
+    color: #195c3c;
+  }
+
+  & [data-action-variant='card'] {
+    display: block;
+    padding: 12px 16px;
+  }
+
+  & [data-action-variant='answer'] {
+    justify-content: flex-start;
+    text-align: left;
+  }
+
+  & [data-action-variant][aria-pressed='true']:not([data-result]) {
+    background: var(--tab-active);
+    border-color: #95b9d2;
+  }
+
+  & :is([data-action-variant], .wf-buttons button)[aria-label]:has(> svg:only-child) {
+    min-width: 36px;
+    padding: 7px;
+  }
+
+  & main [role='button']:focus-visible {
+    outline: 2px solid var(--portal-focus);
+    outline-offset: 3px;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    & :is([data-action-variant='danger'], [data-result='incorrect']):enabled:hover {
+      color: var(--action-danger);
+      border-color: #cd9193;
+      background: #fbe5e4;
+    }
+    & [data-result='correct']:enabled:hover {
+      background: #d4eedf;
+      color: #195c3c;
+      border-color: #65a584;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    & main :is(button:enabled, a[data-action-variant]):active {
+      transform: scale(.97);
+      transition: transform 120ms var(--portal-ease);
+    }
+  }
+
+  @media (pointer: coarse) {
+    & main :is(.wf button, .wf-tabs button, [data-action-variant]) {
+      min-height: 44px;
+      min-width: 44px;
+    }
+  }
+}

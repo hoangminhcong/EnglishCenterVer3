@@ -1,0 +1,313 @@
+:root {
+  --ec-font-sans: 'Be Vietnam Pro', 'Segoe UI', Arial, sans-serif;
+  --ec-staff-bg: #f5fafe;
+  --ec-staff-text: #243b53;
+  --portal-blue: #235e83;
+  --action-hover: #194965;
+  --action-surface: #eff6fa;
+  --action-ink: #214d67;
+  --action-border: #bfd3e0;
+  --action-danger: #a33436;
+  --portal-ink: #19354e;
+  --portal-secondary: #4b657a;
+  --portal-meta: #62788a;
+  --portal-rule: #d7e6f0;
+  --portal-paper: #fff;
+  --portal-inset: #f7fafd;
+  --portal-highlight: #e9f5fe;
+  --tab-surface: #eaf2f7;
+  --tab-active: #c3e2f5;
+  --tab-inactive-ink: #536d7d;
+  --portal-focus: #287fb9;
+  --portal-card: 0 1px 2px rgba(25, 57, 87, 0.04), 0 5px 16px -12px rgba(25, 57, 87, 0.2);
+  --portal-lift: 0 1px 2px rgba(25, 57, 87, 0.1), 0 10px 32px -14px rgba(25, 57, 87, 0.26);
+  --portal-ease: cubic-bezier(0.23, 1, 0.32, 1);
+  --portal-menu-time: 170ms;
+}
+.portal-frame,
+.login-stage {
+  font-variant-numeric: tabular-nums;
+}
+.portal-frame header.sticky {
+  background: rgb(255 255 255 / 96%);
+  box-shadow: 0 1px 8px #143b5d06;
+}
+.portal-frame aside nav {
+  scrollbar-width: thin;
+  scrollbar-color: #d3e2ec transparent;
+}
+.portal-frame aside nav a[aria-current='page'] {
+  box-shadow: inset 2px 0 0 #2878b8;
+}
+.portal-frame main,
+.portal-page {
+  min-width: 0;
+}
+.portal-frame a,
+.portal-frame button {
+  -webkit-tap-highlight-color: transparent;
+}
+.portal-frame :is(a, button):focus-visible,
+.login-stage :focus-visible {
+  outline: 2px solid var(--portal-focus);
+  outline-offset: 3px;
+}
+.portal-frame button:enabled,
+.login-stage button:enabled {
+  cursor: pointer;
+}
+.portal-frame :is(button, a)[class*='transition'] {
+  transition-property: background-color, color, box-shadow, transform;
+  transition-duration: 150ms;
+}
+.portal-frame button:active:enabled,
+.login-stage button:active:enabled {
+  transform: scale(0.98);
+}
+.portal-page {
+  animation: portal-reveal 220ms var(--portal-ease);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:has(.portal-frame) { view-transition-name: none; }
+  .portal-page { view-transition-name: staff-content; }
+  :root:active-view-transition .portal-page { animation: none; }
+  ::view-transition-group(staff-content) { animation-duration: 200ms; }
+  ::view-transition-old(staff-content) { animation: staff-depart 130ms ease-out both; }
+  ::view-transition-new(staff-content) { animation: portal-reveal 200ms var(--portal-ease) both; }
+}
+@keyframes staff-depart {
+  to { opacity: 0; transform: translateY(-3px); }
+}
+.portal-popover {
+  transform-origin: top right;
+  transition: opacity var(--portal-menu-time) ease-out, transform var(--portal-menu-time) var(--portal-ease),
+    display var(--portal-menu-time) allow-discrete;
+}
+.portal-popover[hidden] {
+  display: none;
+  opacity: 0;
+  transform: translateY(-4px) scale(.97);
+  pointer-events: none;
+}
+@starting-style {
+  .portal-popover:not([hidden]) { opacity: 0; transform: translateY(-4px) scale(.97); }
+}
+.menu-chevron, .sidebar-chevron {
+  transition: rotate var(--portal-menu-time) var(--portal-ease);
+}
+[aria-expanded='true'] > .menu-chevron { rotate: 180deg; }
+[aria-expanded='true'] > .sidebar-chevron { rotate: 90deg; }
+.sidebar-disclosure {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 210ms var(--portal-ease), opacity 150ms ease-out;
+}
+.sidebar-disclosure[data-open='false'] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+.sidebar-children {
+  min-height: 0;
+  overflow: hidden;
+}
+.sidebar-disclosure[data-open='true'] .sidebar-children:focus-within {
+  overflow: visible;
+}
+.mobile-drawer {
+  animation: portal-drawer 0.21s var(--portal-ease);
+}
+@keyframes portal-reveal {
+  from {
+    opacity: 0.6;
+    transform: translateY(7px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes portal-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-3px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes portal-drawer {
+  from {
+    transform: translateX(-100%);
+  }
+}
+@media (max-width: 639px) {
+  .portal-frame header.sticky {
+    height: 56px;
+  }
+}
+.login-stage {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: 20px;
+  background: radial-gradient(ellipse at 20% 0%, #e2f0fa, transparent 60%), var(--ec-staff-bg);
+}
+.login-card {
+  width: min(100%, 430px);
+  padding: clamp(24px, 5vw, 36px);
+  background: white;
+  border: 1px solid var(--portal-rule);
+  border-radius: 18px;
+  box-shadow: var(--portal-lift);
+  animation: portal-reveal 0.22s var(--portal-ease);
+}
+.login-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--portal-blue);
+  font-weight: 800;
+  margin-bottom: 24px;
+}
+.login-card form {
+  display: grid;
+  gap: 16px;
+}
+/* Shared by the workflow forms, Admin controls and account menus. */
+:is(.portal-frame, .portal-dialog) select,
+:is(.portal-frame, .portal-dialog) option {
+  font-weight: 600;
+}
+:is(.portal-frame, .portal-dialog) option:checked {
+  font-weight: 700;
+  color: #194f76;
+}
+:where(.portal-frame, .portal-dialog) select:enabled,
+.portal-frame button[aria-expanded] {
+  cursor: pointer;
+  transition:
+    transform 150ms var(--portal-ease),
+    box-shadow 150ms,
+    border-color 150ms,
+    background-color 150ms;
+}
+:where(.portal-frame, .portal-dialog) select:enabled:hover {
+  border-color: #97bbd5;
+}
+:where(.portal-frame, .portal-dialog) select:enabled:open {
+  border-color: var(--portal-focus);
+  box-shadow: 0 0 0 3px #287fb91c;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .portal-frame
+    :is(
+      .wf-tabs button,
+      .registration-steps button,
+      .part-tab,
+      button[aria-expanded]
+    ):active:enabled,
+  :where(.portal-frame, .portal-dialog) select:active:enabled {
+    transform: translateY(1px) scale(0.98);
+    box-shadow: inset 0 2px 5px #123c602e;
+    transition-duration: 70ms;
+  }
+}
+@supports (appearance: base-select) {
+  @media (pointer: fine) {
+    :is(.portal-frame, .portal-dialog) select:not([multiple], [size]),
+    :is(.portal-frame, .portal-dialog) select:not([multiple], [size])::picker(select) {
+      appearance: base-select;
+    }
+    :is(.portal-frame, .portal-dialog) select::picker(select) {
+      margin-block: 4px;
+      border: 1px solid var(--portal-rule);
+      border-radius: 12px;
+      padding: 4px;
+      max-height: min(40dvh, 340px);
+      background: var(--portal-paper);
+      color: var(--portal-ink);
+      box-shadow: var(--portal-lift);
+      font: 600 14px/1.4 var(--ec-font-sans);
+      text-transform: none;
+      letter-spacing: normal;
+      transform-origin: center top;
+      opacity: 0;
+      transform: translateY(-3px) scale(.985);
+      transition: opacity var(--portal-menu-time) ease-out, transform var(--portal-menu-time) var(--portal-ease),
+        overlay var(--portal-menu-time) allow-discrete, display var(--portal-menu-time) allow-discrete;
+    }
+    :is(.portal-frame, .portal-dialog) select:open::picker(select) {
+      opacity: 1;
+      transform: none;
+    }
+    @starting-style {
+      :is(.portal-frame, .portal-dialog) select:open::picker(select) {
+        opacity: 0;
+        transform: translateY(-3px) scale(.985);
+      }
+    }
+    :is(.portal-frame, .portal-dialog) select option {
+      padding: 8px 10px;
+      border-radius: 8px;
+    }
+    :is(.portal-frame, .portal-dialog) select option:is(:checked, :focus-visible, :hover) {
+      background: var(--portal-highlight);
+      color: var(--portal-blue);
+    }
+    :is(.portal-frame, .portal-dialog) select option:checked {
+      background: var(--tab-active);
+      color: #194f76;
+    }
+    :is(.portal-frame, .portal-dialog) select::picker-icon {
+      color: var(--portal-meta);
+      align-self: center;
+      transition: rotate var(--portal-menu-time) var(--portal-ease);
+    }
+    :is(.portal-frame, .portal-dialog) select:open::picker-icon { rotate: 180deg; }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) {
+    animation: none !important;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .tab-panel,
+  .sidebar-children,
+  :is(.portal-frame, .portal-dialog) select::picker(select),
+  :is(.portal-frame, .portal-dialog) select::picker-icon {
+    animation: none;
+    transition: none;
+  }
+  .portal-frame button:active:enabled,
+  .login-stage button:active:enabled {
+    transform: none;
+  }
+}
+.portal-dialog {
+  width: min(92vw, 100%);
+  margin: auto;
+  padding: clamp(16px, 3vw, 24px);
+  max-height: 90dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--portal-rule);
+  border-radius: 16px;
+  background: white;
+  color: var(--portal-ink);
+  box-shadow: 0 18px 64px -16px #12294459;
+}
+.portal-dialog[open] {
+  animation: portal-pop 0.2s var(--portal-ease);
+}
+.portal-dialog::backdrop {
+  background: rgb(25 42 62 / 32%);
+  backdrop-filter: blur(2px);
+}

@@ -1,0 +1,86 @@
+.staff-table-frame {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  border: 1px solid #c6d9e6;
+  border-radius: 15px;
+  background: #fff;
+  box-shadow: 0 2px 4px #17385309, 0 12px 28px -18px #1b486c52;
+  scrollbar-width: thin;
+  scrollbar-color: #8eaec4 #edf4f8;
+}
+.staff-table-frame:focus-visible {
+  outline: 2px solid var(--portal-focus);
+  outline-offset: 2px;
+}
+.staff-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  color: #203d54;
+  font-size: .875rem;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  text-align: start;
+}
+.staff-table thead {
+  color: #213f55;
+  background: #d9eaf5;
+}
+.staff-table th {
+  position: relative;
+  padding: 13px 16px;
+  box-shadow: inset 0 1px #ffffff85, inset 0 -1px #bfd4e2;
+  font-size: .8125rem;
+  font-weight: 750;
+  line-height: 1.4;
+  vertical-align: middle;
+  text-align: inherit;
+  text-wrap: balance;
+}
+.staff-table th + th::before {
+  content: '';
+  position: absolute;
+  inset: 28% auto 28% 0;
+  width: 1px;
+  background: #aec9db;
+}
+.staff-table th.text-right { text-align: right; }
+.staff-table th.text-center { text-align: center; }
+.staff-table td {
+  padding: 13px 16px;
+  vertical-align: middle;
+  border-bottom: 1px solid #dce7ee;
+}
+.staff-table tbody tr {
+  background-color: #fff;
+  transition: background-color 145ms ease-out;
+}
+.staff-table tbody tr:nth-child(even) { background-color: #f5f9fc; }
+.staff-table tbody tr:last-child td { border-bottom: 0; }
+.staff-table td:first-child:not([colspan]) { font-weight: 700; }
+@media (hover: hover) {
+  .staff-table tbody tr:hover { background-color: #eaf4fb; }
+}
+.staff-table tbody tr:focus-within { background-color: #eaf4fb; }
+.staff-table tbody tr[data-selected='true'] { background-color: #daeeff; }
+.staff-table .table-number { text-align: right; }
+.staff-table .table-code {
+  display: inline-block;
+  padding: 2px 8px;
+  border: 1px solid #c3d9e8;
+  border-radius: 6px;
+  color: #174e71;
+  background: #eef6fb;
+  font: 700 .82rem/1.5 ui-monospace, Consolas, monospace;
+  white-space: nowrap;
+}
+.staff-table .table-muted { color: #536b7b; font-weight: 450; }
+.staff-table time { white-space: nowrap; }
+@media (max-width: 640px) {
+  .staff-table :is(th, td) { padding: 10px 12px; }
+  .staff-table { font-size: .8125rem; }
+  .staff-table th { font-size: .78rem; }
+}

@@ -1,0 +1,708 @@
+.wf {
+  color: var(--portal-ink);
+  font-size: 14px;
+}
+.wf h1 {
+  font-size: clamp(22px, 2.2vw, 28px);
+  line-height: 1.24;
+  font-weight: 750;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+.wf > h1,
+.login-card h1 {
+  margin-bottom: 20px;
+}
+.wf h2 {
+  font-size: 18px;
+  letter-spacing: -0.02em;
+  line-height: 1.4;
+  font-weight: 700;
+  margin: 20px 0 12px;
+}
+.wf > h1 + .wf-bar {
+  margin-top: 0;
+}
+.wf-tabs,
+.wf-bar,
+.wf-actions,
+.wf-buttons,
+.wf-pagination,
+.wf-section-head,
+.comment-cell,
+.registration-steps,
+.attendance-options,
+.agenda-date {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.wf-tabs {
+  display: inline-block;
+  max-width: 100%;
+  overflow-x: auto;
+  vertical-align: top;
+  margin: 0 0 16px;
+  padding: 4px;
+  border: 1px solid #c8dbe9;
+  border-radius: 24px;
+  background: var(--tab-surface);
+  box-shadow: inset 0 1px 3px #163f6010;
+  scrollbar-width: thin;
+}
+.wf-tab-track {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: repeat(var(--tab-count), minmax(max-content, 1fr));
+  width: max-content;
+}
+.wf-tab-track::before,
+.registration-steps::before,
+.placement-steps::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  grid-area: 1 / 1 / 2 / 2;
+  inset: 0;
+  border: 1px solid #a9c9df;
+  border-radius: 999px;
+  background: var(--tab-active);
+  box-shadow: inset 0 1px #ffffff8c, 0 1px 3px #254f711b;
+  pointer-events: none;
+  transform: translateX(calc(var(--tab-index) * 100%));
+  transition: transform 260ms cubic-bezier(.22, 1, .36, 1);
+}
+.wf button,
+.wf-tabs button,
+.portal-frame[data-role='ADMIN'] [data-action-variant],
+.wf .wf-link,
+.wf .access-link {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  color: var(--action-ink);
+  background: var(--action-surface);
+  border: 1px solid var(--action-border);
+  border-radius: 8px;
+  font-weight: 600;
+  line-height: 1.35;
+  font-size: 13px;
+  padding: 7px 12px;
+  transition:
+    background-color 0.14s,
+    box-shadow 0.14s,
+    transform 0.14s var(--portal-ease);
+}
+.wf button.primary,
+.portal-frame[data-role='ADMIN'] :is([data-action-variant='primary'], [data-action-variant='cta'], [data-action-variant][aria-current='page']) {
+  color: white;
+  background: var(--portal-blue);
+  border-color: var(--portal-blue);
+  box-shadow:
+    inset 0 1px 0 #ffffff26,
+    0 2px 5px #164a781a;
+}
+@media (hover: hover) and (pointer: fine) {
+  .wf button:enabled:hover,
+  .wf .access-link:hover,
+  .portal-frame[data-role='ADMIN'] [data-action-variant]:not(:disabled):hover {
+    background: var(--portal-highlight);
+    color: var(--portal-blue);
+    border-color: #acceea;
+  }
+  .wf button.primary:enabled:hover,
+  .portal-frame[data-role='ADMIN'] :is([data-action-variant='primary'], [data-action-variant='cta'], [data-action-variant][aria-current='page']):not(:disabled):hover {
+    background: var(--action-hover);
+    color: white;
+    box-shadow: 0 3px 8px #164a782b;
+  }
+}
+.wf button:disabled,
+.portal-frame[data-role='ADMIN'] [data-action-variant]:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+.wf-tabs button,
+.registration-steps button,
+.portal-frame .part-tab {
+  position: relative;
+  min-height: 40px;
+  border-radius: 999px;
+  padding: 8px 16px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.35;
+  transition:
+    transform 150ms var(--portal-ease),
+    box-shadow 150ms,
+    background-color 150ms,
+    color 150ms;
+}
+.wf-tabs button {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--tab-inactive-ink);
+}
+.wf-tabs button:enabled:hover,
+.wf-tabs button[aria-pressed='true'] {
+  color: #114d7d;
+  border-color: transparent;
+  background: transparent;
+}
+.wf-tabs button[aria-pressed='true'] {
+  font-weight: 800;
+}
+.wf-tabs button:focus-visible {
+  outline-offset: -3px;
+}
+.tab-panel {
+  animation: tab-arrive 190ms var(--portal-ease);
+}
+@keyframes tab-arrive {
+  from { opacity: .52; transform: translateY(5px); }
+  to { opacity: 1; transform: none; }
+}
+.wf-bar,
+.wf-panel,
+.wf-stat,
+.today-agenda {
+  border: 1px solid var(--portal-rule);
+  border-radius: 14px;
+  background: var(--portal-paper);
+  box-shadow: var(--portal-card);
+  padding: 16px;
+}
+.wf-bar {
+  gap: 12px;
+  align-items: end;
+  flex-wrap: wrap;
+  margin: 0 0 16px;
+}
+.wf-bar > .wf-field {
+  flex: 1 1 124px;
+}
+.wf-bar > .wf-field:has(input[type='search']) {
+  flex: 2 1 220px;
+}
+.wf-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--portal-secondary);
+}
+.wf-bar .wf-field {
+  text-transform: uppercase;
+  font-size: 11px;
+  letter-spacing: 0.035em;
+}
+.wf input:not([type='checkbox'], [type='radio']),
+.wf select,
+.wf textarea,
+.wf [contenteditable='true'] {
+  color: var(--portal-ink);
+  background: var(--portal-paper);
+  border: 1px solid #cbdde9;
+  border-radius: 8px;
+  padding: 9px 11px;
+  font: 400 14px/1.4 var(--ec-font-sans);
+  min-height: 40px;
+  max-width: 100%;
+  min-width: 0;
+  text-transform: none;
+  letter-spacing: normal;
+}
+.wf .wf-field > :is(input, textarea, select) {
+  width: 100%;
+}
+.wf input::placeholder,
+.wf textarea::placeholder {
+  color: #788c9d;
+}
+.wf input:read-only,
+.wf select:disabled {
+  background: #eff4f8;
+  color: var(--portal-meta);
+}
+.wf textarea,
+.wf [contenteditable='true'] {
+  min-height: 100px;
+}
+.wf :is(input, textarea, select, [contenteditable]):focus-visible {
+  border-color: var(--portal-focus);
+  outline: 2px solid #99c9ec;
+  outline-offset: 1px;
+}
+.wf :is(input[type='checkbox'], input[type='radio']) {
+  accent-color: var(--portal-blue);
+}
+.wf-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 14px;
+}
+.wf-wide {
+  grid-column: 1/-1;
+}
+.wf-buttons {
+  flex-wrap: wrap;
+}
+.wf-actions,
+.wf-pagination {
+  justify-content: flex-end;
+  margin-top: 16px;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.wf-pagination {
+  color: var(--portal-meta);
+  font-size: 12px;
+}
+.wf-table {
+  margin: 12px 0 16px;
+}
+.wf-table td small {
+  font-weight: 400;
+}
+.wf-table :is(td, th):last-child:has(button:only-child) {
+  text-align: right;
+}
+.wf-table td button,
+.portal-frame[data-role='ADMIN'] [data-action-size='sm'] {
+  white-space: nowrap;
+  min-height: 32px;
+  padding: 6px 10px;
+  font-size: 12px;
+}
+.wf-table .choice-row {
+  cursor: pointer;
+}
+.wf-table .choice-row[data-selected='true'] td:first-child {
+  box-shadow: inset 3px 0 var(--portal-blue);
+}
+.choice-indicator {
+  position: relative;
+  display: inline-flex;
+  width: 16px;
+  margin-inline-end: 5px;
+  vertical-align: text-bottom;
+  color: var(--portal-blue);
+}
+.choice-indicator svg {
+  opacity: 0;
+}
+.choice-row[data-selected='true'] .choice-indicator svg {
+  opacity: 1;
+}
+.choice-row:has(input:focus-visible) {
+  outline: 2px solid var(--portal-focus);
+  outline-offset: -2px;
+}
+.wf-table td.wf-empty,
+.wf-empty {
+  padding: 28px 16px;
+  text-align: center;
+  font-weight: 400;
+  color: var(--portal-meta);
+}
+.wf small {
+  display: block;
+  color: var(--portal-meta);
+  font-size: 12px;
+  margin-top: 2px;
+}
+.wf a {
+  color: var(--portal-blue);
+  text-underline-offset: 2px;
+}
+.wf a:hover {
+  text-decoration: underline;
+}
+.wf-error {
+  padding: 10px 12px;
+  background: #fff1ef;
+  color: #902c22;
+  border-radius: 8px;
+  margin: 8px 0;
+}
+.wf-panel + .wf-panel {
+  margin-top: 12px;
+}
+.wf-stat {
+  border-top: 2px solid #b5d8f0;
+  font-size: 12px;
+  color: var(--portal-secondary);
+}
+.wf-stat strong {
+  display: block;
+  font-size: 30px;
+  font-weight: 720;
+  color: var(--portal-ink);
+  letter-spacing: -0.04em;
+  margin-top: 5px;
+}
+.wf-grid:has(.wf-stat) {
+  margin-bottom: 20px;
+}
+.wf-section-head {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin: 4px 0 10px;
+}
+.wf-section-head h2 {
+  margin: 0;
+}
+.count-badge,
+.state-pill,
+.agenda-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--portal-blue);
+  background: var(--portal-highlight);
+  padding: 3px 9px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.state-pill:before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  background: currentColor;
+  border-radius: 50%;
+}
+.state-pill.green {
+  color: #146c50;
+  background: #e4f5ed;
+}
+.state-pill.red {
+  color: #a13337;
+  background: #ffeded;
+}
+.state-pill.amber {
+  color: #835518;
+  background: #fff3d9;
+}
+.state-pill.slate {
+  color: #526574;
+  background: #edf1f4;
+}
+.course-price {
+  white-space: nowrap;
+  color: var(--portal-blue);
+}
+.account-form {
+  display: grid;
+  gap: 16px;
+}
+.account-form fieldset {
+  min-width: 0;
+  border: 1px solid var(--portal-rule);
+  border-radius: 12px;
+  padding: 14px;
+}
+.account-form legend {
+  font-weight: 700;
+  padding-inline: 6px;
+  color: var(--portal-blue);
+}
+.course-form,
+.account-form .wf-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.upload-field,
+.combo-sequence {
+  background: var(--portal-inset);
+  border: 1px solid var(--portal-rule);
+  border-radius: 10px;
+  padding: 12px;
+}
+.wf .upload-field input {
+  border: 0;
+  background: transparent;
+  padding-left: 0;
+}
+.wf ::file-selector-button {
+  background: white;
+  padding: 6px 10px;
+  border: 1px solid var(--portal-rule);
+  border-radius: 6px;
+  color: var(--portal-blue);
+  margin-right: 8px;
+  cursor: pointer;
+}
+.combo-sequence > button,
+.combo-sequence li {
+  margin-top: 8px;
+}
+.combo-sequence li {
+  background: white;
+  padding: 8px;
+  border-radius: 8px;
+}
+.wf-calendar {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  border: 1px solid var(--portal-rule);
+  border-radius: 14px;
+  overflow: hidden;
+  background: white;
+  box-shadow: var(--portal-card);
+}
+.wf-calendar > * {
+  padding: 7px;
+  border: solid var(--portal-rule);
+  border-width: 0 1px 1px 0;
+  min-width: 0;
+}
+.wf-calendar > b {
+  text-align: center;
+  font-size: 12px;
+  color: var(--portal-secondary);
+  background: var(--portal-inset);
+}
+.wf-calendar > div {
+  min-height: 84px;
+  font-size: 12px;
+}
+.wf-calendar > div > b {
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  border-radius: 50%;
+}
+.wf-calendar [aria-current='date'] > b {
+  color: white;
+  background: var(--portal-blue);
+}
+.wf-calendar small {
+  background: var(--portal-highlight);
+  border-radius: 5px;
+  padding: 3px 5px;
+  color: #11578a;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+.wf .calendar-tools {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+.attendance-options {
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.attendance-options label {
+  position: relative;
+  cursor: pointer;
+}
+.attendance-options input {
+  position: absolute;
+  opacity: 0;
+}
+.attendance-options span {
+  display: block;
+  border: 1px solid var(--portal-rule);
+  padding: 7px 9px;
+  border-radius: 7px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.attendance-options input:checked + span {
+  color: var(--portal-blue);
+  background: var(--portal-highlight);
+  border-color: #88bce0;
+  font-weight: 650;
+}
+.attendance-options input:focus-visible + span {
+  outline: 2px solid var(--portal-focus);
+  outline-offset: 1px;
+}
+.comment-cell input {
+  width: clamp(110px, 12vw, 250px);
+}
+.registration-steps {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-bottom: 20px;
+}
+.registration-steps, .placement-steps {
+  display: grid;
+  position: relative;
+  isolation: isolate;
+  align-items: stretch;
+  gap: 0;
+  background: var(--tab-surface);
+  border: 1px solid var(--portal-rule);
+  border-radius: 14px;
+  padding: 5px;
+}
+.registration-steps button {
+  border-radius: 999px;
+  font-weight: 700;
+  border-color: transparent;
+  gap: 8px;
+  justify-content: start;
+  color: var(--tab-inactive-ink);
+  background: transparent;
+}
+.registration-steps button:disabled {
+  opacity: 1;
+  color: var(--tab-inactive-ink);
+}
+.registration-steps button[aria-current='step'] {
+  color: #184e71;
+}
+.step-number {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #e4ebf1;
+  font-size: 12px;
+}
+.registration-steps button[aria-current='step'] .step-number {
+  background: var(--portal-blue);
+  color: white;
+}
+.today-agenda article {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 0;
+  border-top: 1px solid var(--portal-rule);
+}
+.today-agenda article strong,
+.today-agenda article span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.today-agenda article strong {
+  color: var(--portal-blue);
+}
+.today-agenda article p,
+.today-agenda article span {
+  font-size: 13px;
+  color: var(--portal-secondary);
+}
+.today-agenda article span {
+  margin-left: auto;
+}
+.wf-panel dl,
+[role='dialog'] dl {
+  display: grid;
+  gap: 8px;
+}
+.wf .assignment-editor[contenteditable] {
+  margin-block: 8px;
+  min-height: 250px;
+  max-height: max(250px, 48dvh);
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  padding: 14px 16px;
+  font-size: 16px;
+  line-height: 1.6;
+}
+@media (max-width: 640px) {
+  .wf h1 {
+    font-size: 22px;
+  }
+  .wf-bar {
+    padding: 12px;
+    gap: 10px;
+  }
+  .wf-bar > .wf-field {
+    min-width: 120px;
+  }
+  .course-form,
+  .account-form .wf-grid {
+    grid-template-columns: 1fr;
+  }
+  .wf-actions button,
+  .wf button.primary,
+  .wf-bar button {
+    min-height: 40px;
+  }
+  .registration-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: 1fr;
+  }
+  .registration-steps::before {
+    transform: translate(calc(var(--mobile-column) * 100%), calc(var(--mobile-row) * 100%));
+  }
+  .wf-calendar {
+    min-width: 570px;
+  }
+  .calendar-scroll {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+}
+
+.placement-steps {
+  --tab-index: 0;
+  width: fit-content;
+  max-width: 100%;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  color: var(--tab-inactive-ink);
+  font-size: 13px;
+}
+.placement-steps[data-preview='true'] { --tab-index: 1; }
+.placement-steps li {
+  display: grid;
+  place-items: center;
+  padding: 8px 12px;
+  text-align: center;
+  border-radius: 999px;
+  font-weight: 700;
+}
+.placement-steps [aria-current='step'] {
+  color: #184e71;
+  font-weight: 750;
+}
+.wf .summary-values {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 16px;
+}
+.summary-values dt {
+  font-size: 12px;
+  color: var(--portal-meta);
+  margin-bottom: 3px;
+}
+.summary-values dd {
+  font-weight: 600;
+}
+.portal-dialog > div:first-child h2 {
+  margin: 0;
+}
+@media (max-width: 640px) {
+  .wf-table td:first-child {
+    min-width: 110px;
+  }
+  .wf-calendar {
+    min-width: 0;
+  }
+  .wf-calendar > * {
+    padding: 3px;
+  }
+  .wf-calendar small {
+    font-size: 10px;
+    padding: 2px;
+  }
+  .wf-calendar > div {
+    min-height: 58px;
+  }
+}
