@@ -2,8 +2,10 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { ExternalLink, Pencil, Search, X } from 'lucide-react'
 import { toSafeHttpUrl } from '@english-center/utils'
-import { ErrorBlock, LoadingBlock } from '@/components/ui/StateViews'
+import { ErrorBlock } from '@/components/ui/StateViews'
 import { NoEnrollmentCard } from '../components/NoEnrollmentCard'
+import { OceanSpotlightCard } from '../components/OceanSpotlightCard'
+import { PortalLoadingBlock } from '../components/PortalLoadingBlock'
 import { usePortalToast } from '../components/portalToastContext'
 import { useCourseView, type CourseAssignment } from '../model/courseView'
 import { ASSIGNMENT_STATUS_LABELS } from '../model/studentPortal.types'
@@ -14,15 +16,26 @@ import {
 } from '../model/studentPortal.schema'
 
 const filters = [
-  ['all', 'Tất cả'],
-  ['missing', 'Thiếu'],
-  ['done', 'Đã hoàn thiện'],
-  ['submitted', 'Chờ kiểm tra'],
-  ['passed', 'Đã đạt'],
-  ['failed', 'Chưa đạt'],
-]
-const homeworkLabels = ['Tổng số bài', 'Đã nộp', 'Đã đạt', 'Chưa đạt', 'Còn thiếu']
-const attendanceLabels = ['Tổng số buổi', 'Có mặt', 'Nghỉ', 'Đi muộn']
+  ['all', 'Tất cả', 'slate'],
+  ['missing', 'Thiếu', 'amber'],
+  ['done', 'Đã hoàn thiện', 'teal'],
+  ['submitted', 'Chờ kiểm tra', 'sky'],
+  ['passed', 'Đã đạt', 'emerald'],
+  ['failed', 'Chưa đạt', 'rose'],
+] as const
+const homeworkCounts = [
+  ['Tổng số bài', 'slate'],
+  ['Đã nộp', 'sky'],
+  ['Đã đạt', 'emerald'],
+  ['Chưa đạt', 'rose'],
+  ['Còn thiếu', 'amber'],
+] as const
+const attendanceCounts = [
+  ['Tổng số buổi', 'slate'],
+  ['Có mặt', 'emerald'],
+  ['Nghỉ', 'rose'],
+  ['Đi muộn', 'amber'],
+] as const
 const attendanceColumns = ['Buổi', 'Ngày học', 'Nội dung', 'Trạng thái', 'Ghi chú']
 const fold = (s: string) =>
   s
@@ -98,7 +111,7 @@ export function StudentAssignmentsPage() {
       setFailure(err instanceof Error ? err.message : 'Chưa lưu được bài nộp.')
     }
   }
-  if (loading) return <LoadingBlock label="Đang tải bài tập..." />
+  if (loading) return <PortalLoadingBlock label="Đang tải bài tập..." />
   if (error)
     return <ErrorBlock message="Chưa tải được bài tập và điểm danh." onRetry={() => void retry()} />
   if (!view) return <NoEnrollmentCard studentName={studentName} />
@@ -114,6 +127,8 @@ export function StudentAssignmentsPage() {
   )
   const original = item?.original
   const exam = original?.isDemoTest
+  const countLabels = attendance ? attendanceCounts : homeworkCounts
+  const totals = attendance ? view.attendanceTotals : view.totals
   return (
     <div className="sc-stack">
       <div className="sc-switch" role="group" data-attendance={attendance} aria-label="Bài tập và điểm danh">
@@ -128,12 +143,12 @@ export function StudentAssignmentsPage() {
         ))}
       </div>
       <div className="sc-stack sc-enter" key={attendance ? 'attendance' : 'work'}>
-        <div className={'sc-counts ' + (attendance ? 'four' : '')}>
-          {(attendance ? attendanceLabels : homeworkLabels).map((label, i) => (
-            <div className="sc-card sc-count" key={label}>
+        <div className={attendance ? 'sc-counts four' : 'sc-counts'}>
+          {countLabels.map(([label, tone], i) => (
+            <OceanSpotlightCard as="div" className="sc-count" tone={tone} key={label}>
               <span>{label}</span>
-              <b>{(attendance ? view.attendanceTotals : view.totals)[i]}</b>
-            </div>
+              <b>{totals[i]}</b>
+            </OceanSpotlightCard>
           ))}
         </div>
         {attendance ? (
@@ -179,14 +194,19 @@ export function StudentAssignmentsPage() {
           <>
             <div className="sc-filters">
               <div className="sc-chips" role="group" aria-label="Lọc bài tập">
-                {filters.map(([key, label]) => (
-                  <button key={key} aria-pressed={filter === key} onClick={() => setFilter(key)}>
+                {filters.map(([key, label, tone]) => (
+                  <button
+                    key={key}
+                    data-tone={tone}
+                    aria-pressed={filter === key}
+                    onClick={() => setFilter(key)}
+                  >
                     {label}
                   </button>
                 ))}
               </div>
               <label className="sc-search">
-                <Search size={16} />
+                <Search size={16} aria-hidden="true" />
                 <input
                   type="search"
                   aria-label="Tìm theo tên hoặc mã bài"
@@ -205,7 +225,12 @@ export function StudentAssignmentsPage() {
                   a.original?.isClosed ||
                   a.status === 'passed'
                 return (
-                  <article className="sc-card sc-work" id={'work-' + a.id} key={a.id}>
+                  <article
+                    className="sc-card sc-work"
+                    data-status={a.status}
+                    id={'work-' + a.id}
+                    key={a.id}
+                  >
                     <header>
                       <div>
                         <span className="sc-code">{a.code}</span>

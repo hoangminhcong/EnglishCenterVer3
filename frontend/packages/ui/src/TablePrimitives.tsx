@@ -2,7 +2,7 @@ import type { HTMLAttributes, ReactNode, TableHTMLAttributes, TdHTMLAttributes, 
 
 export function DataTableContainer({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
-    <div className={`w-full overflow-x-auto rounded-2xl border border-[#DCEAF3] bg-white shadow-2xs ${className}`}>
+    <div data-ui-table-frame="" className={`w-full overflow-x-auto rounded-2xl border border-[#DCEAF3] bg-white shadow-2xs ${className}`}>
       {children}
     </div>
   )
@@ -10,7 +10,7 @@ export function DataTableContainer({ children, className = '' }: { children: Rea
 
 export function DataTable({ children, className = '', ...rest }: TableHTMLAttributes<HTMLTableElement>) {
   return (
-    <table className={`w-full border-collapse text-left text-sm text-[#243B53] ${className}`} {...rest}>
+    <table data-ui-table="" className={`w-full border-collapse text-left text-sm text-[#243B53] ${className}`} {...rest}>
       {children}
     </table>
   )

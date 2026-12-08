@@ -39,7 +39,7 @@ export function Pagination({ page, totalPages, onChange }: PaginationProps) {
   const tokens = buildPaginationTokens(page, totalPages)
 
   return (
-    <nav aria-label="Phân trang" className="flex flex-wrap items-center gap-2 pt-4">
+    <nav data-ui-pagination="" aria-label="Phân trang" className="flex flex-wrap items-center gap-2 pt-4">
       <button data-action-variant="secondary"
         type="button"
         aria-label="Trang trước"

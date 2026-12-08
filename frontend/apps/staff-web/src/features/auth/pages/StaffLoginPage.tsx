@@ -161,7 +161,7 @@ export function StaffLoginPage() {
     : null
 
   return (
-    <div className="flex min-h-screen flex-col justify-center bg-[#F5FAFE] px-4 py-10">
+    <div className="login-stage flex min-h-screen flex-col justify-center bg-[#F5FAFE] px-4 py-10">
       <div className="mx-auto w-full max-w-[920px] overflow-hidden rounded-2xl border border-[#DCEAF3] bg-white shadow-lg lg:grid lg:grid-cols-12">
         <div className="flex flex-col justify-between bg-gradient-to-br from-[#2878B8] to-[#1B5583] p-7 text-white lg:col-span-5 lg:p-8">
           <div>
@@ -212,7 +212,7 @@ export function StaffLoginPage() {
                 {portalResolution.safeRedirectUrl ? (
                   <a
                     href={`${portalResolution.safeRedirectUrl}?portal_notice=client_required`}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#2878B8] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#1f6399]"
+                    className="inline-flex items-center gap-1.5 rounded-xl staff-primary px-4 py-2 text-xs font-bold text-white transition"
                   >
                     <span>Mở Cổng Học viên</span>
                     <ExternalLink className="h-3.5 w-3.5" />
@@ -342,7 +342,7 @@ export function StaffLoginPage() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#2878B8] px-5 py-2.5 text-sm font-bold text-white shadow-xs transition hover:bg-[#1f6399] disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl staff-primary px-5 py-2.5 text-sm font-bold text-white shadow-xs transition disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {submitting ? (
                     <>

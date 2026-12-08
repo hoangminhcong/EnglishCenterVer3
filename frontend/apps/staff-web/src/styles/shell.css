@@ -3,10 +3,11 @@
   --ec-staff-bg: #f5fafe;
   --ec-staff-text: #243b53;
   --portal-blue: #235e83;
-  --action-hover: #194965;
-  --action-surface: #eff6fa;
-  --action-ink: #214d67;
-  --action-border: #bfd3e0;
+  --action-primary: var(--color-sky-600);
+  --action-hover: var(--color-sky-500);
+  --action-surface: white;
+  --action-ink: var(--color-slate-700);
+  --action-border: var(--color-slate-200);
   --action-danger: #a33436;
   --portal-ink: #19354e;
   --portal-secondary: #4b657a;
@@ -15,10 +16,10 @@
   --portal-paper: #fff;
   --portal-inset: #f7fafd;
   --portal-highlight: #e9f5fe;
-  --tab-surface: #eaf2f7;
+  --tab-surface: color-mix(in oklab, var(--color-slate-100) 90%, transparent);
   --tab-active: #c3e2f5;
   --tab-inactive-ink: #536d7d;
-  --portal-focus: #287fb9;
+  --portal-focus: var(--color-sky-600);
   --portal-card: 0 1px 2px rgba(25, 57, 87, 0.04), 0 5px 16px -12px rgba(25, 57, 87, 0.2);
   --portal-lift: 0 1px 2px rgba(25, 57, 87, 0.1), 0 10px 32px -14px rgba(25, 57, 87, 0.26);
   --portal-ease: cubic-bezier(0.23, 1, 0.32, 1);

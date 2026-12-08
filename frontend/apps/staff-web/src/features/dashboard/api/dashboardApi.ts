@@ -1,5 +1,5 @@
 import { deriveAccountingReceivableStatus } from '@english-center/contracts'
-import { formatVnd, getTodayIsoInVietnam } from '@english-center/utils'
+import { getTodayIsoInVietnam } from '@english-center/utils'
 import { mockDelay } from '@/services/mock/mockStorage'
 import {
   readAcademicOpsStore,
@@ -10,12 +10,12 @@ import { coursesApi } from '@/features/courses/api/coursesApi'
 import { readSalesMockStore } from '@/features/sales/services/salesApi'
 import { readCenterClassesStore } from '@/features/training/api/trainingApi'
 import { buildRecentYearMonths, toVietnamYmd } from '@/shared/utils/staffFormatters'
-import type { StaffDashboardOverview } from '@/features/dashboard/types/dashboard.types'
+import type { DashboardPeriod, StaffDashboardOverview } from '@/features/dashboard/types/dashboard.types'
 
 const COURSE_SLICE_COLORS = ['#75BDEB', '#2878B8', '#F26522', '#1F7A4C', '#0284C7', '#D97706']
 
 export const dashboardApi = {
-  async getOverview(period: '3m' | '6m' = '6m'): Promise<StaffDashboardOverview> {
+  async getOverview(period: DashboardPeriod = '6m'): Promise<StaffDashboardOverview> {
 
     await mockDelay(120)
     const todayYmd = getTodayIsoInVietnam()
@@ -141,11 +141,14 @@ export const dashboardApi = {
     })
 
     return {
+      period,
       kpis: [
         {
           id: 'kpi-students',
           label: 'Hồ sơ học viên hệ thống',
-          value: `${academicStore.students.length} HV`,
+          value: academicStore.students.length,
+          suffix: ' HV',
+          accentColor: 'sky',
           subLabel: `${studyingStudents} đang học • ${waitingStudents} chờ xếp lớp`,
           targetPath: '/training',
           requiredPermission: 'training.view',
@@ -153,7 +156,9 @@ export const dashboardApi = {
         {
           id: 'kpi-teachers',
           label: 'Giảng viên TOEIC',
-          value: `${activeTeachers}/${teacherAccounts.length}`,
+          value: activeTeachers,
+          suffix: `/${teacherAccounts.length}`,
+          accentColor: 'sky',
           subLabel: 'Tài khoản Giảng viên đang hoạt động (ACTIVE)',
           targetPath: '/accounts',
           requiredPermission: 'accounts.view',
@@ -161,7 +166,9 @@ export const dashboardApi = {
         {
           id: 'kpi-staff',
           label: 'Nhân sự vận hành',
-          value: `${activeStaff}/${staffAccounts.length}`,
+          value: activeStaff,
+          suffix: `/${staffAccounts.length}`,
+          accentColor: 'sky',
           subLabel: 'Admin, Sale, Giảng viên & Giáo vụ đang ACTIVE',
           targetPath: '/accounts',
           requiredPermission: 'accounts.view',
@@ -169,7 +176,9 @@ export const dashboardApi = {
         {
           id: 'kpi-courses',
           label: 'Khóa học niêm yết',
-          value: `${courses.filter((c) => c.status === 'active').length}/${courses.length}`,
+          value: courses.filter((c) => c.status === 'active').length,
+          suffix: `/${courses.length}`,
+          accentColor: 'sky',
           subLabel: 'Đang mở tuyển sinh trên Website',
           targetPath: '/courses',
           requiredPermission: 'courses.view',
@@ -177,7 +186,9 @@ export const dashboardApi = {
         {
           id: 'kpi-classes',
           label: 'Lớp đào tạo toàn trung tâm',
-          value: `${nonCancelledClasses.length} lớp`,
+          value: nonCancelledClasses.length,
+          suffix: ' lớp',
+          accentColor: 'indigo',
           subLabel: `${ongoingClasses} đang học • ${openOrUpcomingClasses} đang tuyển / sắp mở`,
           targetPath: '/training',
           requiredPermission: 'training.view',
@@ -185,7 +196,9 @@ export const dashboardApi = {
         {
           id: 'kpi-enrollment',
           label: `Ghi danh (${period === '3m' ? '3 tháng' : '6 tháng'})`,
-          value: `${activeEnrollmentsInPeriod.length} lượt`,
+          value: activeEnrollmentsInPeriod.length,
+          suffix: ' lượt',
+          accentColor: 'indigo',
           subLabel: `${approvedOrConvertedRegs} hồ sơ Sale duyệt • ${pendingRegs} chờ duyệt`,
           targetPath: '/reports?tab=admissions',
           requiredPermission: 'reports.view',
@@ -193,7 +206,9 @@ export const dashboardApi = {
         {
           id: 'kpi-revenue',
           label: `Thực thu ròng (${period === '3m' ? '3 tháng' : '6 tháng'})`,
-          value: formatVnd(netRevenuePeriodVnd),
+          value: netRevenuePeriodVnd,
+          formatCurrency: true,
+          accentColor: 'emerald',
           subLabel: `${confirmedTxs.length} giao dịch xác nhận • ${pendingTxs.length} chờ đối chiếu`,
           targetPath: '/reports?tab=finance',
           requiredPermission: 'reports.view',
@@ -201,7 +216,9 @@ export const dashboardApi = {
         {
           id: 'kpi-receivable',
           label: 'Công nợ học phí cần theo dõi',
-          value: formatVnd(totalOutstandingDebtVnd),
+          value: totalOutstandingDebtVnd,
+          formatCurrency: true,
+          accentColor: 'amber',
           subLabel: `${openReceivablesCount} khoản phải thu mở • ${overdueCount} quá hạn`,
           targetPath: '/reports?tab=finance',
           requiredPermission: 'reports.view',
@@ -211,9 +228,9 @@ export const dashboardApi = {
       monthlyRevenueMln6M,
       studentsByCourse,
       classStatusBreakdown: [
-        { statusLabel: 'Đang giảng dạy (Ongoing)', count: ongoingClasses, tone: 'success' },
-        { statusLabel: 'Đang tuyển sinh / Sắp mở', count: openOrUpcomingClasses, tone: 'info' },
-        { statusLabel: 'Đã hoàn thành khóa', count: completedClasses, tone: 'neutral' },
+        { status: 'ongoing', statusLabel: 'Đang giảng dạy', count: ongoingClasses, tone: 'success' },
+        { status: 'upcoming', statusLabel: 'Đang tuyển sinh / Sắp mở', count: openOrUpcomingClasses, tone: 'info' },
+        { status: 'completed', statusLabel: 'Đã hoàn thành khóa', count: completedClasses, tone: 'neutral' },
       ],
     }
   },

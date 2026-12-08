@@ -24,13 +24,13 @@
   dependencies:
     tslib "^2.4.0"
 
-"@english-center/api-client@0.0.0", "@english-center/api-client@file:C:\\Users\\hmc\\OneDrive - Hoc vien Ky thuat mat ma\\web\\EnglsihCenterSpecification\\frontend\\packages\\api-client":
+"@english-center/api-client@0.0.0", "@english-center/api-client@file:D:\\Web\\EnglishCenterVer3\\frontend\\packages\\api-client":
   version "0.0.0"
   resolved "file:packages/api-client"
   dependencies:
     "@english-center/contracts" "0.0.0"
 
-"@english-center/client-web@file:C:\\Users\\hmc\\OneDrive - Hoc vien Ky thuat mat ma\\web\\EnglsihCenterSpecification\\frontend\\apps\\client-web":
+"@english-center/client-web@file:D:\\Web\\EnglishCenterVer3\\frontend\\apps\\client-web":
   version "0.0.0"
   resolved "file:apps/client-web"
   dependencies:
@@ -45,11 +45,11 @@
     react-dom "^19.3.1"
     react-router-dom "^7.18.5"
 
-"@english-center/contracts@0.0.0", "@english-center/contracts@file:C:\\Users\\hmc\\OneDrive - Hoc vien Ky thuat mat ma\\web\\EnglsihCenterSpecification\\frontend\\packages\\contracts":
+"@english-center/contracts@0.0.0", "@english-center/contracts@file:D:\\Web\\EnglishCenterVer3\\frontend\\packages\\contracts":
   version "0.0.0"
   resolved "file:packages/contracts"
 
-"@english-center/staff-web@file:C:\\Users\\hmc\\OneDrive - Hoc vien Ky thuat mat ma\\web\\EnglsihCenterSpecification\\frontend\\apps\\staff-web":
+"@english-center/staff-web@file:D:\\Web\\EnglishCenterVer3\\frontend\\apps\\staff-web":
   version "0.0.0"
   resolved "file:apps/staff-web"
   dependencies:
@@ -63,13 +63,13 @@
     react-dom "^19.3.1"
     react-router-dom "^7.18.5"
 
-"@english-center/ui@0.0.0", "@english-center/ui@file:C:\\Users\\hmc\\OneDrive - Hoc vien Ky thuat mat ma\\web\\EnglsihCenterSpecification\\frontend\\packages\\ui":
+"@english-center/ui@0.0.0", "@english-center/ui@file:D:\\Web\\EnglishCenterVer3\\frontend\\packages\\ui":
   version "0.0.0"
   resolved "file:packages/ui"
   dependencies:
     lucide-react "^1.73.0"
 
-"@english-center/utils@0.0.0", "@english-center/utils@file:C:\\Users\\hmc\\OneDrive - Hoc vien Ky thuat mat ma\\web\\EnglsihCenterSpecification\\frontend\\packages\\utils":
+"@english-center/utils@0.0.0", "@english-center/utils@file:D:\\Web\\EnglishCenterVer3\\frontend\\packages\\utils":
   version "0.0.0"
   resolved "file:packages/utils"
 

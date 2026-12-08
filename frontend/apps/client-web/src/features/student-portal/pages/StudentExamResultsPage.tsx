@@ -10,11 +10,13 @@ import {
   RotateCcw,
   X,
 } from 'lucide-react'
-import { ErrorBlock, LoadingBlock } from '@/components/ui/StateViews'
+import { ErrorBlock } from '@/components/ui/StateViews'
 import { branchApi } from '@/features/about/api/branchApi'
 import { sendCourseRequest } from '../repositories/studentPortal.repository'
 import type { CourseRequest } from '../model/studentPortal.types'
 import { NoEnrollmentCard } from '../components/NoEnrollmentCard'
+import { OceanSpotlightCard } from '../components/OceanSpotlightCard'
+import { PortalLoadingBlock } from '../components/PortalLoadingBlock'
 import { usePortalToast } from '../components/portalToastContext'
 import { useCourseView } from '../model/courseView'
 
@@ -124,7 +126,7 @@ export function StudentExamResultsPage() {
       setBusy(false)
     }
   }
-  if (loading) return <LoadingBlock label="Đang tải bảng điểm..." />
+  if (loading) return <PortalLoadingBlock label="Đang tải bảng điểm..." />
   if (error) return <ErrorBlock message="Chưa tải được bảng điểm." onRetry={() => void retry()} />
   if (!view) return <NoEnrollmentCard studentName={studentName} />
   return (
@@ -159,13 +161,13 @@ export function StudentExamResultsPage() {
               </table>
             </div>
           ) : (
-            <p className="sc-empty">Chưa có điểm được công bố.</p>
+            <p className="sc-empty sc-grade-empty">Chưa có điểm được công bố.</p>
           )}
         </section>
       ))}
       <section className="sc-card sc-services" aria-label="Yêu cầu học vụ">
         {options.map((o) => (
-          <article key={o.type}>
+          <OceanSpotlightCard className="sc-service" key={o.type}>
             <o.icon size={20} />
             <h3>{o.name}</h3>
             <p>{o.description}</p>
@@ -180,7 +182,7 @@ export function StudentExamResultsPage() {
             >
               Gửi yêu cầu <ArrowRight size={14} />
             </button>
-          </article>
+          </OceanSpotlightCard>
         ))}
       </section>
       {active && (

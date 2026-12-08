@@ -3,6 +3,7 @@
 @import './shell.css';
 @import './tables.css';
 @import './admin-actions.css';
+@import './controls.css';
 @source "../../../../packages/ui/src";
 
 .portal-frame:is([data-role='SALES'], [data-role='ACADEMIC'], [data-role='TEACHER']) .portal-page > .wf > h1 {

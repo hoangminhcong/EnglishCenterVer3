@@ -60,7 +60,7 @@ export function ForbiddenPage({ missingPermission, missingPermissions }: Forbidd
       <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
         <Link
           to={homePath}
-          className="rounded-xl bg-[#2878B8] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#1f6399]"
+          className="rounded-xl staff-primary px-5 py-2.5 text-sm font-bold text-white transition"
         >
           Về trang làm việc
         </Link>
@@ -157,7 +157,7 @@ export function StaffNotFoundPage() {
         </p>
         <Link
           to={homePath}
-          className="mt-6 rounded-xl bg-[#2878B8] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#1f6399]"
+          className="mt-6 rounded-xl staff-primary px-5 py-2.5 text-sm font-bold text-white transition"
         >
           Quay về trang làm việc
         </Link>
@@ -194,7 +194,7 @@ export function StudentPortalRedirectPage() {
           {clientTargetUrl ? (
             <a
               href={clientTargetUrl}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#2878B8] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#1f6399]"
+              className="inline-flex items-center gap-1.5 rounded-xl staff-primary px-5 py-2.5 text-sm font-bold text-white transition"
             >
               <span>Mở trên Cổng Học viên</span>
               <ExternalLink className="h-4 w-4" />

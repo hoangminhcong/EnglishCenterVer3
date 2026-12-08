@@ -15,7 +15,6 @@ import {
   Save,
   ShieldCheck,
   UserCheck,
-  UserCog,
 } from 'lucide-react'
 import {
   Badge,
@@ -202,36 +201,7 @@ export function StaffProfilePage() {
         </div>
 
         {/* Thanh chuyển Tab */}
-        {session.role === 'ADMIN' ? (
-          tabs([['info', 'Thông tin tài khoản'], ['password', 'Đổi mật khẩu']], activeTab, switchTab, 'Hồ sơ cá nhân')
-        ) : (
-          <div className="inline-flex flex-wrap rounded-xl border border-[#DCEAF3] bg-[#F5FAFE] p-1 text-xs font-bold">
-            <button
-              type="button"
-              onClick={() => switchTab('info')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 transition ${
-                activeTab === 'info'
-                  ? 'bg-white text-[#2878B8] shadow-2xs'
-                  : 'text-[#64748B] hover:text-[#243B53]'
-              }`}
-            >
-              <UserCog className="h-3.5 w-3.5" />
-              <span>Thông tin tài khoản</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => switchTab('password')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 transition ${
-                activeTab === 'password'
-                  ? 'bg-white text-[#2878B8] shadow-2xs'
-                  : 'text-[#64748B] hover:text-[#243B53]'
-              }`}
-            >
-              <KeyRound className="h-3.5 w-3.5" />
-              <span>Đổi mật khẩu</span>
-            </button>
-          </div>
-        )}
+        {tabs([['info', 'Thông tin tài khoản'], ['password', 'Đổi mật khẩu']], activeTab, switchTab, 'Hồ sơ cá nhân')}
       </div>
 
       {activeTab === 'info' ? (

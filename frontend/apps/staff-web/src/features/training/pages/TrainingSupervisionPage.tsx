@@ -1,6 +1,7 @@
 import { tabs } from '@/shared/workflow'
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { useSearchParams } from 'react-router-dom'
 import { Eye } from 'lucide-react'
 import {
   Badge,
@@ -36,9 +37,11 @@ export function TrainingSupervisionPage() {
   const [modeFilter, setModeFilter] = useState<'ALL' | 'Offline' | 'Online'>('ALL')
   const [branchFilter, setBranchFilter] = useState('ALL')
   const [courseFilter, setCourseFilter] = useState('ALL')
-  const [statusFilter, setStatusFilter] = useState<'ALL' | 'ongoing' | 'upcoming' | 'completed'>(
-    'ALL',
-  )
+  const [searchParams, setSearchParams] = useSearchParams()
+  const status = searchParams.get('status')
+  const statusFilter = status === 'ongoing' || status === 'upcoming' || status === 'completed'
+    ? status
+    : 'ALL'
   const [page, setPage] = useState(1)
   const [selectedClass, setSelectedClass] = useState<ActualTrainingClassRecord | null>(null)
 
@@ -200,9 +203,10 @@ export function TrainingSupervisionPage() {
               id="trn-status"
               value={statusFilter}
               onChange={(e) => {
-                setStatusFilter(
-                  e.target.value as 'ALL' | 'ongoing' | 'upcoming' | 'completed',
-                )
+                const next = new URLSearchParams(searchParams)
+                if (e.target.value === 'ALL') next.delete('status')
+                else next.set('status', e.target.value)
+                setSearchParams(next, { replace: true })
                 setPage(1)
               }}
               options={[

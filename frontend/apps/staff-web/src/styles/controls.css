@@ -1,0 +1,192 @@
+:is(button, a)[data-action-variant] {
+  border: 1px solid var(--action-border);
+  background: var(--action-surface);
+  color: var(--action-ink);
+}
+
+.portal-frame :where(button, a)[data-action-variant]:not(:where([data-action-size], [data-ui-modal-close], [data-ui-pagination] button)) {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 10px;
+  padding: 7px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+:is(button, a)[data-action-variant='ghost'] {
+  border-color: transparent;
+  background: transparent;
+}
+
+:is(button, a)[data-action-variant='danger'] {
+  border-color: var(--color-rose-200);
+  background: var(--color-rose-50);
+  color: var(--color-rose-700);
+}
+
+:is(button, a)[data-action-variant]:not(:disabled, [aria-disabled='true']):hover {
+  border-color: var(--color-sky-300);
+  background: var(--color-sky-50);
+  color: var(--color-sky-700);
+}
+
+:is(button, a)[data-action-variant='danger']:not(:disabled, [aria-disabled='true']):hover {
+  border-color: var(--color-rose-300);
+  background: var(--color-rose-100);
+  color: var(--color-rose-800);
+}
+
+:is(.staff-primary, .wf button.primary, [data-action-variant='primary'], [data-action-variant='cta'], [data-action-variant][aria-current='page']) {
+  border-color: transparent;
+  background: var(--action-primary);
+  color: white;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 10%);
+}
+
+:is(.staff-primary, .wf button.primary, [data-action-variant='primary'], [data-action-variant='cta'], [data-action-variant][aria-current='page']):not(:disabled, [aria-disabled='true']):hover {
+  border-color: transparent;
+  background: var(--action-hover);
+  color: white;
+  box-shadow: 0 4px 10px rgb(14 165 233 / 20%);
+}
+
+.wf button.primary {
+  min-height: 40px;
+}
+
+:is(.staff-primary, .wf button.primary, [data-action-variant]):is(:disabled, [aria-disabled='true']) {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+:is(.portal-frame, .login-stage) :where(input:not([type='checkbox'], [type='radio'], [type='hidden'], [type='file'], [type='range'], [type='color'], [type='button'], [type='submit']), select, textarea, [contenteditable='true']) {
+  border: 1px solid var(--action-border);
+  border-radius: 12px;
+  background: color-mix(in oklab, var(--color-slate-50) 55%, white);
+  color: var(--portal-ink);
+  transition: border-color 180ms, background-color 180ms, box-shadow 180ms;
+}
+
+:is(.portal-frame, .login-stage) :where(input:not([type='checkbox'], [type='radio'], [type='hidden'], [type='file'], [type='range'], [type='color'], [type='button'], [type='submit']), select, textarea, [contenteditable='true']):focus {
+  border-color: var(--color-sky-500);
+  background: white;
+  outline: none;
+  box-shadow: 0 0 0 4px color-mix(in oklab, var(--color-sky-500) 16%, transparent);
+}
+
+:is(.portal-frame, .login-stage) [aria-invalid='true']:is(input, select, textarea) {
+  border-color: var(--color-rose-500);
+}
+
+:is(.portal-frame, .login-stage) [aria-invalid='true']:is(input, select, textarea):focus {
+  box-shadow: 0 0 0 4px color-mix(in oklab, var(--color-rose-500) 16%, transparent);
+}
+
+:is(.portal-frame, .login-stage) input:is([type='checkbox'], [type='radio']) {
+  accent-color: var(--action-primary);
+}
+
+.portal-page:has([data-ui-modal]) {
+  animation: none;
+  view-transition-name: none;
+}
+
+body:has([data-ui-modal]) {
+  overflow: hidden;
+}
+
+[data-ui-modal] {
+  --staff-dialog-padding: clamp(16px, 4vw, 24px);
+  display: flex;
+  max-height: 90dvh;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+
+:is([data-ui-modal-header], [data-ui-modal-footer]) {
+  flex: none;
+  margin: 0;
+  padding: 14px var(--staff-dialog-padding);
+  border-color: var(--action-border);
+}
+
+[data-ui-modal-header] h2 {
+  margin: 0;
+}
+
+[data-ui-modal-body] {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  margin: 0;
+  padding: 16px var(--staff-dialog-padding) 20px;
+}
+
+[data-ui-modal-footer],
+[data-ui-modal-body] form > .wf-actions:last-child {
+  background: rgb(248 250 252 / 90%);
+  backdrop-filter: blur(8px);
+}
+
+[data-ui-modal-body] form > .wf-actions:last-child {
+  position: sticky;
+  bottom: -20px;
+  margin-inline: calc(-1 * var(--staff-dialog-padding));
+  margin-bottom: -20px;
+  padding: 12px var(--staff-dialog-padding);
+  border-top: 1px solid var(--action-border);
+}
+
+:is(.wf button, button)[data-ui-modal-close][data-action-variant] {
+  display: grid;
+  width: 36px;
+  min-height: 36px;
+  flex: none;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-slate-100);
+  color: var(--color-slate-600);
+  transition: background-color 180ms, color 180ms, rotate 180ms;
+}
+
+:is(.wf button, button)[data-ui-modal-close][data-action-variant]:enabled:hover {
+  background: var(--color-slate-200);
+  color: var(--color-slate-800);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(.staff-primary, .wf button.primary, [data-action-variant]):not(:disabled, [aria-disabled='true']):active {
+    transform: scale(.97);
+  }
+
+  [data-ui-modal-close]:hover {
+    rotate: 90deg;
+  }
+
+  :is(.staff-action-shine, [data-ui-modal] :is(button.primary, button[data-action-variant='primary'])) {
+    position: relative;
+    overflow: hidden;
+  }
+
+  :is(.staff-action-shine, [data-ui-modal] :is(button.primary, button[data-action-variant='primary']))::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(105deg, transparent 22%, rgb(255 255 255 / 27%) 50%, transparent 78%);
+    translate: -110% 0;
+    transition: translate 530ms ease-out;
+  }
+
+  :is(.staff-action-shine, [data-ui-modal] :is(button.primary, button[data-action-variant='primary'])):enabled:is(:hover, :focus-visible)::after {
+    translate: 110% 0;
+  }
+}

@@ -1,16 +1,19 @@
 import { findDepartmentById } from '@/config/departments.config'
+import { STAFF_PASSWORD_POLICY } from '@/config/passwordPolicy'
 import { accountsApi, getDisplayNameForAccount } from '../api/accountsApi'
 import { cmsApi } from '@/features/content/api/cmsApi'
 import type { AccessScopeType, StaffRole } from '@english-center/contracts'
+import { Modal } from '@english-center/ui'
 import { matchText } from '@english-center/utils'
 import '@/styles/workflow.css'
 import { PageHeader } from '@/shared/components/PageHeader'
-import { Link } from 'react-router-dom'
-import { KeyRound } from 'lucide-react'
+import { getInitials } from '@/shared/utils/staffFormatters'
+import { Link, useSearchParams } from 'react-router-dom'
+import { IdCard, KeyRound, Plus, Search, ShieldCheck } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { useStaffAuth } from '@/features/auth/hooks/useStaffAuth'
-import { useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Fragment, useState } from 'react'
+import { AccountOptionCards, OceanInput, RoleBadge, RowActionGroup } from '@/components/ui/AccountUiKit'
 import {
   useSave,
   rows,
@@ -26,14 +29,20 @@ import {
   search,
   table,
   dialog,
-  field,
   choices,
   formSelect,
-  formActions,
   values,
   feedback,
   translated,
 } from '@/shared/workflow'
+
+const scopeNames: Record<AccessScopeType, string> = {
+  ALL: 'Toàn hệ thống',
+  BRANCH: 'Theo cơ sở',
+  OWN: 'Dữ liệu cá nhân phụ trách',
+  TEAM: 'Theo nhóm',
+}
+const scopes = Object.entries(scopeNames)
 
 export function AccountsPage() {
   const { can, user } = useStaffAuth()
@@ -49,6 +58,11 @@ export function AccountsPage() {
   const list = useQuery({ queryKey: ['staff', 'accounts'], queryFn: accountsApi.listAccounts })
   const branches = useQuery({ queryKey: ['staff', 'branches', 'active'], queryFn: cmsApi.listActiveBranches })
   const records = list.data ?? []
+  const studentCount = records.filter((record) => record.category === 'STUDENT').length
+  const accountTabs = [
+    ['staff', 'Nhân sự', records.length - studentCount],
+    ['student', 'Học viên', studentCount],
+  ] as const
   const filtered = records.filter((record) =>
     (record.category === 'STUDENT') === student && (!status || record.accountStatus === status) &&
     (student || !role || role === record.role) &&
@@ -57,13 +71,7 @@ export function AccountsPage() {
     ...record.studentProfile, id: record.id, status: record.accountStatus, fullName: getDisplayNameForAccount(record) }))
   const save = useSave()
   const roles = staffRoles.filter(([code]) => code !== 'ADMIN' || can('accounts.grant_admin'))
-  const scopeNames: Record<string, string> = {
-    OWN: 'Dữ liệu cá nhân phụ trách',
-    BRANCH: 'Theo cơ sở',
-    TEAM: 'Theo nhóm',
-    ALL: 'Toàn hệ thống',
-  }
-  const scopes = Object.keys(scopeNames).map((v) => [v, v + ' – ' + (scopeNames[v] || v)] as const)
+  const profileMode = mode === 'create' || mode === 'edit'
   const close = () => {
     setMode('')
     setItem(null)
@@ -118,33 +126,39 @@ export function AccountsPage() {
     <section className="wf account-admin">
       <PageHeader
         title="Quản lý tài khoản"
-        badge={
-          <span className="count-badge">
+        className="account-page-header"
+        badge={list.data && (
+          <span className="count-badge account-count">
+            <span className="ec-pulse-dot" aria-hidden="true" />
             {filtered.length}{' '}
             {student ? 'học viên' : 'nhân sự'}
           </span>
-        }
+        )}
         actions={
           <>
             {can('roles.view') && (
               <Link className="access-link" to="/accounts/roles">
-                <KeyRound size={14} />
+                <KeyRound size={14} aria-hidden="true" />
                 Vai trò và quyền
               </Link>
             )}
             {!student && can('accounts.create') && (
-              <button className="primary" onClick={() => open('create')}>
-                + Tạo tài khoản
+              <button type="button" className="primary staff-action-shine" onClick={() => open('create')}>
+                <Plus size={16} aria-hidden="true" />
+                Tạo tài khoản
               </button>
             )}
           </>
         }
       />
       {tabs(
-        [
-          ['staff', 'Nhân sự'],
-          ['student', 'Học viên'],
-        ],
+        accountTabs.map(([value, label, count]) => [
+          value,
+          <Fragment key={value}>
+            <span>{label}</span>
+            {list.data && <span className="account-tab-count">{count}</span>}
+          </Fragment>,
+        ] as const),
         tab,
         (v) => {
           setParams(v === 'student' ? { tab: v } : {})
@@ -153,18 +167,23 @@ export function AccountsPage() {
           setStatus('')
           setPage(1)
         },
+        'Loại tài khoản',
       )}
       <div key={tab} className="tab-panel">
-        <div className="wf-bar">
+        <div className="wf-bar account-filters" data-student={student || undefined}>
           {search(
             student
               ? 'Tìm tên, mã học viên, tên đăng nhập hoặc email'
               : 'Tìm họ tên, email hoặc số điện thoại',
             q,
             reset(setQ),
+            {
+              icon: <Search size={16} aria-hidden="true" />,
+              placeholder: student ? 'Nhập tên, mã học viên hoặc email' : 'Nhập họ tên, email hoặc SĐT',
+            },
           )}
-          {select('Trạng thái', status, reset(setStatus), accountStates, 'Tất cả')}
-          {!student && select('Vai trò', role, reset(setRole), staffRoles, 'Tất cả')}
+          {select('Trạng thái', status, reset(setStatus), accountStates, 'Tất cả trạng thái')}
+          {!student && select('Vai trò', role, reset(setRole), staffRoles, 'Tất cả vai trò')}
         </div>
         {feedback(list)}
         {table(
@@ -185,52 +204,66 @@ export function AccountsPage() {
                 'Trạng thái',
                 'Thao tác',
               ],
-          data.map((r) => ({
-            key: keyOf(r, 'accountId'),
-            cells: [
-              <>
-                {text(r, 'fullName')}
-                <small>{text(r, student ? 'studentCode' : 'email')}</small>
-              </>,
-              ...(student
-                ? [
-                    <>
-                      {text(r, 'username')}
-                      <small>{text(r, 'email')}</small>
-                    </>,
-                    'Cổng Học viên',
-                  ]
-                : [
-                    text(r, 'phone'),
-                    translated(text(r, 'role'), staffRoles),
-                    text(r, 'branch', 'branchName', 'branchId'),
-                    scopeNames[text(r, 'scopeType')] || text(r, 'scopeType'),
-                  ]),
-              translated(text(r, 'status'), accountStates),
-              <div key="actions" className="wf-buttons">
-                {student && <button onClick={() => open('view', r)}>Xem</button>}
-                {!student && (
-                  <>
-                    <button
-                      disabled={!can('accounts.update')}
-                      onClick={() => open('edit', r)}
-                    >
-                      Sửa
-                    </button>
-                    <button
-                      disabled={!can('accounts.reset_password')}
-                      onClick={() => open('reset', r)}
-                    >
-                      Đặt lại mật khẩu
-                    </button>
-                  </>
-                )}
-                <button disabled={!can('accounts.lock')} onClick={() => open('status', r)}>
-                  {r.status === 'LOCKED' ? 'Mở khóa' : 'Khóa'}
-                </button>
-              </div>,
-            ],
-          })),
+          data.map((r) => {
+            const name = r.fullName
+            const locked = r.status === 'LOCKED' || r.status === 'DISABLED'
+            const initials = getInitials(name.trim().split(/\s+/).slice(0, 2).join(' '))
+
+            return {
+              key: keyOf(r, 'accountId'),
+              cells: [
+                <div key="identity" className="flex min-w-40 items-center gap-2.5">
+                  <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-sky-100 text-xs font-bold text-sky-700">
+                    {initials}
+                  </span>
+                  <div className="min-w-0 [overflow-wrap:anywhere]">
+                    <span className="block font-semibold text-slate-900">{name}</span>
+                    <small>{text(r, student ? 'studentCode' : 'email')}</small>
+                  </div>
+                </div>,
+                ...(student
+                  ? [
+                      <Fragment key="login">
+                        {text(r, 'username')}
+                        <small>{text(r, 'email')}</small>
+                      </Fragment>,
+                      'Cổng Học viên',
+                    ]
+                  : [
+                      text(r, 'phone'),
+                      <RoleBadge key="role" role={r.role} />,
+                      text(r, 'branch', 'branchName', 'branchId'),
+                      scopeNames[r.scopeType] ?? text(r, 'scopeType'),
+                    ]),
+                r.status === 'ACTIVE' ? (
+                  <span key="status" className="account-active-status inline-flex items-center gap-2 rounded-full border border-emerald-200/80 bg-emerald-50 px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-emerald-700">
+                    <span className="ec-pulse-dot" aria-hidden="true" />
+                    Hoạt động
+                  </span>
+                ) : translated(text(r, 'status'), accountStates),
+                <RowActionGroup
+                  key="actions"
+                  name={name}
+                  primary={student
+                    ? { label: 'Xem', onClick: () => open('view', r) }
+                    : { label: 'Sửa', onClick: () => open('edit', r), disabled: !can('accounts.update') }}
+                  actions={[
+                    ...(student ? [] : [{
+                      label: 'Đặt lại mật khẩu',
+                      onClick: () => open('reset', r),
+                      disabled: !can('accounts.reset_password'),
+                    }]),
+                    {
+                      label: locked ? 'Mở khóa tài khoản' : 'Khóa tài khoản',
+                      onClick: () => open('status', r),
+                      disabled: !can('accounts.lock'),
+                      danger: !locked,
+                    },
+                  ]}
+                />,
+              ],
+            }
+          }),
         )}
         <div className="wf-pagination">
           <button disabled={page === 1} onClick={() => setPage(page - 1)}>
@@ -273,63 +306,98 @@ export function AccountsPage() {
             </div>
           </>,
         )}
-      {mode &&
-        mode !== 'view' &&
-        item &&
-        dialog(
-          mode === 'create'
+      {mode && mode !== 'view' && item && (
+        <Modal
+          open
+          title={mode === 'create'
             ? 'Tạo hồ sơ nhân sự & tài khoản đăng nhập'
             : mode === 'edit'
               ? 'Sửa tài khoản nhân sự'
               : mode === 'reset'
                 ? 'Đặt lại mật khẩu'
-                : (item.status === 'LOCKED' ? 'Mở khóa ' : 'Khóa ') + text(item, 'fullName'),
-          close,
-          <form onSubmit={submit}>
-            {['create', 'edit'].includes(mode) ? (
-              branches.isLoading ? null : (
-                <div className="account-form">
-                  <fieldset>
-                    <legend>Hồ sơ nhân sự</legend>
-                    <div className="wf-grid">
-                      {field('Họ và tên', 'fullName', item.fullName, 'text', true)}
-                      {field('Số điện thoại', 'phone', item.phone, 'tel', true)}
-                      {field('Email', 'email', item.email, 'email', true)}
-                      {formSelect(
-                        'Cơ sở công tác',
-                        'branchId',
-                        choices(rows(branches.data), 'id', 'name'),
-                        text(item, 'branchId') || text((item.branch ?? {}) as Row, 'id'),
-                      )}
-                      {mode === 'create' &&
-                        field('Mật khẩu', 'password', '', 'password', true, { minLength: 8 })}
-                    </div>
-                  </fieldset>
-                  <fieldset>
-                    <legend>Vai trò &amp; phạm vi dữ liệu</legend>
-                    <div className="wf-grid">
-                      {formSelect('Vai trò hệ thống', 'role', roles, text(item, 'role'))}
-                      {formSelect('Phạm vi dữ liệu', 'scopeType', scopes, text(item, 'scopeType'))}
-                    </div>
-                  </fieldset>
-                </div>
-              )
-            ) : mode === 'reset' ? (
-              <>
-                {field('Mật khẩu mới', 'newPassword', '', 'password', true, { minLength: 8 })}
-                {field('Lý do', 'reason', '', 'text', true)}
-              </>
-            ) : (
-              field('Lý do thay đổi trạng thái', 'reason', '', 'text', true, { maxLength: 200 })
-            )}
-            {feedback(save, branches)}
-            {formActions(
-              close,
-              save.isPending || branches.isLoading,
-              mode === 'create' ? 'Tạo tài khoản' : 'Xác nhận',
-            )}
-          </form>,
-        )}
+                : (item.status === 'LOCKED' || item.status === 'DISABLED' ? 'Mở khóa ' : 'Khóa ') + text(item, 'fullName')}
+          onClose={close}
+          maxWidthClassName="max-w-3xl"
+        >
+          <form key={mode} className={`account-dialog-form ${profileMode ? 'account-profile-form' : 'space-y-4'}`} onSubmit={submit}>
+            <div className={profileMode ? 'account-dialog-content' : 'space-y-4'}>
+              {profileMode ? (
+                branches.isLoading ? null : (
+                  <div className="account-form">
+                    <section aria-labelledby="account-profile-heading">
+                      <h3 id="account-profile-heading" className="mb-4 flex items-center gap-2 text-sm font-bold text-slate-800">
+                        <span className="inline-grid size-8 shrink-0 place-items-center rounded-full bg-sky-50 text-sky-700">
+                          <IdCard size={16} aria-hidden="true" />
+                        </span>
+                        Hồ sơ nhân sự
+                      </h3>
+                      <div className="wf-grid">
+                        <OceanInput label="Họ và tên" name="fullName" defaultValue={text(item, 'fullName')} autoComplete="name" required />
+                        <OceanInput label="Số điện thoại" name="phone" type="tel" defaultValue={text(item, 'phone')} autoComplete="tel" required />
+                        <OceanInput label="Email" name="email" type="email" defaultValue={text(item, 'email')} autoComplete="email" required />
+                        {formSelect(
+                          'Cơ sở công tác',
+                          'branchId',
+                          choices(rows(branches.data), 'id', 'name'),
+                          text(item, 'branchId') || text((item.branch ?? {}) as Row, 'id'),
+                        )}
+                        {mode === 'create' && (
+                          <div className="wf-wide">
+                            <OceanInput label="Mật khẩu" name="password" type="password" autoComplete="new-password" minLength={STAFF_PASSWORD_POLICY.minLength} required />
+                          </div>
+                        )}
+                      </div>
+                    </section>
+                    <section aria-labelledby="account-authorization-heading">
+                      <h3 id="account-authorization-heading" className="mb-4 flex items-center gap-2 text-sm font-bold text-slate-800">
+                        <span className="inline-grid size-8 shrink-0 place-items-center rounded-full bg-sky-50 text-sky-700">
+                          <ShieldCheck size={16} aria-hidden="true" />
+                        </span>
+                        Vai trò &amp; phạm vi dữ liệu
+                      </h3>
+                      <div className="space-y-4">
+                        <AccountOptionCards
+                          label="Vai trò hệ thống"
+                          name="role"
+                          options={roles}
+                          defaultValue={text(item, 'role')}
+                          className="sm:grid-cols-4"
+                        />
+                        <AccountOptionCards
+                          label="Phạm vi dữ liệu"
+                          name="scopeType"
+                          options={scopes}
+                          defaultValue={text(item, 'scopeType')}
+                        />
+                      </div>
+                    </section>
+                  </div>
+                )
+              ) : mode === 'reset' ? (
+                <>
+                  <OceanInput label="Mật khẩu mới" name="newPassword" type="password" autoComplete="new-password" minLength={8} required />
+                  <OceanInput label="Lý do" name="reason" required />
+                </>
+              ) : (
+                <OceanInput label="Lý do thay đổi trạng thái" name="reason" maxLength={200} required />
+              )}
+              {feedback(save, branches)}
+            </div>
+            <div className={profileMode ? 'account-dialog-footer' : 'wf-actions'}>
+              <button type="button" onClick={close} disabled={save.isPending || branches.isLoading}>
+                Hủy
+              </button>
+              <button
+                type="submit"
+                className="primary"
+                disabled={save.isPending || branches.isLoading}
+              >
+                {save.isPending ? 'Đang lưu…' : mode === 'create' ? 'Tạo tài khoản' : 'Xác nhận'}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
     </section>
   )
 }

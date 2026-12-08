@@ -26,6 +26,7 @@ export function InputField({
       )}
       <input
         id={id}
+        aria-invalid={error ? true : undefined}
         className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-[#243B53] outline-none transition focus:border-[#75BDEB] focus:ring-2 focus:ring-[#EAF6FD] disabled:cursor-not-allowed disabled:opacity-60 ${
           error ? 'border-[#B93A2E]' : 'border-[#DCEAF3]'
         } ${className}`}
@@ -73,6 +74,7 @@ export function SelectField({
       )}
       <select
         id={id}
+        aria-invalid={error ? true : undefined}
         className={`w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-[#243B53] outline-none transition focus:border-[#75BDEB] focus:ring-2 focus:ring-[#EAF6FD] disabled:cursor-not-allowed disabled:opacity-60 ${
           error ? 'border-[#B93A2E]' : 'border-[#DCEAF3]'
         } ${className}`}

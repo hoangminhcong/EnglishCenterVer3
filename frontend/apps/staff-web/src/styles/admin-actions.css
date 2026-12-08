@@ -1,6 +1,5 @@
 /* Account and course workflows define the common button surface in workflow.css. */
 .portal-frame[data-role='ADMIN'] {
-  & [data-action-variant='danger'],
   & [data-result='incorrect'] {
     color: var(--action-danger);
     background: #fff3f2;
@@ -39,7 +38,7 @@
   }
 
   @media (hover: hover) and (pointer: fine) {
-    & :is([data-action-variant='danger'], [data-result='incorrect']):enabled:hover {
+    & [data-result='incorrect']:enabled:hover {
       color: var(--action-danger);
       border-color: #cd9193;
       background: #fbe5e4;

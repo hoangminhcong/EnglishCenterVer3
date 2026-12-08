@@ -59,8 +59,8 @@ export default function StudentLayout({ demo = false }: { demo?: boolean }) {
               style={{ '--selection-index': activeIndex } as CSSProperties}>
               {navigation.map(({ path, label, icon: Icon }) => (
                 <NavLink key={path} viewTransition to={base + '/' + path}>
-                  <Icon size={17} />
-                  {label}
+                  <Icon size={17} aria-hidden="true" />
+                  <span>{label}</span>
                 </NavLink>
               ))}
             </nav>

@@ -1,0 +1,94 @@
+.admin-kpi-card {
+  --kpi-accent: var(--color-sky-900);
+  position: relative;
+  isolation: isolate;
+  container-type: inline-size;
+  border-color: color-mix(in oklab, var(--kpi-accent) 26%, var(--color-slate-200));
+  background-color: color-mix(in oklab, var(--kpi-accent) 4%, white);
+}
+
+.admin-kpi-card[data-accent='indigo'] { --kpi-accent: var(--color-indigo-900); }
+.admin-kpi-card[data-accent='emerald'] { --kpi-accent: var(--color-emerald-700); }
+.admin-kpi-card[data-accent='amber'] { --kpi-accent: var(--color-amber-700); }
+
+.admin-kpi-value {
+  color: var(--kpi-accent);
+  font-size: clamp(1.125rem, 11cqi, 1.5rem);
+  line-height: 1.25em;
+}
+
+.admin-kpi-number {
+  display: block;
+  font-size: min(1em, calc(100cqi / var(--kpi-characters) * 1.33));
+  white-space: nowrap;
+}
+
+.admin-kpi-card[href] {
+  transition: border-color 180ms, box-shadow 180ms, translate 180ms;
+}
+
+.admin-kpi-card[href]:hover,
+.admin-kpi-card[href]:focus-visible {
+  border-color: color-mix(in oklab, var(--kpi-accent) 48%, var(--color-slate-200));
+  box-shadow: 0 8px 24px color-mix(in oklab, var(--kpi-accent) 13%, transparent);
+}
+
+.admin-kpi-card[href]:focus-visible {
+  outline-color: var(--kpi-accent);
+}
+
+.admin-kpi-arrow {
+  background-color: color-mix(in oklab, var(--kpi-accent) 10%, white);
+  color: var(--kpi-accent);
+}
+
+.admin-kpi-card:is(:hover, :focus-visible) .admin-kpi-arrow {
+  background-color: var(--kpi-accent);
+  color: white;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .admin-kpi-card[href]::before,
+  .admin-kpi-card[href]::after {
+    content: '';
+    position: absolute;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 200ms ease-out;
+  }
+
+  .admin-kpi-card[href]::before {
+    inset: 0;
+    z-index: -1;
+    background: radial-gradient(260px circle at var(--kpi-x, 50%) var(--kpi-y, 50%), color-mix(in oklab, var(--kpi-accent) 14%, transparent), transparent 80%);
+  }
+
+  .admin-kpi-card[href]::after {
+    inset: -1px;
+    padding: 1.5px;
+    background: radial-gradient(220px circle at var(--kpi-x, 50%) var(--kpi-y, 50%), color-mix(in oklab, var(--kpi-accent) 66%, white), color-mix(in oklab, var(--kpi-accent) 28%, transparent) 45%, transparent 80%);
+    mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    mask-composite: exclude;
+  }
+
+  .admin-kpi-card[href]:hover {
+    translate: 0 -4px;
+  }
+
+  .admin-kpi-card[href]:hover::before,
+  .admin-kpi-card[href]:hover::after {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .admin-dashboard .ec-pulse-dot {
+    animation: admin-status-pulse 1.5s infinite ease-in-out;
+  }
+}
+
+@keyframes admin-status-pulse {
+  from { box-shadow: 0 0 0 0 var(--color-sky-500); }
+  to { box-shadow: 0 0 0 6px transparent; }
+}

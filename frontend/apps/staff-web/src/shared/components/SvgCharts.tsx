@@ -1,3 +1,5 @@
+import { useId, useState } from 'react'
+
 export interface ChartPoint {
   label: string
   value: number
@@ -142,13 +144,21 @@ export interface VerticalBarChartProps {
   title: string
   points: readonly ChartPoint[]
   barColor?: string
+  barGradient?: readonly [from: string, to: string]
+  showTooltip?: boolean
 }
 
 export function VerticalBarChart({
   title,
   points,
   barColor = '#2878B8',
+  barGradient,
+  showTooltip = false,
 }: VerticalBarChartProps) {
+  const gradientId = useId()
+  const [hoveredLabel, setHoveredLabel] = useState<string | null>(null)
+  const [focusedLabel, setFocusedLabel] = useState<string | null>(null)
+
   if (points.length === 0 || points.every((p) => p.value <= 0)) {
     return <ChartEmptyState />
   }
@@ -164,15 +174,30 @@ export function VerticalBarChart({
   const maxVal = Math.max(...points.map((p) => p.value), 1)
   const slotW = plotW / points.length
   const barW = Math.min(42, slotW * 0.56)
+  const bars = points.map((point, idx) => {
+    const barH = Math.max(4, (point.value / maxVal) * plotH)
+    const centerX = padLeft + (idx + 0.5) * slotW
+    return { ...point, barH, centerX, y: padTop + plotH - barH }
+  })
+  const activeBar = bars.find((bar) => bar.label === (hoveredLabel ?? focusedLabel))
+  const fill = barGradient ? `url(#${gradientId})` : barColor
 
-  return (
+  const chart = (
     <svg
       viewBox={`0 0 ${width} ${height}`}
-      role="img"
+      role={showTooltip ? 'group' : 'img'}
       aria-label={title}
       className="h-auto w-full"
     >
       <title>{title}</title>
+      {barGradient && (
+        <defs>
+          <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={barGradient[0]} />
+            <stop offset="100%" stopColor={barGradient[1]} />
+          </linearGradient>
+        </defs>
+      )}
       {[0, 0.5, 1].map((ratio) => {
         const y = padTop + plotH - ratio * plotH
         return (
@@ -188,42 +213,74 @@ export function VerticalBarChart({
         )
       })}
 
-      {points.map((p, idx) => {
-        const barH = Math.max(4, (p.value / maxVal) * plotH)
-        const x = padLeft + idx * slotW + (slotW - barW) / 2
-        const y = padTop + plotH - barH
+      {bars.map((bar) => {
+        const valueLabel = bar.formattedValue ?? bar.value
         return (
-          <g key={p.label}>
-            <rect x={x} y={y} width={barW} height={barH} rx="6" fill={barColor} opacity="0.9">
-              <title>
-                {p.label}: {p.formattedValue ?? p.value}
-              </title>
+          <g
+            key={bar.label}
+            tabIndex={showTooltip ? 0 : undefined}
+            role={showTooltip ? 'img' : undefined}
+            aria-label={showTooltip ? `${bar.label}: ${valueLabel}` : undefined}
+            onPointerEnter={showTooltip ? () => setHoveredLabel(bar.label) : undefined}
+            onPointerLeave={showTooltip ? () => setHoveredLabel(null) : undefined}
+            onFocus={showTooltip ? () => setFocusedLabel(bar.label) : undefined}
+            onBlur={showTooltip ? () => setFocusedLabel(null) : undefined}
+          >
+            {showTooltip && (
+              <rect x={bar.centerX - slotW / 2} y={padTop} width={slotW} height={plotH} fill="transparent" />
+            )}
+            <rect
+              x={bar.centerX - barW / 2}
+              y={bar.y}
+              width={barW}
+              height={bar.barH}
+              rx="6"
+              fill={fill}
+              opacity={barGradient ? 1 : 0.9}
+              className={showTooltip ? `transition-[filter] ${activeBar === bar ? 'brightness-110' : ''}` : undefined}
+            >
+              {!showTooltip && <title>{bar.label}: {valueLabel}</title>}
             </rect>
             <text
-              x={x + barW / 2}
-              y={y - 6}
+              x={bar.centerX}
+              y={bar.y - 6}
               textAnchor="middle"
               fontSize="10"
               fontWeight="700"
               fill="#243B53"
             >
-              {p.formattedValue ?? p.value}
+              {valueLabel}
             </text>
             <text
-              x={x + barW / 2}
+              x={bar.centerX}
               y={height - 10}
               textAnchor="middle"
               fontSize="11"
               fontWeight="600"
               fill="#64748B"
             >
-              {p.label}
+              {bar.label}
             </text>
           </g>
         )
       })}
     </svg>
   )
+
+  return showTooltip ? (
+    <div className="relative">
+      {chart}
+      {activeBar && (
+        <div
+          role="tooltip"
+          className="pointer-events-none absolute z-10 -mt-2 -translate-x-1/2 -translate-y-full rounded-lg border border-sky-100 bg-white px-3 py-1.5 text-xs whitespace-nowrap text-slate-600 shadow-md"
+          style={{ left: `${Math.min(86, Math.max(14, (activeBar.centerX / width) * 100))}%`, top: `${(activeBar.y / height) * 100}%` }}
+        >
+          {activeBar.label} <strong className="ml-1 text-sky-700">{activeBar.formattedValue ?? activeBar.value}</strong>
+        </div>
+      )}
+    </div>
+  ) : chart
 }
 
 export interface DonutSlice {
@@ -236,11 +293,16 @@ export function DonutBreakdownChart({
   title,
   centerLabel,
   slices,
+  highlightSlices = false,
 }: {
   title: string
   centerLabel: string
   slices: readonly DonutSlice[]
+  highlightSlices?: boolean
 }) {
+  const [hoveredLabel, setHoveredLabel] = useState<string | null>(null)
+  const [focusedLabel, setFocusedLabel] = useState<string | null>(null)
+  const activeLabel = hoveredLabel ?? focusedLabel
   const total = slices.reduce((sum, s) => sum + s.value, 0)
   if (slices.length === 0 || total <= 0) {
     return <ChartEmptyState />
@@ -269,22 +331,28 @@ export function DonutBreakdownChart({
         <title>{title}</title>
         <circle cx="75" cy="75" r={radius} fill="none" stroke="#EAF6FD" strokeWidth="18" />
         {arcs.map((s) => (
-          <circle
+          <g
             key={s.label}
-            cx="75"
-            cy="75"
-            r={radius}
-            fill="none"
-            stroke={s.color}
-            strokeWidth="18"
-            strokeDasharray={`${s.dash} ${circumference - s.dash}`}
-            strokeDashoffset={s.offset}
-            transform="rotate(-90 75 75)"
+            className={highlightSlices ? `origin-center motion-safe:transition-transform ${activeLabel === s.label ? 'motion-safe:scale-[1.03]' : ''}` : undefined}
+            onPointerEnter={highlightSlices ? () => setHoveredLabel(s.label) : undefined}
+            onPointerLeave={highlightSlices ? () => setHoveredLabel(null) : undefined}
           >
-            <title>
-              {s.label}: {s.value} ({Math.round((s.value / total) * 100)}%)
-            </title>
-          </circle>
+            <circle
+              cx="75"
+              cy="75"
+              r={radius}
+              fill="none"
+              stroke={s.color}
+              strokeWidth="18"
+              strokeDasharray={`${s.dash} ${circumference - s.dash}`}
+              strokeDashoffset={s.offset}
+              transform="rotate(-90 75 75)"
+            >
+              <title>
+                {s.label}: {s.value} ({Math.round((s.value / total) * 100)}%)
+              </title>
+            </circle>
+          </g>
         ))}
         <text x="75" y="72" textAnchor="middle" fontSize="18" fontWeight="800" fill="#243B53">
           {total}
@@ -298,7 +366,15 @@ export function DonutBreakdownChart({
         {slices.map((s) => {
           const pct = Math.round((s.value / total) * 100)
           return (
-            <div key={s.label} className="flex items-center justify-between gap-2 text-xs">
+            <div
+              key={s.label}
+              tabIndex={highlightSlices ? 0 : undefined}
+              onPointerEnter={highlightSlices ? () => setHoveredLabel(s.label) : undefined}
+              onPointerLeave={highlightSlices ? () => setHoveredLabel(null) : undefined}
+              onFocus={highlightSlices ? () => setFocusedLabel(s.label) : undefined}
+              onBlur={highlightSlices ? () => setFocusedLabel(null) : undefined}
+              className={`flex items-center justify-between gap-2 text-xs ${highlightSlices ? `rounded-lg border px-2.5 py-1.5 transition-colors focus-visible:outline-2 focus-visible:outline-sky-400 ${activeLabel === s.label ? 'border-sky-200 bg-sky-50/80' : 'border-transparent'}` : ''}`}
+            >
               <span className="inline-flex items-center gap-2 font-medium text-[#243B53]">
                 <span
                   className="h-2.5 w-2.5 shrink-0 rounded-full"

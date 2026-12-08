@@ -36,33 +36,49 @@ export function select(
     </label>
   )
 }
-export function search(label: string, value: string, change: (v: string) => void) {
+export function search(
+  label: string,
+  value: string,
+  change: (v: string) => void,
+  { icon, placeholder = label }: { icon?: ReactNode; placeholder?: string } = {},
+) {
+  const input = (
+    <input
+      type="search"
+      placeholder={placeholder}
+      value={value}
+      onChange={(e) => change(e.target.value)}
+    />
+  )
+
   return (
     <label className="wf-field">
       {label}
-      <input
-        type="search"
-        placeholder={label}
-        value={value}
-        onChange={(e) => change(e.target.value)}
-      />
+      {icon ? (
+        <span className="wf-search-control">
+          {icon}
+          {input}
+        </span>
+      ) : input}
     </label>
   )
 }
 export function tabs<Value extends string | number>(
-  options: ReadonlyArray<readonly [Value, string]>,
+  options: ReadonlyArray<readonly [Value, ReactNode]>,
   current: Value,
   change: (v: Value) => void,
   label = 'Chuyển thẻ',
 ) {
+  const activeIndex = options.findIndex(([value]) => value === current)
   return (
     <div className="wf-tabs" role="group" aria-label={label}>
       <div
         className="wf-tab-track"
+        data-selected={activeIndex >= 0}
         style={
           {
             '--tab-count': options.length,
-            '--tab-index': options.findIndex(([value]) => value === current),
+            '--tab-index': activeIndex,
           } as CSSProperties
         }
       >
