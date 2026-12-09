@@ -1,4 +1,7 @@
 import { useStaffAuth } from '@/features/auth/hooks/useStaffAuth'
+import { AdminKpiCard, AnimatedNumber } from '@/components/ui/AdminMotionKit'
+import { PageHeader } from '@/shared/components/PageHeader'
+import { ThemedSection } from '@/shared/components/ThemedSection'
 import { useState } from 'react'
 import {
   localWorkflow,
@@ -12,6 +15,13 @@ import {
   type Row,
 } from '@/services/api/workflow'
 import { tabs, table, dialog, field, formActions, values, feedback } from '@/shared/workflow'
+
+const customerMetrics = [
+  { key: 'customersInMonth', label: 'Khách hàng trong tháng', accent: 'sky', suffix: '' },
+  { key: 'registeredCustomers', label: 'Khách hàng đã đăng ký', accent: 'indigo', suffix: '' },
+  { key: 'conversionRate', label: 'Tỷ lệ chuyển đổi', accent: 'emerald', suffix: '%' },
+] as const
+
 export function SalesDashboardPage() {
   const { can } = useStaffAuth()
   const [bucket, setBucket] = useState('MINE'),
@@ -44,22 +54,35 @@ export function SalesDashboardPage() {
     )
   }
   return (
-    <section className="wf">
-      <h1>Khách hàng</h1>
-      <div className="wf-grid">
-        {[
-          ['customersInMonth', 'Khách hàng trong tháng'],
-          ['registeredCustomers', 'Khách hàng đã đăng ký'],
-          ['conversionRate', 'Tỷ lệ chuyển đổi'],
-        ].map(([k, l]) => (
-          <div className="wf-stat" key={k}>
-            {l}
-            <strong>
-              {text(totals, k) || '—'}
-              {k === 'conversionRate' ? '%' : ''}
-            </strong>
-          </div>
-        ))}
+    <ThemedSection as="section" theme="ocean" className="wf sales-page">
+      <PageHeader
+        title="Khách hàng"
+        actions={mine && can('sales.leads.create') && (
+          <button
+            type="button"
+            className="primary staff-action-shine"
+            onClick={() => {
+              save.reset()
+              setItem({})
+            }}
+          >
+            + Tạo học viên
+          </button>
+        )}
+      />
+      <div className="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-3" aria-busy={stats.isLoading}>
+        {customerMetrics.map(({ key, label, accent, suffix }) => {
+          const rawValue = text(totals, key)
+          const value = Number(rawValue)
+          return (
+            <AdminKpiCard
+              key={key}
+              label={label}
+              accentColor={accent}
+              valueNode={rawValue && Number.isFinite(value) ? <AnimatedNumber value={value} suffix={suffix} /> : '—'}
+            />
+          )
+        })}
       </div>
 
       {tabs(
@@ -69,48 +92,33 @@ export function SalesDashboardPage() {
         ],
         bucket,
         setBucket,
+        'Nhóm khách hàng',
       )}
       <div key={bucket} className="tab-panel">
-        {mine && (
-          <div className="wf-section-head">
-            <h2>Khách hàng của tôi</h2>
-            {can('sales.leads.create') && (
-              <button
-                className="primary"
-                onClick={() => {
-                  save.reset()
-                  setItem({})
-                }}
-              >
-                + Tạo học viên
-              </button>
-            )}
-          </div>
-        )}
         {feedback(list, stats, ...(item ? [] : [save]))}
         {table(
           mine
             ? [
-                'Họ tên',
-                'Số điện thoại',
+                { label: 'Họ tên', tone: 'emphasis' },
+                { label: 'Số điện thoại', tone: 'emphasis' },
                 'Facebook',
                 'Trường',
                 'Gmail',
                 'Trình độ',
                 'Mục tiêu',
-                'Kiểm tra đầu vào',
+                { label: 'Kiểm tra đầu vào', tone: 'support' },
                 'Thao tác',
               ]
             : [
-                'Họ tên',
-                'Số điện thoại',
+                { label: 'Họ tên', tone: 'emphasis' },
+                { label: 'Số điện thoại', tone: 'emphasis' },
                 'Facebook',
                 'Trường',
                 'Mục đích học TOEIC',
                 'Trình độ',
                 'Mục tiêu',
                 'Lộ trình quan tâm',
-                'Thời gian tư vấn',
+                { label: 'Thời gian tư vấn', tone: 'support' },
                 'Thao tác',
               ],
           rows(list.data).map((r) => {
@@ -140,6 +148,7 @@ export function SalesDashboardPage() {
                     ]),
                 mine ? (
                   <button
+                    className="section-row-action"
                     disabled={!can('sales.leads.update') || save.isPending}
                     onClick={() =>
                       save.mutate(() => localWorkflow.get('/staff/sales/leads/' + routeId(id)), {
@@ -151,6 +160,7 @@ export function SalesDashboardPage() {
                   </button>
                 ) : (
                   <button
+                    className="section-row-action"
                     disabled={save.isPending}
                     onClick={() =>
                       save.mutate(() => localWorkflow.post('/staff/sales/leads/' + routeId(id) + '/claim'))
@@ -186,6 +196,6 @@ export function SalesDashboardPage() {
             {formActions(close, save.isPending)}
           </form>,
         )}
-    </section>
+    </ThemedSection>
   )
 }

@@ -46,6 +46,7 @@ import { hasPermission } from '@/services/permissions/permissions.config'
 import { ActionGuard } from '@/app/guards/ActionGuard'
 import { MediaUploadBox } from '@/shared/components/MediaUploadBox'
 import { PageHeader } from '@/shared/components/PageHeader'
+import { ThemedSection } from '@/shared/components/ThemedSection'
 import { useToast } from '@/shared/feedback/useToast'
 import { createUniqueId } from '@/shared/utils/staffFormatters'
 
@@ -282,13 +283,13 @@ export function NewsPage() {
   }
 
   return (
-    <div className="space-y-5">
+    <ThemedSection theme="rose" className="space-y-5">
       <PageHeader
         title="Tin tức & Thông báo"
-        badge={<Badge tone="info">{newsList.length} bài tin</Badge>}
+        badge={<Badge className="section-count">{newsList.length} bài tin</Badge>}
         actions={
           <ActionGuard permission="news.create">
-            <Button disabled={!canPublish} onClick={openCreate}>
+            <Button className="staff-action-shine" disabled={!canPublish} onClick={openCreate}>
               <Plus className="h-4 w-4" />
               <span>Soạn tin tức mới</span>
             </Button>
@@ -296,7 +297,7 @@ export function NewsPage() {
         }
       />
 
-      <div className="grid grid-cols-1 gap-3 rounded-2xl border border-[#DCEAF3] bg-white p-4 shadow-2xs sm:grid-cols-2 xl:grid-cols-4">
+      <div className="staff-filter-panel grid grid-cols-1 gap-3 border p-4 sm:grid-cols-2 xl:grid-cols-4">
         <div className="sm:col-span-2">
           <InputField
             id="nw-search"
@@ -311,6 +312,7 @@ export function NewsPage() {
         </div>
         <SelectField
           id="nw-status"
+          className="section-status-field"
           label="Trạng thái xuất bản"
           value={statusFilter}
           onChange={(e) => {
@@ -325,6 +327,7 @@ export function NewsPage() {
         />
         <SelectField
           id="nw-sort"
+          className="section-support-field"
           label="Sắp xếp"
           value={sortBy}
           onChange={(e) => {
@@ -350,8 +353,12 @@ export function NewsPage() {
                   <DataTableHeaderCell className="min-w-[240px]">
                     Bài viết
                   </DataTableHeaderCell>
-                  <DataTableHeaderCell className="whitespace-nowrap">Ngày đăng</DataTableHeaderCell>
-                  <DataTableHeaderCell className="whitespace-nowrap">Trạng thái</DataTableHeaderCell>
+                  <DataTableHeaderCell className="section-support-heading whitespace-nowrap">
+                    Ngày đăng
+                  </DataTableHeaderCell>
+                  <DataTableHeaderCell className="section-status-heading whitespace-nowrap">
+                    Trạng thái
+                  </DataTableHeaderCell>
                   <DataTableHeaderCell className="text-right whitespace-nowrap">
                     Thao tác
                   </DataTableHeaderCell>
@@ -363,12 +370,12 @@ export function NewsPage() {
                   return (
                     <DataTableRow key={item.id}>
                       <DataTableCell>
-                        <p className="font-bold text-[#243B53]">{item.title}</p>
+                        <p className="section-emphasis font-bold">{item.title}</p>
                         <p className="text-xs text-[#64748B]">
                           {item.blocks.length} khối nội dung
                         </p>
                       </DataTableCell>
-                      <DataTableCell className="text-xs font-medium whitespace-nowrap">
+                      <DataTableCell className="section-support-text text-xs font-medium whitespace-nowrap">
                         {item.publishedDate}
                       </DataTableCell>
                       <DataTableCell className="whitespace-nowrap">
@@ -758,6 +765,6 @@ export function NewsPage() {
           </div>
         </div>
       </Modal>
-    </div>
+    </ThemedSection>
   )
 }

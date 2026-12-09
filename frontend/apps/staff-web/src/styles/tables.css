@@ -37,8 +37,12 @@
   font-weight: 750;
   line-height: 1.4;
   vertical-align: middle;
-  text-align: inherit;
+  text-align: center;
   text-wrap: balance;
+}
+.portal-frame[data-role] :is(.staff-table, [data-ui-table]) th {
+  border-block-end: 1px solid var(--section-line, var(--staff-chrome-lining, #bfd4e2));
+  box-shadow: none;
 }
 :is(.staff-table, [data-ui-table]) th + th::before {
   content: '';
@@ -47,8 +51,6 @@
   width: 1px;
   background: #aec9db;
 }
-:is(.staff-table, [data-ui-table]) th.text-right { text-align: right; }
-:is(.staff-table, [data-ui-table]) th.text-center { text-align: center; }
 :is(.staff-table, [data-ui-table]) td {
   padding: 9px 16px;
   vertical-align: middle;
@@ -66,7 +68,7 @@
 }
 :is(.staff-table, [data-ui-table]) tbody tr:focus-within { background-color: color-mix(in oklab, var(--color-sky-100) 40%, white); }
 :is(.staff-table, [data-ui-table]) tbody tr[data-selected='true'] { background-color: #daeeff; }
-:is(.staff-table, [data-ui-table]) .table-number { text-align: right; }
+:is(.staff-table, [data-ui-table]) td.table-number { text-align: right; }
 :is(.staff-table, [data-ui-table]) .table-code {
   display: inline-block;
   padding: 2px 8px;

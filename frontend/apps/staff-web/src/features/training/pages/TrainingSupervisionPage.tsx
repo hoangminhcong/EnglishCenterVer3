@@ -2,7 +2,7 @@ import { tabs } from '@/shared/workflow'
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
-import { Eye } from 'lucide-react'
+import { Eye, Search } from 'lucide-react'
 import {
   Badge,
   Button,
@@ -27,6 +27,8 @@ import { coursesApi } from '@/features/courses/api/coursesApi'
 import { trainingApi } from '@/features/training/api/trainingApi'
 import type { ActualTrainingClassRecord } from '@/features/training/types/training.types'
 import { PageHeader } from '@/shared/components/PageHeader'
+import { ThemedSection } from '@/shared/components/ThemedSection'
+import './TrainingSupervisionPage.css'
 
 export function TrainingSupervisionPage() {
   useDocumentTitle('Tổng quan đào tạo')
@@ -135,14 +137,13 @@ export function TrainingSupervisionPage() {
   }
 
   return (
-    <div className="space-y-5">
+    <ThemedSection theme="indigo" className="space-y-5">
       <PageHeader
         title="Tổng quan Đào tạo & Lịch khai giảng"
         badge={<Badge tone="warning">Chỉ xem</Badge>}
       />
 
-      {/* Tabs + Bộ lọc */}
-      <div className="space-y-3 rounded-2xl border border-[#DCEAF3] bg-white p-4 shadow-2xs">
+      <div className="training-tabs">
         {tabs([
           ['actual_classes', `Lớp đào tạo (${actualClasses.length})`],
           ['public_schedules', `Lịch khai giảng công khai (${publicSchedules.length})`],
@@ -150,19 +151,27 @@ export function TrainingSupervisionPage() {
           setActiveTab(value)
           setPage(1)
         }, 'Tổng quan đào tạo')}
+      </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-          <InputField
-            id="trn-search"
-            placeholder="Tìm mã lớp, khóa học, giảng viên..."
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value)
-              setPage(1)
-            }}
-          />
+      <div className="staff-filter-panel training-toolbar border p-4">
+        <div className="training-filter-grid" data-schedules={activeTab === 'public_schedules' || undefined}>
+          <div className="training-search relative min-w-0">
+            <Search aria-hidden="true" size={16} />
+            <InputField
+              id="trn-search"
+              type="search"
+              aria-label="Tìm theo mã lớp, khóa học hoặc giảng viên"
+              placeholder="Tìm lớp, khóa học, giảng viên"
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value)
+                setPage(1)
+              }}
+            />
+          </div>
           <SelectField
             id="trn-branch"
+            aria-label="Cơ sở"
             value={branchFilter}
             onChange={(e) => {
               setBranchFilter(e.target.value)
@@ -175,6 +184,7 @@ export function TrainingSupervisionPage() {
           />
           <SelectField
             id="trn-course"
+            aria-label="Khóa học"
             value={courseFilter}
             onChange={(e) => {
               setCourseFilter(e.target.value)
@@ -187,6 +197,8 @@ export function TrainingSupervisionPage() {
           />
           <SelectField
             id="trn-mode"
+            aria-label="Hình thức học"
+            className="section-support-field"
             value={modeFilter}
             onChange={(e) => {
               setModeFilter(e.target.value as 'ALL' | 'Offline' | 'Online')
@@ -201,6 +213,8 @@ export function TrainingSupervisionPage() {
           {activeTab === 'actual_classes' && (
             <SelectField
               id="trn-status"
+              aria-label="Trạng thái lớp"
+              className="section-status-field"
               value={statusFilter}
               onChange={(e) => {
                 const next = new URLSearchParams(searchParams)
@@ -238,13 +252,13 @@ export function TrainingSupervisionPage() {
                     <DataTableHeaderCell className="whitespace-nowrap">
                       Giảng viên phụ trách
                     </DataTableHeaderCell>
-                    <DataTableHeaderCell className="whitespace-nowrap">
+                    <DataTableHeaderCell className="section-support-heading whitespace-nowrap">
                       Sĩ số & Tiến độ
                     </DataTableHeaderCell>
-                    <DataTableHeaderCell className="whitespace-nowrap">
+                    <DataTableHeaderCell className="section-status-heading whitespace-nowrap">
                       Chuyên cần
                     </DataTableHeaderCell>
-                    <DataTableHeaderCell className="whitespace-nowrap">
+                    <DataTableHeaderCell className="section-status-heading whitespace-nowrap">
                       Trạng thái
                     </DataTableHeaderCell>
                     <DataTableHeaderCell className="text-right whitespace-nowrap">
@@ -265,7 +279,7 @@ export function TrainingSupervisionPage() {
                     return (
                       <DataTableRow key={cls.id}>
                         <DataTableCell>
-                          <p className="font-bold whitespace-nowrap text-[#243B53]">
+                          <p className="section-emphasis font-bold whitespace-nowrap">
                             {cls.classCode}
                           </p>
                           <p className="text-xs text-[#64748B]">{cls.courseName}</p>
@@ -281,13 +295,13 @@ export function TrainingSupervisionPage() {
                           <p className="text-xs text-[#64748B]">{cls.teacherCode}</p>
                         </DataTableCell>
                         <DataTableCell className="whitespace-nowrap">
-                          <p className="text-xs font-bold text-[#243B53]">
+                          <p className="section-support-text text-xs font-bold">
                             {cls.enrolledCount}/{cls.maxCapacity} HV • Buổi {cls.completedSessions}/
                             {cls.totalSessions}
                           </p>
-                          <div className="mt-1.5 h-2 w-28 overflow-hidden rounded-full bg-[#EAF6FD]">
+                          <div className="training-progress mt-1.5 h-2 w-28 overflow-hidden rounded-full">
                             <div
-                              className="h-full rounded-full bg-[#2878B8]"
+                              className="h-full rounded-full"
                               style={{ width: `${pct}%` }}
                             />
                           </div>
@@ -363,10 +377,10 @@ export function TrainingSupervisionPage() {
                   <DataTableHeaderCell className="whitespace-nowrap">
                     Lịch học & Khai giảng
                   </DataTableHeaderCell>
-                  <DataTableHeaderCell className="whitespace-nowrap">
+                  <DataTableHeaderCell className="section-support-heading whitespace-nowrap">
                     Đăng ký / Chỉ tiêu
                   </DataTableHeaderCell>
-                  <DataTableHeaderCell className="whitespace-nowrap">
+                  <DataTableHeaderCell className="section-status-heading whitespace-nowrap">
                     Hiển thị Website
                   </DataTableHeaderCell>
                 </tr>
@@ -374,7 +388,7 @@ export function TrainingSupervisionPage() {
               <tbody>
                 {paginatedSchedules.items.map((sch) => (
                   <DataTableRow key={sch.id}>
-                    <DataTableCell className="font-bold whitespace-nowrap">
+                    <DataTableCell className="section-emphasis font-bold whitespace-nowrap">
                       {sch.classCode}
                     </DataTableCell>
                     <DataTableCell>
@@ -392,7 +406,7 @@ export function TrainingSupervisionPage() {
                           : `${sch.studyDays} • ${sch.timeSlot}`}
                       </p>
                     </DataTableCell>
-                    <DataTableCell className="font-bold whitespace-nowrap">
+                    <DataTableCell className="section-support-text font-bold whitespace-nowrap">
                       {sch.enrolledStudents}/{sch.maxStudents} HV
                     </DataTableCell>
                     <DataTableCell className="whitespace-nowrap">
@@ -470,6 +484,6 @@ export function TrainingSupervisionPage() {
           </div>
         )}
       </Modal>
-    </div>
+    </ThemedSection>
   )
 }

@@ -4,6 +4,7 @@ import { useStaffAuth } from '@/features/auth/hooks/useStaffAuth'
 import { StaffBreadcrumb } from '@/layouts/StaffLayout/StaffBreadcrumb'
 import { StaffHeader } from '@/layouts/StaffLayout/StaffHeader'
 import { StaffSidebar } from '@/layouts/StaffLayout/StaffSidebar'
+import './StaffShell.css'
 
 export function StaffLayout() {
   const { session } = useStaffAuth()
@@ -19,7 +20,7 @@ export function StaffLayout() {
         onCloseMobile={() => setMobileSidebarOpen(false)}
       />
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="staff-workspace flex min-w-0 flex-1 flex-col">
         <StaffHeader
           collapsed={sidebarCollapsed}
           onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}

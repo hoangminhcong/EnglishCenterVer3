@@ -1,4 +1,7 @@
 import { useState } from 'react'
+import { Search } from 'lucide-react'
+import { PageHeader } from '@/shared/components/PageHeader'
+import { ThemedSection } from '@/shared/components/ThemedSection'
 import { useResource, rows, text, keyOf } from '@/services/api/workflow'
 import { select, search, choices, choice, table, feedback } from '@/shared/workflow'
 export function SalesCoursesPage() {
@@ -18,11 +21,16 @@ export function SalesCoursesPage() {
     }),
     branches = useResource('/public/branches'),
     courses = useResource('/registration-options', { kind: 'SINGLE' })
+  const classes = rows(list.data)
+
   return (
-    <section className="wf">
-      <h1>Lớp đang mở</h1>
-      <div className="wf-bar">
-        {search('Tìm kiếm theo mã lớp', q, setQ)}
+    <ThemedSection as="section" theme="indigo" className="wf sales-page">
+      <PageHeader
+        title="Lớp đang mở"
+        badge={list.isSuccess && <span className="count-badge section-count">{classes.length} lớp</span>}
+      />
+      <div className="wf-bar staff-filter-panel">
+        {search('Tìm kiếm theo mã lớp', q, setQ, { icon: <Search size={16} aria-hidden="true" /> })}
         {select(
           'Khóa học',
           course,
@@ -59,16 +67,16 @@ export function SalesCoursesPage() {
       {feedback(list, branches, courses)}
       {table(
         [
-          'Mã lớp',
+          { label: 'Mã lớp', tone: 'emphasis' },
           'Khóa học',
           'Cơ sở',
           'Lịch học',
-          'Ngày khai giảng',
+          { label: 'Ngày khai giảng', tone: 'support' },
           'Giảng viên',
-          'Sĩ số',
-          'Trạng thái',
+          { label: 'Sĩ số', tone: 'support' },
+          { label: 'Trạng thái', tone: 'status' },
         ],
-        rows(list.data).map((r) => ({
+        classes.map((r) => ({
           key: keyOf(r, 'classId'),
           cells: [
             text(r, 'code'),
@@ -83,6 +91,6 @@ export function SalesCoursesPage() {
           ],
         })),
       )}
-    </section>
+    </ThemedSection>
   )
 }

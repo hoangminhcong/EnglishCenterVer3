@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react'
+import { createElement, type CSSProperties, type ReactNode } from 'react'
 import { Check } from 'lucide-react'
 import { Modal } from '@english-center/ui'
 import { formatDate, formatDateTimeVi } from '@english-center/utils'
@@ -15,8 +15,9 @@ export function select(
   change: (v: string) => void,
   options: readonly Option[],
   all = 'Chọn',
-  disabled = false,
+  settings: boolean | { disabled?: boolean; truncateValue?: boolean } = false,
 ) {
+  const { disabled, truncateValue } = typeof settings === 'boolean' ? { disabled: settings } : settings
   return (
     <label className="wf-field">
       {label}
@@ -24,8 +25,10 @@ export function select(
         aria-label={label}
         value={value}
         disabled={disabled}
+        data-truncate-value={truncateValue || undefined}
         onChange={(e) => change(e.target.value)}
       >
+        {truncateValue && <button type="button">{createElement('selectedcontent')}</button>}
         {all && <option value="">{all}</option>}
         {options.map(([id, name]) => (
           <option key={id} value={id}>
@@ -71,7 +74,7 @@ export function tabs<Value extends string | number>(
 ) {
   const activeIndex = options.findIndex(([value]) => value === current)
   return (
-    <div className="wf-tabs" role="group" aria-label={label}>
+    <div className="wf-tabs" data-compact={options.length === 2 || undefined} role="group" aria-label={label}>
       <div
         className="wf-tab-track"
         data-selected={activeIndex >= 0}
@@ -101,34 +104,42 @@ const stateTones: Record<string, string> = {
   'Đang học': 'green',
   'Bản nháp': 'slate',
   'Lưu trữ': 'slate',
+  'Chưa xác định': 'slate',
+  'Chưa điểm danh': 'slate',
+  'Vắng có phép': 'slate',
   'Tạm dừng': 'amber',
   'Đang chờ duyệt': 'amber',
   'Bảo lưu': 'amber',
   'Đi muộn': 'amber',
   'Ngừng tuyển sinh': 'slate',
   'Đã khóa': 'red',
+  'Vắng không phép': 'red',
   Mất: 'red',
   'Từ chối': 'red',
 }
+type TableHeading = string | { label: string; tone: 'emphasis' | 'support' | 'status' }
+
 export function table(
-  headers: string[],
+  headers: TableHeading[],
   records: { key: string; cells: ReactNode[] }[],
   empty = 'Chưa có dữ liệu phù hợp.',
   selection?: { name: string; label: string; value: string; onChange: (key: string) => void },
 ) {
-  const numericColumns = headers.map((h) =>
-    /^(sĩ số|số buổi|học phí|số tiền|thứ tự|buổi|tổng điểm|số câu đúng|điểm (nghe|đọc)|p[1-7]\b)/i.test(
-      h,
-    ),
-  )
+  const columns = headers.map((heading) => {
+    const { label, tone } = typeof heading === 'string' ? { label: heading } : heading
+    const numeric = /^(sĩ số|số buổi|học phí|số tiền|thứ tự|buổi|tổng điểm|số câu đúng|điểm (nghe|đọc)|p[1-7]\b)/i.test(
+      label,
+    )
+    return { label, tone, numeric }
+  })
   return (
     <div className="wf-table staff-table-frame">
       <table className="staff-table">
         <thead>
           <tr>
-            {headers.map((h, i) => (
-              <th key={i} scope="col" className={numericColumns[i] ? 'table-number' : undefined}>
-                {h}
+            {columns.map(({ label, tone }, i) => (
+              <th key={i} scope="col" data-column-tone={tone}>
+                {label}
               </th>
             ))}
           </tr>
@@ -143,7 +154,11 @@ export function table(
                 onClick={selection ? () => selection.onChange(key) : undefined}
               >
                 {cells.map((v, i) => (
-                  <td key={i} className={numericColumns[i] ? 'table-number' : undefined}>
+                  <td
+                    key={i}
+                    className={columns[i]?.numeric ? 'table-number' : undefined}
+                    data-column-tone={columns[i]?.tone}
+                  >
                     {selection && i === 0 && (
                       <span className="choice-indicator">
                         <input
@@ -159,7 +174,7 @@ export function table(
                         <Check size={14} aria-hidden="true" />
                       </span>
                     )}
-                    {displayCell(headers[i], v)}
+                    {displayCell(columns[i]?.label ?? '', v)}
                   </td>
                 ))}
               </tr>

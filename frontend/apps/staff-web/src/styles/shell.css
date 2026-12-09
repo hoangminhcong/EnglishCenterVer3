@@ -29,16 +29,9 @@
 .login-stage {
   font-variant-numeric: tabular-nums;
 }
-.portal-frame header.sticky {
-  background: rgb(255 255 255 / 96%);
-  box-shadow: 0 1px 8px #143b5d06;
-}
 .portal-frame aside nav {
   scrollbar-width: thin;
   scrollbar-color: #d3e2ec transparent;
-}
-.portal-frame aside nav a[aria-current='page'] {
-  box-shadow: inset 2px 0 0 #2878b8;
 }
 .portal-frame main,
 .portal-page {

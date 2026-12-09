@@ -1,0 +1,83 @@
+.training-toolbar {
+  container: training-toolbar / inline-size;
+}
+
+.training-tabs {
+  container: training-tabs / inline-size;
+}
+
+.training-filter-grid {
+  --training-select-count: 4;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.training-filter-grid[data-schedules] {
+  --training-select-count: 3;
+}
+
+.training-search {
+  grid-column: 1 / -1;
+}
+
+.training-search > svg {
+  position: absolute;
+  inset-inline-start: 13px;
+  inset-block-start: 50%;
+  translate: 0 -50%;
+  color: var(--section-accent);
+  pointer-events: none;
+}
+
+.training-search input {
+  padding-inline-start: 36px;
+}
+
+.training-progress {
+  background: var(--section-support-tint);
+}
+
+.training-progress > div {
+  background: var(--section-support);
+}
+
+@container training-tabs (max-width: 29rem) {
+  .training-tabs .wf-tabs {
+    display: block;
+  }
+
+  .training-tabs .wf-tab-track {
+    width: 100%;
+    grid-template-columns: repeat(var(--tab-count), minmax(0, 1fr));
+  }
+
+  .training-tabs .wf-tabs button {
+    min-width: 0;
+    padding-inline: 8px;
+    white-space: normal;
+    text-wrap: balance;
+  }
+}
+
+@container training-toolbar (min-width: 26rem) {
+  .training-filter-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container training-toolbar (min-width: 42rem) {
+  .training-filter-grid {
+    grid-template-columns: repeat(var(--training-select-count), minmax(0, 1fr));
+  }
+}
+
+@container training-toolbar (min-width: 58rem) {
+  .training-filter-grid {
+    grid-template-columns: minmax(15rem, 1.5fr) repeat(var(--training-select-count), minmax(0, 1fr));
+  }
+
+  .training-search {
+    grid-column: auto;
+  }
+}

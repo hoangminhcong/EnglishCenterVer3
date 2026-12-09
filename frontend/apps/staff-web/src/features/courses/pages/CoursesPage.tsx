@@ -6,10 +6,12 @@ type CourseCombo = { id: string; name: string; priceVnd: number; status: string;
 const comboKey = 'ec_staff_course_combos_v1'
 import '@/styles/workflow.css'
 import { PageHeader } from '@/shared/components/PageHeader'
+import { ThemedSection } from '@/shared/components/ThemedSection'
 import { useQuery } from '@tanstack/react-query'
 import { useStaffAuth } from '@/features/auth/hooks/useStaffAuth'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { Search } from 'lucide-react'
 import {
   useSave,
   rows,
@@ -114,18 +116,18 @@ export function CoursesPage() {
     setOrder(copy)
   }
   return (
-    <section className="wf course-admin">
+    <ThemedSection as="section" theme="green" className="wf course-admin">
       <PageHeader
         title="Quản lý khóa học TOEIC"
         badge={
-          <span className="count-badge">
+          <span className="count-badge section-count">
             {filtered.length}{' '}
             {combo ? 'combo' : 'khóa học'}
           </span>
         }
         actions={
           <>
-            <button className="primary" disabled={!can('courses.create')} onClick={() => open()}>
+            <button className="primary staff-action-shine" disabled={!can('courses.create')} onClick={() => open()}>
               + Thêm {combo ? 'combo' : 'khóa học'}
             </button>
           </>
@@ -145,11 +147,16 @@ export function CoursesPage() {
         },
       )}
       <div key={tab} className="tab-panel">
-        <div className="wf-bar">
-          {search(combo ? 'Tìm tên combo' : 'Tìm tên khóa học', q, (v) => {
-            setQ(v)
-            setPage(1)
-          })}
+        <div className="wf-bar staff-filter-panel">
+          {search(
+            combo ? 'Tìm tên combo' : 'Tìm tên khóa học',
+            q,
+            (v) => {
+              setQ(v)
+              setPage(1)
+            },
+            { icon: <Search size={16} aria-hidden="true" /> },
+          )}
           {select(
             'Trạng thái',
             status,
@@ -338,6 +345,6 @@ export function CoursesPage() {
             )}
           </form>,
         )}
-    </section>
+    </ThemedSection>
   )
 }

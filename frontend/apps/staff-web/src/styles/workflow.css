@@ -47,7 +47,23 @@
   border: 1px solid var(--action-border);
   border-radius: 24px;
   background: var(--tab-surface);
-  scrollbar-width: thin;
+  scrollbar-width: none;
+}
+.wf-tabs::-webkit-scrollbar {
+  display: none;
+}
+.wf-tabs[data-compact] {
+  min-width: 0;
+}
+.wf-tabs[data-compact] .wf-tab-track {
+  max-width: 100%;
+  grid-template-columns: repeat(var(--tab-count), minmax(0, 1fr));
+}
+.wf-tabs[data-compact] button {
+  min-width: 0;
+  padding-inline: clamp(6px, 2vw, 16px);
+  white-space: normal;
+  text-wrap: balance;
 }
 .wf > .wf-tabs { margin-block-end: 16px; }
 .wf-tab-track {
@@ -262,7 +278,7 @@
 .wf-table td small {
   font-weight: 400;
 }
-.wf-table :is(td, th):last-child:has(button:only-child) {
+.wf-table td:last-child:has(button:only-child) {
   text-align: right;
 }
 .wf-table td button,

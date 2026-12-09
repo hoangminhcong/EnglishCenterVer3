@@ -1,0 +1,47 @@
+.report-controls {
+  container: report-controls / inline-size;
+}
+
+.report-tabs {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.report-branch {
+  flex: 0 1 15rem;
+  min-width: 0;
+}
+
+@container report-controls (max-width: 48rem) {
+  .report-tabs,
+  .report-branch {
+    flex-basis: 100%;
+  }
+
+  .report-tabs .wf-tabs {
+    display: block;
+    border-radius: 18px;
+  }
+
+  .report-tabs .wf-tab-track {
+    width: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .report-tabs .wf-tab-track::before {
+    display: none;
+  }
+
+  .report-tabs .wf-tabs button {
+    min-width: 0;
+    border-radius: 14px;
+    padding-inline: 8px;
+    white-space: normal;
+    text-wrap: balance;
+  }
+
+  .report-tabs .wf-tabs button[aria-pressed='true'] {
+    background: white;
+    box-shadow: 0 1px 2px rgb(15 23 42 / 8%);
+  }
+}

@@ -31,6 +31,7 @@ import type {
 } from '@/features/toeic-config/types/toeicConfig.types'
 import { ActionGuard } from '@/app/guards/ActionGuard'
 import { PageHeader } from '@/shared/components/PageHeader'
+import { ThemedSection } from '@/shared/components/ThemedSection'
 import { ConfirmDialog } from '@/shared/feedback/ConfirmDialog'
 import { useToast } from '@/shared/feedback/useToast'
 
@@ -249,11 +250,11 @@ export function ToeicConfigPage() {
   }
 
   return (
-    <div className="space-y-5">
+    <ThemedSection theme="amber" className="space-y-5">
       <PageHeader title="Cấu hình Khảo thí & Khung điểm TOEIC" />
 
       {/* Tabs */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#DCEAF3] bg-white p-4 shadow-2xs">
+      <div className="staff-filter-panel flex flex-wrap items-center justify-between gap-3 border p-4">
         {tabs([
           ['scales', `Khung thang điểm (${scales.length})`],
           ['conversions', `Bảng quy đổi điểm (${conversions.length})`],
@@ -263,6 +264,7 @@ export function ToeicConfigPage() {
         <ActionGuard permission="toeic_config.create">
           {tab === 'scales' && (
             <Button
+              className="staff-action-shine"
               size="sm"
               onClick={() => {
                 setScaleError(null)
@@ -283,6 +285,7 @@ export function ToeicConfigPage() {
 
           {tab === 'conversions' && (
             <Button
+              className="staff-action-shine"
               size="sm"
               variant="secondary"
               onClick={() => {
@@ -315,6 +318,7 @@ export function ToeicConfigPage() {
 
           {tab === 'milestones' && (
             <Button
+              className="staff-action-shine"
               size="sm"
               onClick={() => {
                 setMsError(null)
@@ -350,14 +354,14 @@ export function ToeicConfigPage() {
                   <DataTableHeaderCell className="whitespace-nowrap">
                     Mã & Tên phiên bản
                   </DataTableHeaderCell>
-                  <DataTableHeaderCell className="whitespace-nowrap">
+                  <DataTableHeaderCell className="section-support-heading whitespace-nowrap">
                     Listening & Reading
                   </DataTableHeaderCell>
-                  <DataTableHeaderCell className="whitespace-nowrap">
+                  <DataTableHeaderCell className="section-support-heading whitespace-nowrap">
                     Speaking & Writing
                   </DataTableHeaderCell>
                   <DataTableHeaderCell>Nguồn xác minh & Hiệu lực</DataTableHeaderCell>
-                  <DataTableHeaderCell className="whitespace-nowrap">Trạng thái</DataTableHeaderCell>
+                  <DataTableHeaderCell className="section-status-heading whitespace-nowrap">Trạng thái</DataTableHeaderCell>
                   <DataTableHeaderCell className="whitespace-nowrap text-right">
                     Thao tác
                   </DataTableHeaderCell>
@@ -367,11 +371,11 @@ export function ToeicConfigPage() {
                 {scales.map((sc) => (
                   <DataTableRow key={sc.id}>
                     <DataTableCell>
-                      <p className="whitespace-nowrap font-bold text-[#243B53]">{sc.versionCode}</p>
+                      <p className="section-emphasis whitespace-nowrap font-bold">{sc.versionCode}</p>
                       <p className="text-xs text-[#64748B]">{sc.name}</p>
                     </DataTableCell>
                     <DataTableCell className="whitespace-nowrap text-xs">
-                      <p className="font-bold text-[#243B53]">
+                      <p className="section-support-text font-bold">
                         Tổng: {sc.totalMin}–{sc.totalMax}
                       </p>
                       <p className="text-[#64748B]">
@@ -380,7 +384,7 @@ export function ToeicConfigPage() {
                     </DataTableCell>
                     <DataTableCell className="whitespace-nowrap text-xs">
                       {sc.speakingMax > 0 ? (
-                        <span>
+                        <span className="section-support-text">
                           S: {sc.speakingMin}–{sc.speakingMax} • W: {sc.writingMin}–{sc.writingMax}
                         </span>
                       ) : (
@@ -444,14 +448,14 @@ export function ToeicConfigPage() {
                     <DataTableHeaderCell className="whitespace-nowrap">
                       Mã & Tiêu đề bảng quy đổi
                     </DataTableHeaderCell>
-                    <DataTableHeaderCell className="whitespace-nowrap">
+                    <DataTableHeaderCell className="section-support-heading whitespace-nowrap">
                       Khung điểm & Số dòng
                     </DataTableHeaderCell>
                     <DataTableHeaderCell>Trích dẫn nguồn xác minh</DataTableHeaderCell>
                     <DataTableHeaderCell className="whitespace-nowrap">
                       Ngày hiệu lực
                     </DataTableHeaderCell>
-                    <DataTableHeaderCell className="whitespace-nowrap">
+                    <DataTableHeaderCell className="section-status-heading whitespace-nowrap">
                       Trạng thái
                     </DataTableHeaderCell>
                     <DataTableHeaderCell className="whitespace-nowrap text-right">
@@ -465,7 +469,7 @@ export function ToeicConfigPage() {
                     return (
                       <DataTableRow key={cv.id}>
                         <DataTableCell>
-                          <p className="whitespace-nowrap font-bold text-[#243B53]">
+                          <p className="section-emphasis whitespace-nowrap font-bold">
                             {cv.versionCode}
                           </p>
                           <p className="text-xs text-[#64748B]">{cv.title}</p>
@@ -475,7 +479,7 @@ export function ToeicConfigPage() {
                             <Badge tone="info">
                               {matchedScale?.versionCode ?? cv.scaleVersionId}
                             </Badge>
-                            <p className="font-semibold text-[#243B53]">
+                            <p className="section-support-text font-semibold">
                               {cv.rows.length} dòng quy đổi
                             </p>
                           </div>
@@ -546,11 +550,11 @@ export function ToeicConfigPage() {
                   <DataTableHeaderCell className="whitespace-nowrap">
                     Mã & Nhãn mốc mục tiêu
                   </DataTableHeaderCell>
-                  <DataTableHeaderCell className="whitespace-nowrap">
+                  <DataTableHeaderCell className="section-support-heading whitespace-nowrap">
                     Khoảng điểm TOEIC
                   </DataTableHeaderCell>
                   <DataTableHeaderCell>Khóa học liên kết & Phạm vi</DataTableHeaderCell>
-                  <DataTableHeaderCell className="whitespace-nowrap">Trạng thái</DataTableHeaderCell>
+                  <DataTableHeaderCell className="section-status-heading whitespace-nowrap">Trạng thái</DataTableHeaderCell>
                   <DataTableHeaderCell className="whitespace-nowrap text-right">
                     Thao tác
                   </DataTableHeaderCell>
@@ -560,12 +564,12 @@ export function ToeicConfigPage() {
                 {milestones.map((ms: ToeicMilestoneRecord) => (
                   <DataTableRow key={ms.id}>
                     <DataTableCell>
-                      <p className="whitespace-nowrap font-bold text-[#243B53]">
+                      <p className="section-emphasis whitespace-nowrap font-bold">
                         {ms.code} – {ms.label}
                       </p>
                       <p className="text-xs text-[#64748B]">{ms.description}</p>
                     </DataTableCell>
-                    <DataTableCell className="whitespace-nowrap font-extrabold text-[#2878B8]">
+                    <DataTableCell className="section-support-text whitespace-nowrap font-extrabold">
                       {ms.minScore} – {ms.maxScore} điểm
                     </DataTableCell>
                     <DataTableCell className="text-xs">
@@ -1123,6 +1127,6 @@ export function ToeicConfigPage() {
           if (activateConvTarget) activateConvMutation.mutate(activateConvTarget.id)
         }}
       />
-    </div>
+    </ThemedSection>
   )
 }

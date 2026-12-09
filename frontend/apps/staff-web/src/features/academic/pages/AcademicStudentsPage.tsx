@@ -1,4 +1,7 @@
 import { useState } from 'react'
+import { Search } from 'lucide-react'
+import { PageHeader } from '@/shared/components/PageHeader'
+import { ThemedSection } from '@/shared/components/ThemedSection'
 import {
   localWorkflow,
   useResource,
@@ -141,8 +144,8 @@ export function AcademicStudentsPage() {
     )
   }
   return (
-    <section className="wf">
-      <h1>Quản lý học viên</h1>
+    <ThemedSection as="section" theme="teal" className="wf academic-page">
+      <PageHeader title="Quản lý học viên" />
       {tabs(
         [
           ['students', 'Học viên'],
@@ -150,14 +153,20 @@ export function AcademicStudentsPage() {
         ],
         tab,
         switchTab,
+        'Nhóm học viên',
       )}
       <div key={tab} className="tab-panel">
-        <div className="wf-bar">
+        <div className="wf-bar staff-filter-panel">
           {queue &&
-            search('Tìm học viên theo tên', q, (v) => {
-              setQ(v)
-              setPage(1)
-            })}
+            search(
+              'Tìm học viên theo tên',
+              q,
+              (v) => {
+                setQ(v)
+                setPage(1)
+              },
+              { icon: <Search size={16} aria-hidden="true" /> },
+            )}
           {queue &&
             select(
               'Cơ sở',
@@ -185,25 +194,36 @@ export function AcademicStudentsPage() {
                 ],
             'Tất cả',
           )}
-          {queue && <button onClick={() => switchTab('students')}>Xem trang Học viên</button>}
+          {queue && (
+            <button type="button" className="section-row-action" onClick={() => switchTab('students')}>
+              Xem trang Học viên
+            </button>
+          )}
         </div>
         {feedback(list, branches)}
         {table(
           queue
             ? [
-                'Họ tên',
+                { label: 'Họ tên', tone: 'emphasis' },
                 'Số điện thoại',
-                'Khóa học mong muốn',
+                { label: 'Khóa học mong muốn', tone: 'support' },
                 'Cơ sở cũ',
                 'Cơ sở mong muốn',
                 'Ca học',
-                'Cam kết',
-                'Trạng thái',
+                { label: 'Cam kết', tone: 'status' },
+                { label: 'Trạng thái', tone: 'status' },
                 'Duyệt',
                 'Xếp lớp',
                 'Sửa cam kết',
               ]
-            : ['Họ tên', 'Số điện thoại', 'Khóa học', 'Trạng thái', 'Cam kết', 'Hành động'],
+            : [
+                { label: 'Họ tên', tone: 'emphasis' },
+                'Số điện thoại',
+                { label: 'Khóa học', tone: 'support' },
+                { label: 'Trạng thái', tone: 'status' },
+                { label: 'Cam kết', tone: 'status' },
+                'Hành động',
+              ],
           data.map((r) => {
             const hold = text(r, 'type', 'requestType') === 'HOLD'
             return {
@@ -239,6 +259,8 @@ export function AcademicStudentsPage() {
                   ? [
                       hold ? (
                         <button
+                          type="button"
+                          className="section-row-action"
                           disabled={!r.canApprove || !r.requestId}
                           onClick={() => open(r, 'hold')}
                         >
@@ -248,14 +270,33 @@ export function AcademicStudentsPage() {
                         '—'
                       ),
                       !hold && r.canPlace ? (
-                        <button onClick={() => open(r, 'place')}>Xếp lớp</button>
+                        <button
+                          type="button"
+                          className="section-row-action"
+                          onClick={() => open(r, 'place')}
+                        >
+                          Xếp lớp
+                        </button>
                       ) : (
                         '—'
                       ),
-                      <button key="commit" onClick={() => open(r, 'commit')}>Sửa cam kết</button>,
+                      <button
+                        key="commit"
+                        type="button"
+                        className="section-row-action"
+                        onClick={() => open(r, 'commit')}
+                      >
+                        Sửa cam kết
+                      </button>,
                     ]
                   : [
-                      <button key="place" disabled={!r.canReassign} onClick={() => open(r, 'place')}>
+                      <button
+                        key="place"
+                        type="button"
+                        className="section-row-action"
+                        disabled={!r.canReassign}
+                        onClick={() => open(r, 'place')}
+                      >
                         Xếp lại lớp
                       </button>,
                     ]),
@@ -263,7 +304,7 @@ export function AcademicStudentsPage() {
             }
           }),
         )}
-        <div className="wf-buttons">
+        <div className="wf-pagination">
           <button disabled={page === 1} onClick={() => setPage(page - 1)}>
             Trước
           </button>
@@ -345,7 +386,7 @@ export function AcademicStudentsPage() {
                 </>
               ) : (
                 <>
-                  <div className="wf-bar">
+                  <div className="wf-bar staff-filter-panel">
                     {select(
                       'Khóa học',
                       course,
@@ -383,7 +424,14 @@ export function AcademicStudentsPage() {
                     )}
                   </div>
                   {table(
-                    ['Mã lớp', 'Khóa học', 'Lịch học', 'Cơ sở', 'Sĩ số', 'Giảng viên'],
+                    [
+                      { label: 'Mã lớp', tone: 'emphasis' },
+                      'Khóa học',
+                      { label: 'Lịch học', tone: 'support' },
+                      'Cơ sở',
+                      { label: 'Sĩ số', tone: 'support' },
+                      'Giảng viên',
+                    ],
                     rows(available.data).map((r) => {
                       const id = keyOf(r, 'classId')
                       return {
@@ -409,16 +457,16 @@ export function AcademicStudentsPage() {
                 </>
               )}
               {feedback(save, available, courseOptions)}
-              {formActions(
-                close,
-                save.isPending ||
-                  (action === 'place' && !target) ||
-                  (action === 'commit' && !commit),
-                action === 'place' ? (preview ? 'Đăng ký' : 'Kiểm tra') : 'Xác nhận',
-              )}
             </div>
+            {formActions(
+              close,
+              save.isPending ||
+                (action === 'place' && !target) ||
+                (action === 'commit' && !commit),
+              action === 'place' ? (preview ? 'Đăng ký' : 'Kiểm tra') : 'Xác nhận',
+            )}
           </form>,
         )}
-    </section>
+    </ThemedSection>
   )
 }

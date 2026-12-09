@@ -35,6 +35,7 @@ import type {
 import { hasPermission } from '@/services/permissions/permissions.config'
 import { ActionGuard } from '@/app/guards/ActionGuard'
 import { PageHeader } from '@/shared/components/PageHeader'
+import { ThemedSection } from '@/shared/components/ThemedSection'
 import { useToast } from '@/shared/feedback/useToast'
 
 const STATUS_BADGE: Record<
@@ -171,13 +172,14 @@ export function TestsListPage() {
   }
 
   return (
-    <div className="space-y-5">
+    <ThemedSection theme="violet" className="space-y-5">
       <PageHeader
         title="Ngân hàng Đề thi TOEIC"
-        badge={<Badge tone="info">{tests.length} đề thi</Badge>}
+        badge={<Badge className="section-count">{tests.length} đề thi</Badge>}
         actions={
           <ActionGuard permission="tests.create">
             <Button
+              className="staff-action-shine"
               onClick={() => {
                 setCreateError(null)
                 setNewForm({ title: '', collectionGroup: '' })
@@ -191,7 +193,7 @@ export function TestsListPage() {
         }
       />
 
-      <div className="grid grid-cols-1 gap-3 rounded-2xl border border-[#DCEAF3] bg-white p-4 shadow-2xs sm:grid-cols-2 xl:grid-cols-4">
+      <div className="staff-filter-panel grid grid-cols-1 gap-3 border p-4 sm:grid-cols-2 xl:grid-cols-4">
         <div className="sm:col-span-2">
           <InputField
             id="tst-search"
@@ -206,6 +208,7 @@ export function TestsListPage() {
         </div>
         <SelectField
           id="tst-status"
+          className="section-status-field"
           label="Trạng thái phát hành"
           value={statusFilter}
           onChange={(e) => {
@@ -222,6 +225,7 @@ export function TestsListPage() {
         />
         <SelectField
           id="tst-sort"
+          className="section-support-field"
           label="Sắp xếp"
           value={sortBy}
           onChange={(e) => {
@@ -254,8 +258,8 @@ export function TestsListPage() {
                   <DataTableHeaderCell className="whitespace-nowrap">
                     Kiểm định câu hỏi
                   </DataTableHeaderCell>
-                  <DataTableHeaderCell className="whitespace-nowrap">Lượt thi</DataTableHeaderCell>
-                  <DataTableHeaderCell className="whitespace-nowrap">Trạng thái</DataTableHeaderCell>
+                  <DataTableHeaderCell className="section-support-heading whitespace-nowrap">Lượt thi</DataTableHeaderCell>
+                  <DataTableHeaderCell className="section-status-heading whitespace-nowrap">Trạng thái</DataTableHeaderCell>
                   <DataTableHeaderCell className="text-right whitespace-nowrap">
                     Thao tác
                   </DataTableHeaderCell>
@@ -269,7 +273,7 @@ export function TestsListPage() {
                   return (
                     <DataTableRow key={test.id}>
                       <DataTableCell>
-                        <p className="font-bold text-[#243B53]">{test.title}</p>
+                        <p className="section-emphasis font-bold">{test.title}</p>
                         <p className="text-xs text-[#64748B]">
                           Mã: <strong className="whitespace-nowrap">{test.code}</strong> • Bộ:{' '}
                           {test.collectionGroup}
@@ -303,7 +307,7 @@ export function TestsListPage() {
                           )}
                         </div>
                       </DataTableCell>
-                      <DataTableCell className="text-xs font-semibold whitespace-nowrap">
+                      <DataTableCell className="section-support-text text-xs font-semibold whitespace-nowrap">
                         {test.attemptsCount.toLocaleString('vi-VN')}
                       </DataTableCell>
                       <DataTableCell className="whitespace-nowrap">
@@ -441,6 +445,6 @@ export function TestsListPage() {
         test={previewTarget}
         onClose={() => setPreviewTarget(null)}
       />
-    </div>
+    </ThemedSection>
   )
 }

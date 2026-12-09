@@ -9,11 +9,24 @@ import type { MediaRef } from '@/shared/types/media.types'
 import { useStaffAuth } from '@/features/auth/hooks/useStaffAuth'
 
 import { PageHeader } from '@/shared/components/PageHeader'
+import { ThemedSection } from '@/shared/components/ThemedSection'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
+import { getInitials } from '@/shared/utils/staffFormatters'
 import { Plus } from 'lucide-react'
 
+function AchievementThumbnail({ source, name }: { source?: string; name: string }) {
+  const [failed, setFailed] = useState(false)
+  return (
+    <span aria-hidden="true" className="section-score grid size-14 shrink-0 place-items-center overflow-hidden rounded-xl border text-sm font-bold">
+      {source && !failed
+        ? <img src={source} alt="" className="size-full object-cover" onError={() => setFailed(true)} />
+        : getInitials(name)}
+    </span>
+  )
+}
+
 export function AchievementsPage() {
-  useDocumentTitle('Thành tích học viên')
+  useDocumentTitle('Vinh danh học viên')
   const { can } = useStaffAuth()
   const cache = useQueryClient()
   const query = useQuery({ queryKey: ['staff', 'cms', 'achievements'], queryFn: cmsApi.listAchievements })
@@ -52,35 +65,45 @@ export function AchievementsPage() {
       ...(existing && existing.totalScore !== Number(score) ? { listeningScore: undefined, readingScore: undefined } : {}),
     })
   }
-  return <section className="space-y-3">
-    <PageHeader title="Thành tích học viên"
-      badge={!query.isPending && <Badge tone="info">{profiles.length} hồ sơ</Badge>}
+  return <ThemedSection as="section" theme="copper" className="space-y-3">
+    <PageHeader title="Vinh danh học viên"
+      badge={!query.isPending && <Badge className="section-count">{profiles.length} hồ sơ</Badge>}
       actions={can('achievements.create') && can('achievements.publish') &&
-        <Button onClick={() => open('new')}><Plus size={16} />Thêm hồ sơ thành tích học viên</Button>} />
+        <Button className="staff-action-shine" onClick={() => open('new')}><Plus size={16} />Thêm hồ sơ thành tích học viên</Button>} />
     {query.isPending && <LoadingBlock label="Đang tải hồ sơ…" />}
     {query.error && <ErrorBlock message={query.error.message} onRetry={() => void query.refetch()} />}
     {query.isSuccess && !profiles.length && <EmptyBlock title="Chưa có hồ sơ thành tích" />}
-    {profiles.length > 0 && <ul className="overflow-hidden rounded-2xl border border-[#DCEAF3] bg-white">
-      {profiles.map(profile => <li key={profile.id}
-        className="flex flex-wrap items-center gap-3 border-b border-[#DCEAF3] px-4 py-3 last:border-0">
-        {profile.certificateImageUrl && <img src={profile.certificateImageUrl} className="h-14 w-14 rounded-lg object-cover" alt="" />}
-        <div className="mr-auto min-w-0">
-          <strong className="text-[#243B53]">{formatAnonymizedStudentName(profile.studentFullName, !!profile.anonymizeName)}</strong>
-          <p className="text-sm text-[#52697B]">Năm {profile.examYear} · TOEIC {profile.totalScore}</p>
-        </div>
-        <Badge tone={profile.status === 'published' ? 'success' : 'neutral'}>
-          {{ published: 'Đã xuất bản', archived: 'Lưu trữ', draft: 'Bản nháp', hidden: 'Đã ẩn' }[profile.status]}
-        </Badge>
-        <div className="flex gap-2">
-          {can('achievements.update') && <Button size="sm" variant="secondary" onClick={() => open(profile)}>Sửa</Button>}
-          {can('achievements.publish') && profile.publicConsentGranted !== false &&
-            <Button size="sm" variant="secondary" disabled={save.isPending} onClick={() => save.mutate({ ...profile,
-              status: profile.status === 'published' ? 'archived' : 'published' })}>
-              {profile.status === 'published' ? 'Lưu trữ' : 'Xuất bản'}
-            </Button>}
-        </div>
-      </li>)}
-    </ul>}
+    {profiles.length > 0 && (
+      <ul className="section-list overflow-hidden border">
+        {profiles.map((profile) => {
+          const name = formatAnonymizedStudentName(profile.studentFullName, !!profile.anonymizeName)
+          return (
+            <li key={profile.id} className="flex flex-wrap items-center gap-3 border-b px-4 py-3 last:border-0">
+              <AchievementThumbnail key={profile.certificateImageUrl} source={profile.certificateImageUrl} name={name} />
+              <div className="mr-auto min-w-0">
+                <strong className="section-emphasis">{name}</strong>
+                <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-slate-600">
+                  <span>Năm {profile.examYear}</span>
+                  <Badge className="section-score tabular-nums">TOEIC {profile.totalScore}</Badge>
+                </p>
+              </div>
+              <Badge tone={profile.status === 'published' ? 'success' : 'neutral'}>
+                {{ published: 'Đã xuất bản', archived: 'Lưu trữ', draft: 'Bản nháp', hidden: 'Đã ẩn' }[profile.status]}
+              </Badge>
+              <div className="flex gap-2">
+                {can('achievements.update') && <Button size="sm" variant="secondary" onClick={() => open(profile)}>Sửa</Button>}
+                {can('achievements.publish') && profile.publicConsentGranted !== false && (
+                  <Button size="sm" variant="secondary" disabled={save.isPending} onClick={() => save.mutate({ ...profile,
+                    status: profile.status === 'published' ? 'archived' : 'published' })}>
+                    {profile.status === 'published' ? 'Lưu trữ' : 'Xuất bản'}
+                  </Button>
+                )}
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+    )}
     {save.error && !editing && <p role="alert">{save.error.message}</p>}
     <Modal open={!!editing} title={existing ? 'Sửa hồ sơ thành tích học viên' : 'Thêm hồ sơ thành tích học viên'}
       onClose={() => setEditing(null)} maxWidthClassName="max-w-xl">
@@ -96,5 +119,5 @@ export function AchievementsPage() {
           <Button type="submit" loading={save.isPending}>Lưu hồ sơ</Button></div>
       </form>}
     </Modal>
-  </section>
+  </ThemedSection>
 }

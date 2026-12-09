@@ -1,5 +1,8 @@
 import { useStaffAuth } from '@/features/auth/hooks/useStaffAuth'
 import { useState } from 'react'
+import { Search } from 'lucide-react'
+import { PageHeader } from '@/shared/components/PageHeader'
+import { ThemedSection } from '@/shared/components/ThemedSection'
 import {
   localWorkflow,
   useResource,
@@ -23,6 +26,7 @@ import {
   formActions,
 } from '@/shared/workflow'
 import { teacherPath, useClassPicker, localDate } from '../api/teacherWorkflow'
+import './TeacherPortal.css'
 const parts = [
   ['p1', 'P1', 6],
   ['p2', 'P2', 25],
@@ -53,12 +57,8 @@ export function TeacherGradebookPage() {
   )
   const save = useSave()
   return (
-    <section className="wf">
-      <h1>Bảng điểm</h1>
-      <div className="wf-bar">
-        {search('Tìm lớp theo mã', picker.query, picker.setQuery)}
-        {select('Lớp', picker.classId, picker.setClass, picker.options)}
-      </div>
+    <ThemedSection as="section" theme="violet" className="wf teacher-page">
+      <PageHeader title="Bảng điểm" />
       {tabs(
         [
           ['MID', 'Middle Test'],
@@ -66,7 +66,12 @@ export function TeacherGradebookPage() {
         ],
         category,
         setCategory,
+        'Kỳ kiểm tra',
       )}
+      <div className="wf-bar staff-filter-panel">
+        {search('Tìm lớp theo mã', picker.query, picker.setQuery, { icon: <Search size={16} aria-hidden="true" /> })}
+        {select('Lớp', picker.classId, picker.setClass, picker.options, 'Chọn', { truncateValue: true })}
+      </div>
       <div
         key={category}
         className="tab-panel"
@@ -78,14 +83,14 @@ export function TeacherGradebookPage() {
           !grades.isError &&
           table(
             [
-              'Học viên',
+              { label: 'Học viên', tone: 'emphasis' },
               ...parts.slice(0, 4).map(([, label, max]) => label + ' (' + max + ')'),
-              'Số câu đúng phần nghe',
+              { label: 'Số câu đúng phần nghe', tone: 'support' },
               ...parts.slice(4).map(([, label, max]) => label + ' (' + max + ')'),
-              'Số câu đúng phần đọc',
+              { label: 'Số câu đúng phần đọc', tone: 'support' },
               'Điểm nghe quy đổi',
               'Điểm đọc quy đổi',
-              'Tổng điểm',
+              { label: 'Tổng điểm', tone: 'emphasis' },
               'Thao tác',
             ],
             rows(grades.data, 'rows').map((r) => ({
@@ -99,7 +104,10 @@ export function TeacherGradebookPage() {
                 text(r, 'listeningScore'),
                 text(r, 'readingScore'),
                 text(r, 'totalScore'),
-                <button key="edit"
+                <button
+                  key="edit"
+                  type="button"
+                  className="section-row-action"
                   disabled={
                     r.canEdit === false || !can(r.gradeId ? 'grades.update' : 'grades.create')
                   }
@@ -160,6 +168,6 @@ export function TeacherGradebookPage() {
             {formActions(() => setEdit(null), save.isPending)}
           </form>,
         )}
-    </section>
+    </ThemedSection>
   )
 }

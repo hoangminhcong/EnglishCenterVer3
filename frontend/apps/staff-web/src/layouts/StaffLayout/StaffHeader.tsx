@@ -151,13 +151,13 @@ export function StaffHeader({
 
   return (
     <>
-      <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-[#DCEAF3] bg-white px-4 sm:px-6">
-        <div className="flex items-center gap-2.5">
+      <header className="staff-topbar sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b px-4 sm:px-6">
+        <div className="flex min-w-0 items-center gap-2.5">
           <button
             type="button"
             onClick={onOpenMobileSidebar}
             aria-label="Mở menu"
-            className="rounded-xl border border-(--action-border) bg-(--action-surface) p-2 text-(--action-ink) hover:bg-(--tab-active) lg:hidden"
+            className="staff-topbar-control grid size-9 shrink-0 place-items-center rounded-xl border lg:hidden"
           >
             <Menu className="h-5 w-5" />
           </button>
@@ -167,7 +167,7 @@ export function StaffHeader({
             onClick={onToggleCollapse}
             aria-label={collapsed ? 'Mở rộng thanh điều hướng' : 'Thu gọn thanh điều hướng'}
             title={collapsed ? 'Mở rộng menu' : 'Thu gọn menu'}
-            className="hidden rounded-xl border border-(--action-border) bg-(--action-surface) p-2 text-(--action-ink) transition hover:bg-(--tab-active) hover:text-(--action-ink) lg:inline-flex"
+            className="staff-topbar-control hidden size-9 shrink-0 place-items-center rounded-xl border lg:grid"
           >
             {collapsed ? (
               <PanelLeftOpen className="h-4 w-4" />
@@ -177,15 +177,15 @@ export function StaffHeader({
           </button>
 
           {session?.role === 'ADMIN' && (
-            <span className="hidden text-sm font-bold text-[#243B53] md:inline">
+            <span className="hidden truncate text-sm font-bold text-[#243B53] md:block">
               English Center – Cổng Quản trị & Vận hành
             </span>
           )}
         </div>
 
         {user && (
-          <div className="flex items-center gap-2.5 sm:gap-3">
-            <div ref={notifRef} className="relative">
+          <div className="flex shrink-0 items-center gap-2.5 sm:gap-3">
+            <div ref={notifRef} className="staff-notifications relative">
               <button
                 type="button"
                 onClick={() => {
@@ -194,11 +194,11 @@ export function StaffHeader({
                 }}
                 aria-expanded={notifOpen}
                 aria-label="Thông báo nhắc việc"
-                className="relative rounded-xl border border-(--action-border) bg-(--action-surface) p-2 text-(--action-ink) transition hover:bg-(--tab-active) hover:text-(--action-ink)"
+                className="staff-topbar-control relative grid size-9 place-items-center rounded-full border"
               >
                 <Bell className="h-4 w-4" />
                 {visibleNotifications.length > 0 && (
-                  <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#F26522] text-[10px] font-extrabold text-white">
+                  <span className="staff-notification-badge absolute -top-1 -right-1 flex size-4 items-center justify-center rounded-full text-[10px] font-extrabold">
                     {visibleNotifications.length}
                   </span>
                 )}
@@ -207,7 +207,7 @@ export function StaffHeader({
               <div
                 hidden={!notifOpen}
                 inert={!notifOpen}
-                className="portal-popover absolute -right-12 sm:right-0 mt-2 w-80 max-w-[90vw] rounded-2xl border border-[#DCEAF3] bg-white p-3 shadow-xl"
+                className="portal-popover staff-notification-popover absolute right-0 mt-2 w-80 max-w-[90vw] rounded-2xl border p-3"
               >
                 <div className="flex items-center justify-between border-b border-[#DCEAF3] pb-2">
                   <span className="text-xs font-extrabold uppercase tracking-wide text-[#243B53]">
@@ -251,16 +251,16 @@ export function StaffHeader({
                 }}
                 aria-label={'Tài khoản ' + user.fullName}
                 aria-expanded={accountMenuOpen}
-                className="flex items-center gap-2.5 rounded-xl border border-(--action-border) bg-(--action-surface) py-1.5 pr-2.5 pl-2 transition hover:border-[#75BDEB] hover:bg-(--tab-surface)"
+                className="staff-topbar-account flex items-center gap-2.5 rounded-2xl border py-1.5 pr-2.5 pl-2"
               >
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#EAF6FD] text-xs font-extrabold text-[#2878B8]">
+                <span className="staff-account-avatar flex size-8 shrink-0 items-center justify-center rounded-xl text-xs font-extrabold">
                   {getInitials(user.fullName)}
                 </span>
-                <div className="hidden text-left sm:block">
-                  <p className="text-xs font-bold leading-tight text-[#243B53]">{user.fullName}</p>
-                  <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-semibold text-[#2878B8]">
-                    <ShieldCheck className="h-3 w-3" />
-                    <span>{roleSummary}</span>
+                <div className="staff-account-summary hidden min-w-0 text-left sm:block">
+                  <p className="truncate text-xs font-bold leading-tight">{user.fullName}</p>
+                  <p className="staff-account-role mt-0.5 flex items-center gap-1 text-[11px] font-semibold">
+                    <ShieldCheck className="size-3 shrink-0" />
+                    <span className="truncate">{roleSummary}</span>
                   </p>
                 </div>
                 <ChevronDown className="menu-chevron h-4 w-4 text-[#64748B]" />
@@ -269,7 +269,7 @@ export function StaffHeader({
               <div
                 hidden={!accountMenuOpen}
                 inert={!accountMenuOpen}
-                className="portal-popover absolute right-0 mt-2 w-64 rounded-2xl border border-[#DCEAF3] bg-white p-2 shadow-xl"
+                className="portal-popover absolute right-0 mt-2 w-64 rounded-2xl border p-2"
               >
                 <div className="border-b border-[#EEF4F8] px-3 py-2.5">
                   <p className="truncate text-sm font-extrabold text-[#243B53]">{user.fullName}</p>

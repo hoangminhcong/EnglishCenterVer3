@@ -1,5 +1,8 @@
 import { useStaffAuth } from '@/features/auth/hooks/useStaffAuth'
 import { useState } from 'react'
+import { Plus } from 'lucide-react'
+import { PageHeader } from '@/shared/components/PageHeader'
+import { ThemedSection } from '@/shared/components/ThemedSection'
 import {
   localWorkflow,
   useResource,
@@ -30,24 +33,36 @@ export function AcademicCourseContentPage() {
     syllabus = useResource('/staff/academic/course-syllabi', { courseId: course }, !!course),
     save = useSave()
   return (
-    <section className="wf">
-      <h1>Quản lý nội dung đào tạo</h1>
-      <div className="wf-bar">
+    <ThemedSection as="section" theme="amber" className="wf academic-page">
+      <PageHeader
+        title="Quản lý nội dung đào tạo"
+        actions={
+          <button
+            type="button"
+            disabled={!course || !can('course-content.update')}
+            className="primary staff-action-shine"
+            onClick={() => {
+              save.reset()
+              setEditing({})
+            }}
+          >
+            <Plus size={16} aria-hidden="true" />
+            Tạo buổi mới
+          </button>
+        }
+      />
+      <div className="wf-bar staff-filter-panel">
         {select('Khóa học', course, setCourse, options)}
-        <button
-          disabled={!course || !can('course-content.update')}
-          className="primary"
-          onClick={() => {
-            save.reset()
-            setEditing({})
-          }}
-        >
-          Tạo buổi mới
-        </button>
       </div>
       {feedback(courses, syllabus)}
       {table(
-        ['Buổi số', 'Tiêu đề buổi học', 'Nội dung buổi học', 'BTVN số', 'Thao tác'],
+        [
+          { label: 'Buổi số', tone: 'emphasis' },
+          { label: 'Tiêu đề buổi học', tone: 'emphasis' },
+          'Nội dung buổi học',
+          { label: 'BTVN số', tone: 'support' },
+          'Thao tác',
+        ],
         rows(syllabus.data, 'sessions').map((r) => ({
           key: keyOf(r, 'sessionId'),
           cells: [
@@ -55,7 +70,10 @@ export function AcademicCourseContentPage() {
             text(r, 'title'),
             text(r, 'content'),
             text(r, 'homeworkNumber'),
-            <button key="edit"
+            <button
+              key="edit"
+              type="button"
+              className="section-row-action"
               disabled={!can('course-content.update')}
               onClick={() => {
                 save.reset()
@@ -106,6 +124,6 @@ export function AcademicCourseContentPage() {
             {formActions(() => setEditing(null), save.isPending)}
           </form>,
         )}
-    </section>
+    </ThemedSection>
   )
 }

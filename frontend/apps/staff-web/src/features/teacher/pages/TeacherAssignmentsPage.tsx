@@ -1,5 +1,8 @@
 import { useStaffAuth } from '@/features/auth/hooks/useStaffAuth'
 import { useRef, useState } from 'react'
+import { Plus, Search } from 'lucide-react'
+import { PageHeader } from '@/shared/components/PageHeader'
+import { ThemedSection } from '@/shared/components/ThemedSection'
 import { localWorkflow, useResource, useSave, keyOf, routeId, rows, text } from '@/services/api/workflow'
 import {
   feedback,
@@ -12,6 +15,7 @@ import {
   values,
 } from '@/shared/workflow'
 import { teacherPath, useClassPicker, safeLink } from '../api/teacherWorkflow'
+import './TeacherPortal.css'
 const levels = [
   ['PASS', 'Đạt'],
   ['FAIL', 'Chưa đạt'],
@@ -86,10 +90,27 @@ export function TeacherAssignmentsPage() {
     editor.current?.focus()
   }
   return (
-    <section className="wf">
-      <h1>Bài tập về nhà</h1>
-      <div className="wf-bar">
-        {search('Tìm lớp theo mã', picker.query, picker.setQuery)}
+    <ThemedSection as="section" theme="amber" className="wf teacher-page">
+      <PageHeader
+        title="Bài tập về nhà"
+        actions={picker.classId && can('assignments.create') && (
+          <button
+            type="button"
+            className="primary staff-action-shine"
+            onClick={() => {
+              setOpen(true)
+              setMessage('')
+              setLinkOpen(false)
+              save.reset()
+            }}
+          >
+            <Plus size={16} aria-hidden="true" />
+            Thêm bài tập
+          </button>
+        )}
+      />
+      <div className="wf-bar staff-filter-panel">
+        {search('Tìm lớp theo mã', picker.query, picker.setQuery, { icon: <Search size={16} aria-hidden="true" /> })}
         {select(
           'Lớp',
           picker.classId,
@@ -98,6 +119,8 @@ export function TeacherAssignmentsPage() {
             setAssignment('')
           },
           picker.options,
+          'Chọn',
+          { truncateValue: true },
         )}
         {select(
           'Bài tập',
@@ -107,23 +130,15 @@ export function TeacherAssignmentsPage() {
           'Chọn BTVN',
           !picker.classId,
         )}
-        {picker.classId && can('assignments.create') && (
-          <button
-            className="primary"
-            onClick={() => {
-              setOpen(true)
-              setMessage('')
-              setLinkOpen(false)
-              save.reset()
-            }}
-          >
-            Thêm bài tập
-          </button>
-        )}
       </div>
       {feedback(picker.classes, catalog, data, save)}
       {table(
-        ['Họ và tên', 'Liên kết bài nộp', 'Trạng thái', 'Nhận xét'],
+        [
+          { label: 'Họ và tên', tone: 'emphasis' },
+          { label: 'Liên kết bài nộp', tone: 'support' },
+          { label: 'Trạng thái', tone: 'status' },
+          'Nhận xét',
+        ],
         roster.map((r) => {
           const id = keyOf(r, 'enrollmentId'),
             href = safeLink(text(r, 'submissionUrl')),
@@ -133,11 +148,11 @@ export function TeacherAssignmentsPage() {
             cells: [
               text(r, 'fullName'),
               href ? (
-                <a href={href} target="_blank" rel="noreferrer">
+                <a className="wf-link section-row-action" href={href} target="_blank" rel="noreferrer">
                   Xem bài nộp
                 </a>
               ) : (
-                'Chưa có link nộp'
+                <span className="table-muted">Chưa có link nộp</span>
               ),
               <select key="status"
                 aria-label="Trạng thái BTVN"
@@ -176,7 +191,9 @@ export function TeacherAssignmentsPage() {
                     )
                   }}
                 >
-                  <button disabled={!can('assignments.grade') || save.isPending}>Lưu</button>
+                  <button className="section-row-action" disabled={!can('assignments.grade') || save.isPending}>
+                    Lưu
+                  </button>
                 </form>
               </div>,
             ],
@@ -225,6 +242,7 @@ export function TeacherAssignmentsPage() {
                 <button
                   type="button"
                   key={cmd}
+                  className="section-row-action"
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => {
                     editor.current?.focus()
@@ -236,6 +254,7 @@ export function TeacherAssignmentsPage() {
               ))}
               <button
                 type="button"
+                className="section-row-action"
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => {
                   const sel = window.getSelection()
@@ -274,16 +293,16 @@ export function TeacherAssignmentsPage() {
               }}
             />
             {linkOpen && (
-              <div className="wf-bar">
-                <label>
+              <div className="wf-bar staff-filter-panel">
+                <label className="wf-field">
                   Cụm từ hiển thị
                   <input value={linkLabel} onChange={(e) => setLinkLabel(e.target.value)} />
                 </label>
-                <label>
+                <label className="wf-field">
                   Liên kết
                   <input value={url} onChange={(e) => setUrl(e.target.value)} />
                 </label>
-                <button type="button" onClick={addLink}>
+                <button type="button" className="section-row-action" onClick={addLink}>
                   Chèn
                 </button>
               </div>
@@ -293,6 +312,6 @@ export function TeacherAssignmentsPage() {
             {formActions(() => setOpen(false), save.isPending, 'Giao bài')}
           </form>,
         )}
-    </section>
+    </ThemedSection>
   )
 }

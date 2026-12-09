@@ -1,6 +1,9 @@
 import { useState, useRef, type CSSProperties } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
+import { Search } from 'lucide-react'
+import { PageHeader } from '@/shared/components/PageHeader'
+import { ThemedSection } from '@/shared/components/ThemedSection'
 import {
   localWorkflow,
   useResource,
@@ -18,10 +21,14 @@ export function SalesNewRegistrationPage() {
   const [params] = useSearchParams()
   const edit = params.get('edit') ?? ''
   const current = useResource('/staff/sales/registrations/' + routeId(edit), {}, !!edit)
-  if (edit && !current.data) {
-    return <section className="wf"><h1>Đăng ký khóa học</h1>{feedback(current)}</section>
-  }
-  return <RegistrationForm key={edit} edit={edit} initial={object(current.data)} />
+  return (
+    <ThemedSection as="section" theme="green" className="wf sales-page">
+      <PageHeader title="Đăng ký khóa học" />
+      {edit && !current.data
+        ? feedback(current)
+        : <RegistrationForm key={edit} edit={edit} initial={object(current.data)} />}
+    </ThemedSection>
+  )
 }
 
 function RegistrationForm({ edit, initial }: { edit: string; initial: Row }) {
@@ -89,8 +96,7 @@ function RegistrationForm({ edit, initial }: { edit: string; initial: Row }) {
   }
   const titles = ['Chọn học viên', 'Chọn khóa học', 'Chọn lớp học', 'Đăng ký']
   return (
-    <section className="wf">
-      <h1>Đăng ký khóa học</h1>
+    <>
       <div
         className="registration-steps"
         role="group"
@@ -119,10 +125,12 @@ function RegistrationForm({ edit, initial }: { edit: string; initial: Row }) {
         {feedback(save)}
         {step === 0 && (
           <>
-            {search('Tìm kiếm học viên', q, setQ)}
+            <div className="wf-bar staff-filter-panel">
+              {search('Tìm kiếm học viên', q, setQ, { icon: <Search size={16} aria-hidden="true" /> })}
+            </div>
             {feedback(leads)}
             {table(
-              ['Họ tên', 'Gmail'],
+              [{ label: 'Họ tên', tone: 'emphasis' }, 'Gmail'],
               rows(leads.data).map((r) => {
                 const id = keyOf(r, 'leadId')
                 return {
@@ -138,7 +146,7 @@ function RegistrationForm({ edit, initial }: { edit: string; initial: Row }) {
         {step === 1 && (
           <>
             <h2>Chọn gói đăng ký &amp; khóa học</h2>
-            <div className="wf-bar">
+            <div className="wf-bar staff-filter-panel">
               {select(
                 'Hình thức đăng ký',
                 kind,
@@ -180,7 +188,7 @@ function RegistrationForm({ edit, initial }: { edit: string; initial: Row }) {
             </div>
             {feedback(products, detail)}
             {product && (
-              <dl className="wf-panel summary-values">
+              <dl className="wf-panel staff-form-panel summary-values">
                 <div>
                   <dt>Hình thức đã chọn</dt>
                   <dd>{combo ? 'Combo' : 'Khóa lẻ'}</dd>
@@ -213,7 +221,7 @@ function RegistrationForm({ edit, initial }: { edit: string; initial: Row }) {
         )}
         {step === 2 && (
           <>
-            <div className="wf-bar">
+            <div className="wf-bar staff-filter-panel">
               {select(
                 'Cơ sở',
                 branch,
@@ -242,7 +250,14 @@ function RegistrationForm({ edit, initial }: { edit: string; initial: Row }) {
             </div>
             {feedback(classes, branches)}
             {table(
-              ['Mã lớp', 'Khóa học', 'Lịch học', 'Cơ sở', 'Sĩ số', 'Giảng viên'],
+              [
+                { label: 'Mã lớp', tone: 'emphasis' },
+                'Khóa học',
+                { label: 'Lịch học', tone: 'support' },
+                'Cơ sở',
+                { label: 'Sĩ số', tone: 'support' },
+                'Giảng viên',
+              ],
               rows(classes.data).map((r) => {
                 const id = keyOf(r, 'classId')
                 return {
@@ -266,7 +281,7 @@ function RegistrationForm({ edit, initial }: { edit: string; initial: Row }) {
           <>
             {feedback(preview)}
             {preview.data && (
-              <div className="wf-panel">
+              <div className="wf-panel staff-form-panel">
                 <h2>Thông tin tổng hợp đăng ký</h2>
                 <dl className="summary-values">
                   {[
@@ -314,7 +329,7 @@ function RegistrationForm({ edit, initial }: { edit: string; initial: Row }) {
         {step > 0 && <button onClick={() => setStep(step - 1)}>Quay lại</button>}
         {step < 3 ? (
           <button
-            className="primary"
+            className="primary staff-action-shine"
             disabled={!(step === 0 ? lead : step === 1 ? first : cls)}
             onClick={() => {
               setStep(step + 1)
@@ -324,7 +339,7 @@ function RegistrationForm({ edit, initial }: { edit: string; initial: Row }) {
           </button>
         ) : (
           <button
-            className="primary"
+            className="primary staff-action-shine"
             disabled={!preview.data || preview.isFetching || save.isPending}
             onClick={commit}
           >
@@ -332,6 +347,6 @@ function RegistrationForm({ edit, initial }: { edit: string; initial: Row }) {
           </button>
         )}
       </div>
-    </section>
+    </>
   )
 }

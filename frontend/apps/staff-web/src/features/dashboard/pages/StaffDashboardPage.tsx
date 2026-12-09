@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronRight } from 'lucide-react'
 import { Badge, ErrorBlock, LoadingBlock } from '@english-center/ui'
-import { AdminKpiCard, AnimatedNumber, PeriodSegmentedControl } from '@/components/ui/AdminMotionKit'
+import { AdminChartCard, AdminKpiCard, AnimatedNumber, PeriodSegmentedControl } from '@/components/ui/AdminMotionKit'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { useStaffAuth } from '@/features/auth/hooks/useStaffAuth'
 import { useStaffDashboard } from '@/features/dashboard/hooks/useStaffDashboard'
@@ -15,12 +15,6 @@ import {
   VerticalBarChart,
 } from '@/shared/components/SvgCharts'
 
-const periods = [
-  { value: '3m', label: '3 tháng gần nhất' },
-  { value: '6m', label: '6 tháng gần nhất' },
-] as const
-
-const chartCardClass = 'min-w-0 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs transition-all hover:border-sky-200 hover:shadow-md'
 const statusRowClass = 'flex min-w-0 items-center justify-between gap-3 rounded-xl border border-transparent bg-slate-50/80 px-4 py-3'
 
 export function StaffDashboardPage() {
@@ -59,7 +53,7 @@ export function StaffDashboardPage() {
             </span>
           ) : undefined
         }
-        actions={<PeriodSegmentedControl options={periods} value={period} onChange={setPeriod} />}
+        actions={<PeriodSegmentedControl value={period} onChange={setPeriod} />}
       />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-busy={isPlaceholderData}>
@@ -75,7 +69,7 @@ export function StaffDashboardPage() {
       </div>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2" aria-busy={isPlaceholderData}>
-        <div className={chartCardClass}>
+        <AdminChartCard>
           <div className="mb-3">
             <h2 className="text-base font-bold text-[#243B53]">Xu hướng tuyển sinh theo tháng</h2>
           </div>
@@ -85,9 +79,9 @@ export function StaffDashboardPage() {
             fillId="dash-enroll-grad"
             unitSuffix=" HV"
           />
-        </div>
+        </AdminChartCard>
 
-        <div className={chartCardClass}>
+        <AdminChartCard>
           <div className="mb-3">
             <h2 className="text-base font-bold text-[#243B53]">Doanh thu theo tháng (Triệu VNĐ)</h2>
           </div>
@@ -97,11 +91,11 @@ export function StaffDashboardPage() {
             barGradient={['#38bdf8', '#2563eb']}
             showTooltip
           />
-        </div>
+        </AdminChartCard>
       </div>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <div className={`${chartCardClass} lg:col-span-7`}>
+        <AdminChartCard className="lg:col-span-7">
           <div className="mb-4">
             <h2 className="text-base font-bold text-[#243B53]">Cơ cấu học viên theo khóa học</h2>
           </div>
@@ -111,9 +105,9 @@ export function StaffDashboardPage() {
             slices={data.studentsByCourse}
             highlightSlices
           />
-        </div>
+        </AdminChartCard>
 
-        <div className={`${chartCardClass} lg:col-span-5`}>
+        <AdminChartCard className="lg:col-span-5">
           <h2 className="text-base font-bold text-[#243B53]">Tình trạng lớp đào tạo</h2>
 
           <div className="mt-4 space-y-3">
@@ -138,7 +132,7 @@ export function StaffDashboardPage() {
               ) : <div key={row.status} className={statusRowClass}>{content}</div>
             })}
           </div>
-        </div>
+        </AdminChartCard>
       </div>
     </div>
   )

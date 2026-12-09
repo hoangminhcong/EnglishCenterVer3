@@ -11,9 +11,11 @@ import { readCenterClassesStore } from '@/features/training/api/trainingApi'
 import { buildRecentYearMonths, toVietnamYmd } from '@/shared/utils/staffFormatters'
 
 export interface ReportsSummaryDto {
+  period: '3m' | '6m'
   enrollmentTrend6M: { label: string; value: number }[]
   revenueByMonth6M: { label: string; value: number; formattedValue: string }[]
-  attendanceByBranch: { label: string; value: number; formattedValue: string }[]
+  netRevenueVnd: number
+  attendanceByBranch: { label: string; value: number; formattedValue: string; markedCount: number }[]
   testOnlineAttemptsByCollection: { label: string; value: number; color: string }[]
   topTestsTable: {
     id: string
@@ -66,19 +68,18 @@ export const reportsApi = {
       value: scopedEnrollments.filter((e) => toVietnamYmd(e.enrolledAt).slice(0, 7) === ym).length,
     }))
 
-    const revenueByMonth6M = months6M.map((ym) => {
+    const monthlyRevenue = months6M.map((ym) => {
       const gross = scopedConfirmedTxs
         .filter((t) => toVietnamYmd(t.paidAt).slice(0, 7) === ym)
         .reduce((sum, t) => sum + t.amountVnd, 0)
       const refunded = scopedCompletedRefunds
         .filter((r) => toVietnamYmd(r.completedAt ?? r.requestedAt).slice(0, 7) === ym)
         .reduce((sum, r) => sum + r.amountVnd, 0)
-      const netMln = Math.round((Math.max(0, gross - refunded) / 1_000_000) * 10) / 10
-      return {
-        label: `T${ym.slice(5, 7)}`,
-        value: netMln,
-        formattedValue: `${netMln}tr`,
-      }
+      return { label: `T${ym.slice(5, 7)}`, netVnd: Math.max(0, gross - refunded) }
+    })
+    const revenueByMonth6M = monthlyRevenue.map(({ label, netVnd }) => {
+      const netMln = Math.round(netVnd / 100_000) / 10
+      return { label, value: netMln, formattedValue: `${netMln}tr` }
     })
 
     const classBranchMap = new Map<string, string>()
@@ -99,6 +100,7 @@ export const reportsApi = {
         label: branch.shortLabel || branch.name,
         value: rate,
         formattedValue: markedEntries.length > 0 ? `${rate}%` : 'Chưa điểm danh',
+        markedCount: markedEntries.length,
       }
     })
 
@@ -138,8 +140,10 @@ export const reportsApi = {
       })
 
     return {
+      period,
       enrollmentTrend6M,
       revenueByMonth6M,
+      netRevenueVnd: monthlyRevenue.reduce((sum, month) => sum + month.netVnd, 0),
       attendanceByBranch,
       testOnlineAttemptsByCollection,
       topTestsTable,

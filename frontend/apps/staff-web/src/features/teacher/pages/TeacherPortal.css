@@ -1,0 +1,250 @@
+.teacher-page select[data-truncate-value],
+.teacher-page select[data-truncate-value] selectedcontent {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.teacher-page .staff-filter-panel > .wf-field:has(> select[data-truncate-value]) {
+  flex: 2 1 180px;
+}
+
+@supports (appearance: base-select) {
+  .teacher-page select[data-truncate-value] > button {
+    all: unset;
+    flex: 1 1 auto;
+    min-inline-size: 0;
+  }
+
+  .teacher-page select[data-truncate-value] selectedcontent {
+    display: block;
+  }
+
+  .teacher-page select[data-truncate-value]::picker-icon {
+    flex: none;
+  }
+
+  .teacher-page .staff-filter-panel select::picker(select) {
+    max-inline-size: min(32rem, calc(100vw - 24px));
+    border-color: var(--section-border);
+  }
+
+  .teacher-page .staff-filter-panel option {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .teacher-page .staff-filter-panel option:is(:checked, :hover, :focus-visible) {
+    background: var(--section-highlight);
+    color: var(--section-ink);
+  }
+}
+
+.teacher-page .today-agenda article {
+  border-color: var(--section-line);
+}
+
+.teacher-page .today-agenda article strong {
+  color: var(--section-support);
+}
+
+.teacher-page .teacher-today-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 7px 12px;
+  border: 1px solid var(--section-border);
+  border-radius: 999px;
+  background: var(--section-tint);
+  font-size: .8125rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.teacher-page .teacher-today-filter:has(input:checked) {
+  background: var(--section-highlight);
+}
+
+.teacher-page .attendance-options span {
+  border-color: var(--section-line);
+  border-radius: 999px;
+}
+
+.teacher-page .attendance-options input[value='Late']:checked + span {
+  --attendance-ink: #835518;
+}
+
+.teacher-page .attendance-options input[value='Excused']:checked + span {
+  --attendance-ink: #245e85;
+}
+
+.teacher-page .attendance-options input[value='Unexcused']:checked + span {
+  --attendance-ink: #a13337;
+}
+
+.teacher-page .attendance-options input:checked + span {
+  --attendance-selected-ink: var(--attendance-ink, var(--section-status-ink));
+  color: var(--attendance-selected-ink);
+  background: color-mix(in oklab, var(--attendance-selected-ink) 10%, white);
+  border-color: color-mix(in oklab, var(--attendance-selected-ink) 32%, white);
+}
+
+.teacher-page .calendar-tools {
+  flex-wrap: nowrap;
+}
+
+.teacher-page .calendar-tools > .wf-field {
+  flex: 0 1 220px;
+  min-width: 0;
+  color: var(--section-ink);
+}
+
+.teacher-page .calendar-tools > button {
+  flex: 0 0 40px;
+  min-height: 40px;
+  border-radius: 50%;
+  padding: 0;
+}
+
+.teacher-page .calendar-tools .teacher-month-trigger {
+  width: 100%;
+  min-height: 40px;
+  justify-content: space-between;
+  padding-inline: 12px;
+  border-color: var(--section-border);
+  border-radius: 999px;
+  background: var(--section-tint);
+  color: var(--section-ink);
+  white-space: nowrap;
+}
+
+.teacher-page .teacher-month-trigger svg {
+  flex: none;
+}
+
+.teacher-page .calendar-tools .teacher-month-trigger:is(:hover, :focus-visible, :has(+ .teacher-month-picker:popover-open)) {
+  border-color: var(--section-accent);
+  background: var(--section-highlight);
+  color: var(--section-ink);
+}
+
+.teacher-page .teacher-month-picker {
+  position: fixed;
+  inset: 0 auto auto 0;
+  width: min(18rem, calc(100vw - 24px));
+  max-height: calc(100dvh - 16px);
+  margin: 0;
+  padding: 12px;
+  overflow: auto;
+  border: 1px solid var(--section-border);
+  border-radius: 18px;
+  background: white;
+  color: var(--section-ink);
+  box-shadow: var(--portal-lift);
+}
+
+.teacher-page .teacher-month-picker:not([data-positioned]) {
+  visibility: hidden;
+}
+
+.teacher-month-year,
+.teacher-month-grid {
+  display: grid;
+  gap: 6px;
+  text-align: center;
+}
+
+.teacher-month-year {
+  grid-template-columns: 36px 1fr 36px;
+  align-items: center;
+  margin-bottom: 10px;
+  font-size: .875rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+.teacher-month-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.teacher-page .teacher-month-picker button {
+  padding-inline: 4px;
+  border-color: transparent;
+  background: var(--section-tint);
+  color: var(--section-ink);
+}
+
+.teacher-page .teacher-month-picker button:is(:hover, :focus-visible):enabled {
+  border-color: var(--section-border);
+  background: var(--section-highlight);
+  color: var(--section-ink);
+}
+
+.teacher-page .teacher-month-picker button[aria-pressed='true'] {
+  border-color: var(--section-border);
+  background: var(--section-accent);
+  color: white;
+}
+
+.teacher-page .teacher-month-picker .teacher-month-current {
+  width: 100%;
+  margin-top: 10px;
+  background: transparent;
+}
+
+.teacher-page .wf-calendar {
+  border-color: var(--section-border);
+  border-radius: 22px;
+}
+
+.teacher-page .wf-calendar > * {
+  border-color: var(--section-line);
+}
+
+.teacher-page .wf-calendar > :nth-child(7n) {
+  border-inline-end: 0;
+}
+
+.teacher-page .wf-calendar > :nth-last-child(-n+7) {
+  border-block-end: 0;
+}
+
+.teacher-page .wf-calendar > b {
+  padding-block: 10px;
+  background: var(--section-tint);
+  color: var(--section-ink);
+}
+
+.teacher-page .wf-calendar [aria-current='date'] {
+  background: var(--section-tint);
+}
+
+.teacher-page .wf-calendar [aria-current='date'] > b {
+  background: var(--section-accent);
+}
+
+.teacher-page .wf-calendar small {
+  display: block;
+  margin-block-start: 4px;
+  border: 1px solid var(--section-border);
+  border-radius: 8px;
+  background: var(--section-highlight);
+  color: var(--section-ink);
+}
+
+@media (max-width: 380px) {
+  .teacher-page .calendar-tools {
+    gap: 6px;
+  }
+
+  .teacher-page .calendar-tools > button {
+    flex-basis: 36px;
+    min-height: 36px;
+  }
+
+  .teacher-page .calendar-tools .teacher-month-trigger {
+    padding-inline: 8px;
+    font-size: 12px;
+  }
+}

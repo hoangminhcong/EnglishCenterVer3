@@ -49,9 +49,11 @@ import { hasPermission } from '@/services/permissions/permissions.config'
 import { ActionGuard } from '@/app/guards/ActionGuard'
 import { MediaUploadBox } from '@/shared/components/MediaUploadBox'
 import { PageHeader } from '@/shared/components/PageHeader'
+import { ThemedSection } from '@/shared/components/ThemedSection'
 import { ConfirmDialog } from '@/shared/feedback/ConfirmDialog'
 import { useToast } from '@/shared/feedback/useToast'
 import { createUniqueId } from '@/shared/utils/staffFormatters'
+import './TestAuthoringPage.css'
 
 export function TestAuthoringPage() {
   const { testId = '' } = useParams()
@@ -453,7 +455,7 @@ export function TestAuthoringPage() {
   }
 
   return (
-    <div className="space-y-5">
+    <ThemedSection theme="violet" className="space-y-5">
       <div className="flex items-center justify-between">
         <Link
           to="/learning/tests"
@@ -534,6 +536,7 @@ export function TestAuthoringPage() {
 
             <ActionGuard permission="tests.publish">
               <Button
+                className="staff-action-shine"
                 disabled={validation.errors.length > 0 || !canPublish || (!hasCandidate && draft.status === 'published')}
                 onClick={() => setPublishConfirmOpen(true)}
               >
@@ -548,18 +551,19 @@ export function TestAuthoringPage() {
         }
       />
 
-      {/* 3 Authoring Tabs */}
-      {tabs([
-        ['metadata', `Thông tin đề & lịch sử phiên bản (${draft.versionHistory.length})`],
-        ['questions', `Cấu trúc Part 1–7 (${validation.computedTotalQuestions} câu)`],
-        ['publish', `Kiểm định (${validation.errors.length} lỗi • ${validation.warnings.length} cảnh báo)`],
-      ], activeTab, setActiveTab, 'Soạn đề thi')}
+      <div className="authoring-main-tabs">
+        {tabs([
+          ['metadata', `Thông tin đề & lịch sử phiên bản (${draft.versionHistory.length})`],
+          ['questions', `Cấu trúc Part 1–7 (${validation.computedTotalQuestions} câu)`],
+          ['publish', `Kiểm định (${validation.errors.length} lỗi • ${validation.warnings.length} cảnh báo)`],
+        ], activeTab, setActiveTab, 'Soạn đề thi')}
+      </div>
 
       {/* TAB 1: METADATA & VERSION HISTORY */}
       {activeTab === 'metadata' && (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          <div className="space-y-4 rounded-2xl border border-[#DCEAF3] bg-white p-5 shadow-2xs lg:col-span-7">
-            <h2 className="text-base font-extrabold text-[#243B53]">Thông tin chung & Cấu hình đề</h2>
+          <div className="staff-form-panel min-w-0 space-y-4 border p-5 lg:col-span-7">
+            <h2 className="section-emphasis text-base font-extrabold">Thông tin chung & Cấu hình đề</h2>
             <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
               <div className="sm:col-span-2">
                 <InputField
@@ -672,8 +676,8 @@ export function TestAuthoringPage() {
             </div>
           </div>
 
-          <div className="space-y-4 rounded-2xl border border-[#DCEAF3] bg-white p-5 shadow-2xs lg:col-span-5">
-            <h2 className="text-base font-extrabold text-[#243B53]">
+          <div className="staff-form-panel min-w-0 space-y-4 border p-5 lg:col-span-5">
+            <h2 className="section-support-text text-base font-extrabold">
               Lịch sử phiên bản đã xuất bản
             </h2>
             {draft.versionHistory.length === 0 ? (
@@ -712,16 +716,23 @@ export function TestAuthoringPage() {
       {/* TAB 2: PART 1-7 & QUESTION GROUPS & QUESTIONS */}
       {activeTab === 'questions' && (
         <div className="space-y-4">
-          {/* Thanh chọn Part */}
-          {tabs(draft.parts.map(part => {
-            const total = part.groups.reduce((sum, group) => sum + group.questions.length, 0)
-            return [part.partNumber, `Part ${part.partNumber} • ${part.section === 'listening' ? 'LC' : 'RC'} (${total} câu)`] as const
-          }), selectedPart.partNumber, setSelectedPartNum, 'Part của đề thi')}
+          <div className="authoring-part-tabs">
+            {tabs(draft.parts.map((part) => {
+              const total = part.groups.reduce((sum, group) => sum + group.questions.length, 0)
+              return [
+                part.partNumber,
+                <span key={part.partNumber} className="authoring-part-label">
+                  <span>Part {part.partNumber}</span>
+                  <small>{part.section === 'listening' ? 'LC' : 'RC'} · {total} câu</small>
+                </span>,
+              ] as const
+            }), selectedPart.partNumber, setSelectedPartNum, 'Part của đề thi')}
+          </div>
 
           {/* Header của Part đang chọn */}
-          <div className="flex flex-col gap-3 rounded-2xl border border-[#DCEAF3] bg-white p-4 shadow-2xs sm:flex-row sm:items-center sm:justify-between">
+          <div className="staff-form-panel flex flex-col gap-3 border p-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h2 className="text-base font-extrabold text-[#243B53]">{selectedPart.partName}</h2>
+              <h2 className="section-emphasis text-base font-extrabold">{selectedPart.partName}</h2>
             </div>
             <ActionGuard permission="tests.update">
               <Button size="sm" onClick={() => handleAddGroup(selectedPart.partNumber)}>
@@ -744,7 +755,7 @@ export function TestAuthoringPage() {
               {selectedPart.groups.map((grp, grpIdx) => (
                 <div
                   key={grp.id}
-                  className="rounded-2xl border border-[#DCEAF3] bg-white p-5 shadow-2xs"
+                  className="staff-form-panel border p-5"
                 >
                   {/* Group Header */}
                   <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[#EEF4F8] pb-3">
@@ -1299,10 +1310,10 @@ export function TestAuthoringPage() {
       {/* TAB 3: PRE-PUBLISH VALIDATOR */}
       {activeTab === 'publish' && (
         <div className="space-y-4">
-          <div className="rounded-2xl border border-[#DCEAF3] bg-white p-5 shadow-2xs">
+          <div className="staff-form-panel border p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="text-base font-extrabold text-[#243B53]">
+                <h2 className="section-support-text text-base font-extrabold">
                   Kiểm định điều kiện trước xuất bản
                 </h2>
               </div>
@@ -1398,6 +1409,6 @@ export function TestAuthoringPage() {
         onClose={() => setPublishConfirmOpen(false)}
         onConfirm={() => publishMutation.mutate()}
       />
-    </div>
+    </ThemedSection>
   )
 }

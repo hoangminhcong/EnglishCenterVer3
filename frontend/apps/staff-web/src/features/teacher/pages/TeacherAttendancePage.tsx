@@ -1,8 +1,12 @@
 import { useStaffAuth } from '@/features/auth/hooks/useStaffAuth'
 import { useState } from 'react'
+import { CalendarDays, Save } from 'lucide-react'
+import { PageHeader } from '@/shared/components/PageHeader'
+import { ThemedSection } from '@/shared/components/ThemedSection'
 import { useResource, useSave, localWorkflow, rows, keyOf, text, routeId } from '@/services/api/workflow'
 import { feedback, table, select } from '@/shared/workflow'
 import { teacherPath, localDate, useClassPicker } from '../api/teacherWorkflow'
+import './TeacherPortal.css'
 const statuses = [
   ['Present', 'Có mặt'],
   ['Late', 'Đi muộn'],
@@ -36,9 +40,26 @@ export function TeacherAttendancePage() {
         : rows(roster.data)
   const save = useSave()
   return (
-    <section className="wf">
-      <h1>Điểm danh</h1>
-      <div className="wf-bar">
+    <ThemedSection as="section" theme="green" className="wf teacher-page">
+      <PageHeader
+        title="Điểm danh"
+        actions={
+          <button
+            className="primary staff-action-shine"
+            type="submit"
+            form="attendance-form"
+            disabled={
+              (!can('attendance.create') && !can('attendance.update')) ||
+              !people.length ||
+              save.isPending
+            }
+          >
+            <Save size={16} aria-hidden="true" />
+            Lưu cập nhật điểm danh
+          </button>
+        }
+      />
+      <div className="wf-bar staff-filter-panel">
         {select(
           'Lớp',
           picker.classId,
@@ -48,6 +69,8 @@ export function TeacherAttendancePage() {
             setMessage('')
           },
           picker.options,
+          'Chọn',
+          { truncateValue: true },
         )}
         {select(
           'Buổi học',
@@ -60,8 +83,12 @@ export function TeacherAttendancePage() {
             keyOf(r, 'sessionId'),
             'Buổi ' + text(r, 'sessionNumber') + ' · ' + text(r, 'date'),
           ]),
+          'Chọn',
+          { truncateValue: true },
         )}
         <button
+          type="button"
+          className="section-row-action"
           disabled={!picker.classId || plan.isFetching}
           onClick={() => {
             const found = sessions.find((r) => text(r, 'date').slice(0, 10) === localDate())
@@ -69,19 +96,8 @@ export function TeacherAttendancePage() {
             setMessage(found ? '' : 'Lớp không có buổi học hôm nay.')
           }}
         >
+          <CalendarDays size={16} aria-hidden="true" />
           Hôm nay
-        </button>
-        <button
-          className="primary"
-          type="submit"
-          form="attendance-form"
-          disabled={
-            (!can('attendance.create') && !can('attendance.update')) ||
-            !people.length ||
-            save.isPending
-          }
-        >
-          Lưu cập nhật điểm danh
         </button>
       </div>
       <p role="status">{message}</p>
@@ -110,8 +126,8 @@ export function TeacherAttendancePage() {
         >
           {table(
             [
-              'Học viên và mã học viên',
-              'Trạng thái hiện tại',
+              { label: 'Học viên và mã học viên', tone: 'emphasis' },
+              { label: 'Trạng thái hiện tại', tone: 'status' },
               'Chọn trạng thái điểm danh',
               'Ghi chú buổi học',
             ],
@@ -122,7 +138,7 @@ export function TeacherAttendancePage() {
                 cells: [
                   <>
                     <b>{text(r, 'fullName')}</b>
-                    <small>{text(r, 'studentCode')}</small>
+                    <small className="block table-muted">{text(r, 'studentCode')}</small>
                   </>,
                   statuses.find(([key]) => key === r.status)?.[1] || 'Chưa điểm danh',
                   <div key="status"
@@ -154,6 +170,6 @@ export function TeacherAttendancePage() {
           )}
         </form>
       )}
-    </section>
+    </ThemedSection>
   )
 }

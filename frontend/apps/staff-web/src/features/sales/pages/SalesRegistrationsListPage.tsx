@@ -1,6 +1,8 @@
 import { useCurrentTime } from '@/shared/time/useCurrentTime'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { PageHeader } from '@/shared/components/PageHeader'
+import { ThemedSection } from '@/shared/components/ThemedSection'
 import {
   localWorkflow,
   useResource,
@@ -20,10 +22,15 @@ export function SalesRegistrationsListPage() {
     [target, setTarget] = useState<Row | null>(null)
   const list = useResource('/staff/sales/registrations', { month, year }),
     save = useSave()
+  const registrations = rows(list.data)
+
   return (
-    <section className="wf">
-      <h1>Danh sách đăng ký</h1>
-      <div className="wf-bar">
+    <ThemedSection as="section" theme="amber" className="wf sales-page">
+      <PageHeader
+        title="Danh sách đăng ký"
+        badge={list.isSuccess && <span className="count-badge section-count">{registrations.length} đăng ký</span>}
+      />
+      <div className="wf-bar staff-filter-panel">
         {select(
           'Tháng',
           String(month),
@@ -42,18 +49,18 @@ export function SalesRegistrationsListPage() {
       {feedback(list)}
       {table(
         [
-          'Tên khách hàng',
+          { label: 'Tên khách hàng', tone: 'emphasis' },
           'Gmail',
-          'Mã lớp',
+          { label: 'Mã lớp', tone: 'emphasis' },
           'Khóa học',
           'Lịch học',
           'Cơ sở',
-          'Sĩ số',
+          { label: 'Sĩ số', tone: 'support' },
           'Giảng viên',
-          'Cam kết',
+          { label: 'Cam kết', tone: 'status' },
           'Thao tác',
         ],
-        rows(list.data).map((r) => {
+        registrations.map((r) => {
           const id = keyOf(r, 'registrationId')
           return {
             key: id,
@@ -68,9 +75,11 @@ export function SalesRegistrationsListPage() {
               text(r, 'teacher'),
               { VALID: 'Còn', LOST: 'Mất', UNDETERMINED: 'Chưa xác định' }[text(r, 'commitment')] ??
                 text(r, 'commitment'),
-              <div key="actions" className="wf-buttons">
-                <Link to={'/sales/registrations/new?edit=' + routeId(id)}>Sửa</Link>
+              <div key="actions" className="wf-buttons sales-row-actions">
+                <Link className="wf-link section-row-action" to={'/sales/registrations/new?edit=' + routeId(id)}>Sửa</Link>
                 <button
+                  type="button"
+                  data-action-variant="danger"
                   onClick={() => {
                     save.reset()
                     setTarget(r)
@@ -107,6 +116,6 @@ export function SalesRegistrationsListPage() {
             {formActions(() => setTarget(null), save.isPending, 'Xác nhận hủy')}
           </form>,
         )}
-    </section>
+    </ThemedSection>
   )
 }

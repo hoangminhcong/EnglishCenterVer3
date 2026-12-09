@@ -1,8 +1,13 @@
 import { useStaffAuth } from '@/features/auth/hooks/useStaffAuth'
 import { useState } from 'react'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { PageHeader } from '@/shared/components/PageHeader'
+import { ThemedSection } from '@/shared/components/ThemedSection'
 import { useResource, useSave, localWorkflow, rows, keyOf, text } from '@/services/api/workflow'
 import { feedback, tabs, table } from '@/shared/workflow'
 import { localDate, teacherPath } from '../api/teacherWorkflow'
+import { TeacherMonthPicker } from './TeacherMonthPicker'
+import './TeacherPortal.css'
 export function TeacherSchedulePage() {
   const { can } = useStaffAuth()
   const [month, setMonth] = useState(localDate().slice(0, 7)),
@@ -14,13 +19,14 @@ export function TeacherSchedulePage() {
     list = records.length ? records : rows(schedule.data)
   const offset = (new Date(year, number - 1, 1).getDay() + 6) % 7,
     days = new Date(year, number, 0).getDate()
+  const trailingDays = (7 - ((offset + days) % 7)) % 7
   function shiftMonth(delta: number) {
     const date = new Date(year, number - 1 + delta, 1)
     setMonth(date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0'))
   }
   return (
-    <section className="wf">
-      <h1>Lịch giảng dạy</h1>
+    <ThemedSection as="section" theme="teal" className="wf teacher-page">
+      <PageHeader title="Lịch giảng dạy" />
       {tabs(
         [
           ['MINE', 'Lịch giảng của tôi'],
@@ -28,21 +34,15 @@ export function TeacherSchedulePage() {
         ],
         tab,
         setTab,
+        'Loại lịch giảng dạy',
       )}
-      <div className="calendar-tools">
-        <button aria-label="Tháng trước" onClick={() => shiftMonth(-1)}>
-          ‹
+      <div className="calendar-tools wf-bar staff-filter-panel">
+        <button type="button" className="section-row-action" aria-label="Tháng trước" onClick={() => shiftMonth(-1)}>
+          <ChevronLeft size={17} aria-hidden="true" />
         </button>
-        <label className="wf-field">
-          Tháng
-          <input
-            type="month"
-            value={month}
-            onChange={(e) => e.target.value && setMonth(e.target.value)}
-          />
-        </label>
-        <button aria-label="Tháng sau" onClick={() => shiftMonth(1)}>
-          ›
+        <TeacherMonthPicker value={month} onChange={setMonth} />
+        <button type="button" className="section-row-action" aria-label="Tháng sau" onClick={() => shiftMonth(1)}>
+          <ChevronRight size={17} aria-hidden="true" />
         </button>
       </div>
       <div key={tab} className="tab-panel">
@@ -54,7 +54,7 @@ export function TeacherSchedulePage() {
                 <b key={v}>{v}</b>
               ))}
               {Array.from({ length: offset }, (_, i) => (
-                <div key={'pad' + i} />
+                <div key={'leading-' + i} aria-hidden="true" />
               ))}
               {Array.from({ length: days }, (_, i) => {
                 const date = month + '-' + String(i + 1).padStart(2, '0')
@@ -75,11 +75,20 @@ export function TeacherSchedulePage() {
                   </div>
                 )
               })}
+              {Array.from({ length: trailingDays }, (_, i) => (
+                <div key={'trailing-' + i} aria-hidden="true" />
+              ))}
             </div>
           </div>
         ) : (
           table(
-            ['Tên khóa', 'Cơ sở', 'Ca dạy', 'Ngày khai giảng', 'Nộp đơn'],
+            [
+              { label: 'Tên khóa', tone: 'emphasis' },
+              'Cơ sở',
+              { label: 'Ca dạy', tone: 'support' },
+              { label: 'Ngày khai giảng', tone: 'support' },
+              { label: 'Nộp đơn', tone: 'status' },
+            ],
             list.map((r) => {
               const id = keyOf(r, 'classId'),
                 status = text(r, 'requestStatus', 'applicationStatus')
@@ -98,6 +107,8 @@ export function TeacherSchedulePage() {
                     'Từ chối'
                   ) : (
                     <button
+                      type="button"
+                      className="section-row-action"
                       disabled={
                         !can('teacher.schedule.request') || save.isPending || r.canApply === false
                       }
@@ -116,6 +127,6 @@ export function TeacherSchedulePage() {
           )
         )}
       </div>
-    </section>
+    </ThemedSection>
   )
 }

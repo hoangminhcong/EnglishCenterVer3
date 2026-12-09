@@ -19,6 +19,7 @@ import { cmsApi } from '@/features/content/api/cmsApi'
 import { hasPermission } from '@/services/permissions/permissions.config'
 import { ActionGuard } from '@/app/guards/ActionGuard'
 import { PageHeader } from '@/shared/components/PageHeader'
+import { ThemedSection } from '@/shared/components/ThemedSection'
 import { ConfirmDialog } from '@/shared/feedback/ConfirmDialog'
 import { useToast } from '@/shared/feedback/useToast'
 import { createUniqueId } from '@/shared/utils/staffFormatters'
@@ -164,12 +165,12 @@ export function CenterInfoPage() {
   ).filter((item) => item.url.trim().length > 0)
 
   return (
-    <div className="space-y-5">
+    <ThemedSection theme="ocean" className="space-y-5">
       <PageHeader
         title="Thông tin Trung tâm"
         actions={
           <ActionGuard permission="center_info.update">
-            <Button onClick={handleValidateBeforeConfirm}>
+            <Button className="staff-action-shine" onClick={handleValidateBeforeConfirm}>
               <Save className="h-4 w-4" />
               <span>Lưu cấu hình trung tâm</span>
             </Button>
@@ -185,8 +186,8 @@ export function CenterInfoPage() {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Cột chỉnh sửa */}
-        <div className="space-y-4 rounded-2xl border border-[#DCEAF3] bg-white p-5 shadow-2xs lg:col-span-7">
-          <h2 className="text-base font-bold text-[#243B53]">1. Thông tin nhận diện & Liên hệ</h2>
+        <div className="staff-form-panel min-w-0 space-y-4 border p-5 lg:col-span-7">
+          <h2 className="section-emphasis text-base font-bold">1. Thông tin nhận diện & Liên hệ</h2>
 
           <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
             <InputField
@@ -246,7 +247,7 @@ export function CenterInfoPage() {
 
           <div className="space-y-2.5 pt-1">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-base font-bold text-[#243B53]">2. Khung giờ làm việc</h2>
+              <h2 className="section-support-text text-base font-bold">2. Khung giờ làm việc</h2>
               {canUpdate && (
                 <Button size="sm" variant="secondary" onClick={addWorkingHourSlot}>
                   <Plus className="h-3.5 w-3.5" />
@@ -258,7 +259,7 @@ export function CenterInfoPage() {
               {draft.workingHours.map((slot, index) => (
                 <div
                   key={slot.id}
-                  className="grid grid-cols-1 gap-2 rounded-xl border border-[#DCEAF3] bg-[#F8FBFD] p-3 sm:grid-cols-12 sm:items-end"
+                  className="section-inset grid grid-cols-1 gap-2 rounded-xl border p-3 sm:grid-cols-12 sm:items-end"
                 >
                   <div className="sm:col-span-3">
                     <InputField
@@ -305,7 +306,7 @@ export function CenterInfoPage() {
             </div>
           </div>
 
-          <h2 className="pt-2 text-base font-bold text-[#243B53]">
+          <h2 className="section-emphasis pt-2 text-base font-bold">
             3. Liên kết mạng xã hội
           </h2>
 
@@ -376,9 +377,9 @@ export function CenterInfoPage() {
         </div>
 
         {/* Cột Xem trước Header / Footer chuẩn màu Sky-Blue #75BDEB của Client Web */}
-        <div className="space-y-4 lg:col-span-5">
-          <div className="rounded-2xl border border-[#DCEAF3] bg-white p-5 shadow-2xs">
-            <div className="mb-3 flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[#2878B8]">
+        <div className="min-w-0 space-y-4 lg:col-span-5">
+          <div className="staff-form-panel border p-5">
+            <div className="section-support-text mb-3 flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider">
               <Eye className="h-4 w-4" />
               <span>Xem trước giao diện Header & Footer Website</span>
             </div>
@@ -479,6 +480,6 @@ export function CenterInfoPage() {
         onClose={() => setConfirmOpen(false)}
         onConfirm={() => saveMutation.mutate(draft)}
       />
-    </div>
+    </ThemedSection>
   )
 }

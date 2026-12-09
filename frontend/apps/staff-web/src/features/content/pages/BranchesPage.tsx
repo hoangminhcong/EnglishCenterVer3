@@ -30,6 +30,7 @@ import { cmsApi } from '@/features/content/api/cmsApi'
 import type { ManagedBranchRecord } from '@/features/content/types/cms.types'
 import { ActionGuard } from '@/app/guards/ActionGuard'
 import { PageHeader } from '@/shared/components/PageHeader'
+import { ThemedSection } from '@/shared/components/ThemedSection'
 import { useToast } from '@/shared/feedback/useToast'
 
 type BranchSortKey = 'order_asc' | 'name_asc' | 'id_asc'
@@ -216,13 +217,13 @@ export function BranchesPage() {
   }
 
   return (
-    <div className="space-y-5">
+    <ThemedSection theme="teal" className="space-y-5">
       <PageHeader
         title="Hệ thống Cơ sở Đào tạo"
-        badge={<Badge tone="info">{branches.length} cơ sở</Badge>}
+        badge={<Badge className="section-count">{branches.length} cơ sở</Badge>}
         actions={
           <ActionGuard permission="branches.create">
-            <Button onClick={openCreate}>
+            <Button className="staff-action-shine" onClick={openCreate}>
               <Plus className="h-4 w-4" />
               <span>Thêm cơ sở mới</span>
             </Button>
@@ -230,7 +231,7 @@ export function BranchesPage() {
         }
       />
 
-      <div className="grid grid-cols-1 gap-3 rounded-2xl border border-[#DCEAF3] bg-white p-4 shadow-2xs sm:grid-cols-2 xl:grid-cols-4">
+      <div className="staff-filter-panel grid grid-cols-1 gap-3 border p-4 sm:grid-cols-2 xl:grid-cols-4">
         <div className="sm:col-span-2">
           <InputField
             id="br-search"
@@ -259,6 +260,7 @@ export function BranchesPage() {
         />
         <SelectField
           id="br-sort"
+          className="section-support-field"
           label="Sắp xếp"
           value={sortBy}
           onChange={(e) => {
@@ -284,11 +286,15 @@ export function BranchesPage() {
                   <DataTableHeaderCell className="min-w-[210px]">
                     Thứ tự & Tên cơ sở
                   </DataTableHeaderCell>
-                  <DataTableHeaderCell>Địa chỉ, Tọa độ & Liên hệ</DataTableHeaderCell>
+                  <DataTableHeaderCell className="section-support-heading">
+                    Địa chỉ, Tọa độ & Liên hệ
+                  </DataTableHeaderCell>
                   <DataTableHeaderCell className="whitespace-nowrap">
                     Hiển thị Website
                   </DataTableHeaderCell>
-                  <DataTableHeaderCell className="whitespace-nowrap">Trạng thái</DataTableHeaderCell>
+                  <DataTableHeaderCell className="section-status-heading whitespace-nowrap">
+                    Trạng thái
+                  </DataTableHeaderCell>
                   <DataTableHeaderCell className="text-right whitespace-nowrap">
                     Thao tác
                   </DataTableHeaderCell>
@@ -300,15 +306,15 @@ export function BranchesPage() {
                     <DataTableCell>
                       <div className="flex items-center gap-1.5">
                         <Badge tone="neutral">#{b.displayOrder}</Badge>
-                        <p className="font-bold text-[#243B53]">{b.name}</p>
+                        <p className="section-emphasis font-bold">{b.name}</p>
                       </div>
                       <p className="mt-0.5 text-xs whitespace-nowrap text-[#64748B]">
                         ID: <code>{b.id}</code> • {b.studyMode}
                       </p>
                     </DataTableCell>
                     <DataTableCell>
-                      <p className="inline-flex items-start gap-1 text-xs font-medium text-[#243B53]">
-                        <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#2878B8]" />
+                      <p className="section-support-text inline-flex items-start gap-1 text-xs font-medium">
+                        <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                         <span>{b.address}</span>
                       </p>
                       <p className="mt-1 text-xs text-[#64748B]">
@@ -543,6 +549,6 @@ export function BranchesPage() {
           </div>
         </div>
       </Modal>
-    </div>
+    </ThemedSection>
   )
 }

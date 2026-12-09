@@ -213,19 +213,23 @@ export function AccountsPage() {
               key: keyOf(r, 'accountId'),
               cells: [
                 <div key="identity" className="flex min-w-40 items-center gap-2.5">
-                  <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-sky-100 text-xs font-bold text-sky-700">
+                  <span aria-hidden="true" className="account-table-avatar grid size-9 shrink-0 place-items-center rounded-full bg-linear-to-br from-sky-100 to-indigo-100 text-xs font-bold text-sky-700 ring-1 ring-sky-200/70">
                     {initials}
                   </span>
                   <div className="min-w-0 [overflow-wrap:anywhere]">
-                    <span className="block font-semibold text-slate-900">{name}</span>
-                    <small>{text(r, student ? 'studentCode' : 'email')}</small>
+                    <span className="block font-semibold text-sky-800">{name}</span>
+                    <small className="whitespace-nowrap">
+                      {student
+                        ? <span className="font-semibold text-indigo-700">{text(r, 'studentCode')}</span>
+                        : text(r, 'email')}
+                    </small>
                   </div>
                 </div>,
                 ...(student
                   ? [
                       <Fragment key="login">
                         {text(r, 'username')}
-                        <small>{text(r, 'email')}</small>
+                        <small className="whitespace-nowrap">{text(r, 'email')}</small>
                       </Fragment>,
                       'Cổng Học viên',
                     ]
@@ -233,7 +237,9 @@ export function AccountsPage() {
                       text(r, 'phone'),
                       <RoleBadge key="role" role={r.role} />,
                       text(r, 'branch', 'branchName', 'branchId'),
-                      scopeNames[r.scopeType] ?? text(r, 'scopeType'),
+                      r.scopeType === 'ALL'
+                        ? <span key="scope" className="font-semibold text-indigo-700">{scopeNames.ALL}</span>
+                        : scopeNames[r.scopeType] ?? text(r, 'scopeType'),
                     ]),
                 r.status === 'ACTIVE' ? (
                   <span key="status" className="account-active-status inline-flex items-center gap-2 rounded-full border border-emerald-200/80 bg-emerald-50 px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-emerald-700">

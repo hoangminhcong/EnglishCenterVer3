@@ -2,11 +2,15 @@ import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, typ
 import { ArrowUpRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { formatVnd } from '@english-center/utils'
-import type { DashboardKpiAccent } from '@/features/dashboard/types/dashboard.types'
+import type { DashboardKpiAccent, DashboardPeriod } from '@/features/dashboard/types/dashboard.types'
 import { tabs } from '@/shared/workflow'
 import './AdminMotionKit.css'
 
 const reducedMotion = '(prefers-reduced-motion: reduce)'
+const periods = [
+  { value: '3m', label: '3 tháng gần nhất' },
+  { value: '6m', label: '6 tháng gần nhất' },
+] as const
 
 export function AnimatedNumber({
   value,
@@ -102,14 +106,20 @@ export function AdminKpiCard({
   ) : <div className={className} data-accent={accentColor}>{content}</div>
 }
 
-export function PeriodSegmentedControl<T extends string>({
-  options,
+export function AdminChartCard({ children, className = '' }: { children: ReactNode; className?: string }) {
+  return (
+    <div className={`min-w-0 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs transition-all hover:border-sky-200 hover:shadow-md ${className}`}>
+      {children}
+    </div>
+  )
+}
+
+export function PeriodSegmentedControl({
   value,
   onChange,
 }: {
-  options: readonly { value: T; label: string }[]
-  value: T
-  onChange: (value: T) => void
+  value: DashboardPeriod
+  onChange: (value: DashboardPeriod) => void
 }) {
-  return tabs(options.map((option) => [option.value, option.label] as const), value, onChange, 'Kỳ thống kê')
+  return tabs(periods.map(({ value, label }) => [value, label] as const), value, onChange, 'Kỳ thống kê')
 }

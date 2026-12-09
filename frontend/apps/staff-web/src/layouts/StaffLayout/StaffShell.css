@@ -1,0 +1,183 @@
+.portal-frame {
+  --staff-chrome-lining: #d7e7f3;
+  --staff-chrome-ink: #21415b;
+  --staff-chrome-accent: #17699e;
+  --staff-chrome-brand: linear-gradient(135deg, #1977b4, #25499b);
+}
+
+.staff-sidebar {
+  border-color: var(--staff-chrome-lining);
+  background: linear-gradient(158deg, rgb(230 243 254 / 86%), rgb(255 255 255 / 94%) 43%);
+  backdrop-filter: blur(12px);
+}
+
+.mobile-drawer .staff-sidebar {
+  background: linear-gradient(158deg, rgb(237 247 255 / 96%), rgb(255 255 255 / 97%) 48%);
+}
+
+.staff-sidebar-brand {
+  border-color: var(--staff-chrome-lining);
+  background: rgb(255 255 255 / 35%);
+}
+
+.staff-brand-mark,
+.staff-account-avatar {
+  background: var(--staff-chrome-brand);
+  color: white;
+  box-shadow: 0 2px 5px rgb(25 80 139 / 15%);
+}
+
+.staff-brand-mark > span {
+  color: #ffd0b7;
+}
+
+.staff-brand-name {
+  color: #1a5a91;
+}
+
+.staff-brand-name > span {
+  color: #b54719;
+}
+
+.staff-sidebar-role {
+  background: #e3f2fc;
+  color: var(--staff-chrome-accent);
+}
+
+.staff-sidebar-close {
+  color: var(--staff-chrome-ink);
+}
+
+.staff-sidebar-close:hover {
+  background: #e8f4fd;
+}
+
+.staff-sidebar .sidebar-children {
+  border-inline-start-color: #c6dff1;
+}
+
+.staff-sidebar .staff-nav-item {
+  position: relative;
+  border: 1px solid transparent;
+  color: var(--staff-chrome-ink);
+  transition: background-color 160ms, border-color 160ms, color 160ms, box-shadow 160ms;
+}
+
+.staff-sidebar .staff-nav-icon {
+  color: #4f7292;
+  transition: color 160ms, translate 160ms var(--portal-ease);
+}
+
+.staff-sidebar .staff-nav-item:is(:hover, :focus-visible, [data-child-active]) {
+  border-color: #d4e9f8;
+  background-color: #edf7ff;
+  color: #114d79;
+}
+
+.staff-sidebar .staff-nav-item:focus-visible {
+  outline-offset: -2px;
+}
+
+.staff-sidebar .staff-nav-item:is([aria-current='page'], [data-active]) {
+  border-color: #c2e0f5;
+  background: linear-gradient(105deg, #d4ecfd, #edf6fd 64%, #e7eefc);
+  color: #104a76;
+  box-shadow: inset 0 1px rgb(255 255 255 / 72%), 0 2px 5px rgb(27 88 150 / 9%);
+  font-weight: 750;
+}
+
+.staff-sidebar .staff-nav-item:is([aria-current='page'], [data-active])::before {
+  content: '';
+  position: absolute;
+  inset-block: 6px;
+  inset-inline-start: 0;
+  width: 3px;
+  border-radius: 999px;
+  background: #2380bd;
+  box-shadow: 0 0 7px rgb(35 128 189 / 34%);
+  pointer-events: none;
+}
+
+.staff-sidebar .staff-nav-item:is(:hover, :focus-visible, [aria-current='page'], [data-active]) .staff-nav-icon {
+  color: var(--staff-chrome-accent);
+}
+
+.portal-frame header.staff-topbar.sticky {
+  border-color: var(--staff-chrome-lining);
+  background: linear-gradient(110deg, rgb(255 255 255 / 91%), rgb(248 252 255 / 80%));
+  box-shadow: inset 0 1px rgb(255 255 255 / 80%), 0 3px 14px rgb(26 69 110 / 6%);
+  backdrop-filter: blur(14px);
+}
+
+.staff-topbar :is(.staff-topbar-control, .staff-topbar-account) {
+  border-color: var(--staff-chrome-lining);
+  background: rgb(255 255 255 / 88%);
+  color: var(--staff-chrome-ink);
+  box-shadow: 0 1px 2px rgb(26 69 110 / 6%);
+  transition: background-color 160ms, border-color 160ms, color 160ms, box-shadow 160ms;
+}
+
+.staff-topbar :is(.staff-topbar-control, .staff-topbar-account):is(:hover, [aria-expanded='true']) {
+  border-color: #9ccdef;
+  background: #f0f8ff;
+  color: var(--staff-chrome-accent);
+  box-shadow: 0 2px 7px rgb(27 100 163 / 13%);
+}
+
+.staff-account-summary {
+  max-width: 16rem;
+}
+
+.staff-account-role {
+  color: var(--staff-chrome-accent);
+}
+
+.staff-topbar .portal-popover {
+  border-color: var(--staff-chrome-lining);
+  background: linear-gradient(155deg, #fff 58%, #f4f9fe);
+  box-shadow: 0 12px 32px rgb(25 65 104 / 14%);
+}
+
+.staff-notification-badge {
+  background: #bf471b;
+  color: white;
+  box-shadow: 0 0 0 2px white;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .staff-sidebar .staff-nav-item:hover .staff-nav-icon {
+    translate: 2px 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .staff-sidebar-desktop {
+    transition: width 200ms var(--portal-ease);
+  }
+
+  .staff-notification-badge::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    animation: staff-notification-pulse 1.6s ease-out 3;
+  }
+}
+
+@keyframes staff-notification-pulse {
+  from { box-shadow: 0 0 0 0 rgb(191 71 27 / 45%); }
+  to { box-shadow: 0 0 0 6px transparent; }
+}
+
+@media (max-width: 639px) {
+  .staff-topbar .staff-notifications {
+    position: static;
+  }
+
+  .staff-topbar .staff-notification-popover {
+    inset-block-start: 100%;
+    inset-inline-end: 16px;
+    width: min(20rem, calc(100vw - 32px));
+  }
+}

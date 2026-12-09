@@ -1,5 +1,8 @@
 import { useStaffAuth } from '@/features/auth/hooks/useStaffAuth'
 import { useState } from 'react'
+import { Plus } from 'lucide-react'
+import { PageHeader } from '@/shared/components/PageHeader'
+import { ThemedSection } from '@/shared/components/ThemedSection'
 import { localWorkflow, useResource, useSave, rows, text, keyOf, routeId } from '@/services/api/workflow'
 import {
   tabs,
@@ -29,8 +32,23 @@ export function AcademicClassesPage() {
     approval = tab === 'APPROVAL'
   const shifts = choices(rows(refs.data, 'schedules'), 'scheduleId', 'label', 'name')
   return (
-    <section className="wf">
-      <h1>Quản lý lớp học</h1>
+    <ThemedSection as="section" theme="indigo" className="wf academic-page">
+      <PageHeader
+        title="Quản lý lớp học"
+        actions={!approval && can('classes.create') && (
+          <button
+            type="button"
+            className="primary staff-action-shine"
+            onClick={() => {
+              save.reset()
+              setOpen(true)
+            }}
+          >
+            <Plus size={16} aria-hidden="true" />
+            Tạo lớp học mới
+          </button>
+        )}
+      />
       {tabs(
         [
           ['CLASSES', 'Danh sách lớp'],
@@ -38,9 +56,10 @@ export function AcademicClassesPage() {
         ],
         tab,
         setTab,
+        'Nhóm lớp học',
       )}
       <div key={tab} className="tab-panel">
-        <div className="wf-bar">
+        <div className="wf-bar staff-filter-panel">
           {select(
             'Tháng',
             month,
@@ -59,26 +78,15 @@ export function AcademicClassesPage() {
             'Tất cả năm',
           )}
           {select('Cơ sở', branch, setBranch, choices(rows(branches.data), 'id', 'name'), 'Tất cả cơ sở')}
-          {!approval && can('classes.create') && (
-            <button
-              className="primary"
-              onClick={() => {
-                save.reset()
-                setOpen(true)
-              }}
-            >
-              Tạo lớp học mới
-            </button>
-          )}
         </div>
         {feedback(query, branches, save)}
         {table(
           [
-            'Tên khóa học',
-            'Mã lớp',
+            { label: 'Tên khóa học', tone: 'emphasis' },
+            { label: 'Mã lớp', tone: 'emphasis' },
             'Cơ sở',
-            'Ngày khai giảng',
-            'Lịch học',
+            { label: 'Ngày khai giảng', tone: 'support' },
+            { label: 'Lịch học', tone: 'support' },
             'Giảng viên',
             ...(approval ? ['Duyệt'] : []),
           ],
@@ -95,7 +103,10 @@ export function AcademicClassesPage() {
                 text(r, 'teacher', 'teacherName'),
                 ...(approval
                   ? [
-                      <button key="approve"
+                      <button
+                        key="approve"
+                        type="button"
+                        className="section-row-action"
                         disabled={!can('classes.update') || !r.canApprove || save.isPending}
                         onClick={() =>
                           save.mutate(() =>
@@ -147,6 +158,6 @@ export function AcademicClassesPage() {
             {formActions(() => setOpen(false), save.isPending, 'Tạo lớp')}
           </form>,
         )}
-    </section>
+    </ThemedSection>
   )
 }
