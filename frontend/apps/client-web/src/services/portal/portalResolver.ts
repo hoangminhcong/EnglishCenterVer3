@@ -19,7 +19,7 @@ function extractAllowedOrigins(): Set<string> {
 
 export function sanitizeClientInternalPath(
   candidate: string | undefined | null,
-  fallback = '/student/dashboard',
+  fallback = '/test-online',
 ): string {
   if (!candidate) return fallback
   const trimmed = candidate.trim()

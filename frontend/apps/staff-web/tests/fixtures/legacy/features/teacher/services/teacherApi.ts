@@ -19,7 +19,7 @@ import {
 import { getTodayIsoInVietnam, shiftIsoYmd, toSafeHttpUrl } from '@english-center/utils'
 import { cmsApi } from '../../content/api/cmsApi.ts'
 import { coursesApi } from '../../courses/api/coursesApi.ts'
-import { checkClassScheduleConflict } from '../../sales/services/salesApi.ts'
+import { checkClassScheduleConflict } from '../../../../../../src/shared/classSchedule.ts'
 import { readCenterClassesStore } from '../../training/api/trainingApi.ts'
 import { StaffApiClientError } from '@/services/api/httpClient'
 import { mockDelay } from '../../../services/mock/mockStorage.ts'

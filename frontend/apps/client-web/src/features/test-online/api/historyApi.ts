@@ -30,13 +30,8 @@ export const historyApi = {
     await mockDelay(100)
     const attemptsMap = attemptStorageService.getAllAttemptsMap()
     const resultsMap = attemptStorageService.getAllResultsMap()
-    const currentUserId = authSessionStore.getCurrentUser()?.id ?? 'guest'
 
     const chronological = Object.values(attemptsMap)
-      .filter((att) => {
-        const ownerId = att.studentId ?? 'guest'
-        return ownerId === currentUserId
-      })
       .sort(
         (a, b) => new Date(a.startedAt).getTime() - new Date(b.startedAt).getTime(),
       )
@@ -90,13 +85,12 @@ export const historyApi = {
   async getHistoryDetail(attemptId: string): Promise<TestHistoryDetailPayload | null> {
     await mockDelay(100)
     const attempt = attemptStorageService.getAttemptById(attemptId)
-    const currentUserId = authSessionStore.getCurrentUser()?.id ?? 'guest'
-    const ownerId = attempt?.studentId ?? 'guest'
-    if (!attempt || ownerId !== currentUserId) return null
+    if (!attempt) return null
 
     const test =
       (await testApi.getTestById(attempt.testId)) ??
       (await testApi.getTestBySlug(attempt.testSlug))
+    if (authSessionStore.getCurrentUser()?.id !== attempt.studentId) return null
     const result = attemptStorageService.getResultByAttemptId(attemptId)
     return {
       attempt,

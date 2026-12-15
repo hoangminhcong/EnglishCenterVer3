@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import JustValidate from 'just-validate'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { Loader2 } from 'lucide-react'
 import { usePageTitle } from '@/hooks/usePageTitle'
 import { sanitizeClientInternalPath } from '@/services/portal/portalResolver'
 import AuthFormField from '../components/AuthFormField'
 import { authService, authValidators } from '../services/authService'
-import { useAuth } from '../hooks/useAuth'
+import { useStudentCourseAccess } from '@/features/student-portal/hooks/useStudentPortal'
 import { FormLogin } from '../components/FormLogin'
 import { validationConfig } from '../services/validationConfig'
 
@@ -23,7 +23,6 @@ interface AuthLocationState {
 export function AuthPage({ defaultTab = 'login' }: AuthPageProps) {
   const navigate = useNavigate()
   const location = useLocation()
-  const { user, isAuthenticated } = useAuth()
 
   // Route /login và /register dùng chung AuthPage. defaultTab chọn form hiển thị.
   const isRegisterMode = defaultTab === 'register'
@@ -44,18 +43,8 @@ export function AuthPage({ defaultTab = 'login' }: AuthPageProps) {
   const registerFormRef = useRef<HTMLFormElement>(null)
   const [isRegistering, setIsRegistering] = useState(false)
 
-  // Chỉ dùng đường dẫn nội bộ hợp lệ. Mặc định là trang tổng quan học viên.
-  const redirectPath = sanitizeClientInternalPath(
-    rawFrom,
-    user?.defaultLandingRoute ?? '/student/dashboard',
-  )
-
-  // Người đã có phiên đăng nhập được đưa thẳng đến trang cần mở.
-  useEffect(() => {
-    if (isAuthenticated) {
-      navigate(redirectPath, { replace: true })
-    }
-  }, [isAuthenticated, navigate, redirectPath])
+  const from = sanitizeClientInternalPath(rawFrom, '')
+  const { user, checking, hasEnrollment } = useStudentCourseAccess(!from)
 
   // ĐĂNG KÝ. Chỉ gắn JustValidate khi trang đang hiển thị form đăng ký.
   useEffect(() => {
@@ -154,6 +143,12 @@ export function AuthPage({ defaultTab = 'login' }: AuthPageProps) {
     }
   }, [isRegisterMode, navigate, rawFrom])
 
+  if (user) {
+    if (checking) return <p role="status">Đang mở trang học viên...</p>
+    const target = from || (hasEnrollment ? '/student/dashboard' : '/test-online')
+    return <Navigate to={target} replace />
+  }
+
   // Hiển thị form theo route. Lỗi từng ô do JustValidate hiển thị, lỗi gửi form do React hiển thị.
   return (
     <div className="ec-reading-font bg-[#F5FAFE] py-10 md:py-14">
@@ -170,7 +165,7 @@ export function AuthPage({ defaultTab = 'login' }: AuthPageProps) {
                 Đăng ký tài khoản
               </h1>
               <p className="mt-1 text-[13.5px] text-[#64748B]">
-                Tạo tài khoản để lưu lịch sử làm bài và theo dõi khóa học tại trung tâm.
+                Tạo tài khoản để làm Test Online và lưu kết quả. Mục “Khóa học của tôi” sẽ mở khi bạn ghi danh tại trung tâm.
               </p>
             </div>
 

@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 import { beforeEach, describe, it } from 'node:test'
 import {
   deriveAccountingReceivableStatus,
-  type SalesLeadDto,
 } from '@english-center/contracts'
 import {
   evaluatePasswordPolicy,
@@ -19,7 +18,6 @@ import {
   projectPublicStudentTestPayload,
   testAuthoringApi,
 } from './fixtures/legacy/features/learning/api/testAuthoringApi.ts'
-import { canAccessLead } from './fixtures/legacy/features/sales/services/salesApi.ts'
 import { teacherApi } from './fixtures/legacy/features/teacher/services/teacherApi.ts'
 import { trainingApi } from './fixtures/legacy/features/training/api/trainingApi.ts'
 import { calculateNetTuition } from './fixtures/legacy/features/tuition/api/tuitionApi.ts'
@@ -115,9 +113,9 @@ describe('Suite 0: Synchronized Review Seed & Zero Demo Accounts', () => {
 })
 
 describe('Fixed RBAC Registry & Separation of Duties', () => {
-  it('defines exactly 4 Staff roles and excludes STUDENT from Staff RBAC', () => {
+  it('defines exactly 3 Staff roles and excludes STUDENT from Staff RBAC', () => {
     const roles = Object.keys(FIXED_ROLE_PERMISSIONS).sort()
-    assert.deepEqual(roles, ['ACADEMIC', 'ADMIN', 'SALES', 'TEACHER'])
+    assert.deepEqual(roles, ['ACADEMIC', 'ADMIN', 'TEACHER'])
     assert.equal('STUDENT' in FIXED_ROLE_PERMISSIONS, false)
   })
 
@@ -141,7 +139,6 @@ describe('Fixed RBAC Registry & Separation of Duties', () => {
   it('enforces strict role isolation (ADMIN !== ALL_PERMISSIONS)', () => {
     const adminPerms = new Set(FIXED_ROLE_PERMISSIONS.ADMIN)
     for (const code of adminPerms) {
-      assert.equal(code.startsWith('sales.'), false, `ADMIN must not hold ${code}`)
       assert.equal(code.startsWith('finance.'), false, `ADMIN must not hold ${code}`)
       assert.equal(code.startsWith('academic.'), false, `ADMIN must not hold ${code}`)
       assert.equal(code.startsWith('teacher.'), false, `ADMIN must not hold ${code}`)
@@ -150,9 +147,6 @@ describe('Fixed RBAC Registry & Separation of Duties', () => {
       assert.equal(code.startsWith('grades.'), false, `ADMIN must not hold ${code}`)
     }
 
-    assert.equal(FIXED_ROLE_PERMISSIONS.SALES.includes('sales.leads.reopen'), true)
-    assert.equal(FIXED_ROLE_PERMISSIONS.ACADEMIC.includes('sales.registrations.review'), true)
-    assert.equal(FIXED_ROLE_PERMISSIONS.ACADEMIC.includes('sales.leads.view'), false)
     assert.equal(FIXED_ROLE_PERMISSIONS.TEACHER.includes('assignments.update'), true)
     assert.equal(FIXED_ROLE_PERMISSIONS.TEACHER.includes('assignments.close'), true)
   })
@@ -167,7 +161,6 @@ describe('Fixed RBAC Registry & Separation of Duties', () => {
 describe('Portal Access, Route Guards & Redirect Sanitization', () => {
   it('routes each Staff role to its exact landing dashboard and blocks empty permissions', () => {
     assert.equal(resolveStaffDefaultHomePath(buildSubjectForRole('ADMIN')), '/dashboard')
-    assert.equal(resolveStaffDefaultHomePath(buildSubjectForRole('SALES')), '/sales/dashboard')
     assert.equal(
       resolveStaffDefaultHomePath(buildSubjectForRole('ACADEMIC')),
       '/academic/students',
@@ -192,13 +185,9 @@ describe('Portal Access, Route Guards & Redirect Sanitization', () => {
     }
 
     assert.equal(isPermittedStaffRoute(admin, '/accounts'), true)
-    assert.equal(isPermittedStaffRoute(admin, '/sales/dashboard'), false)
     assert.equal(isPermittedStaffRoute(admin, '/accounting/payments'), false)
 
     assert.equal(isPermittedStaffRoute(academic, '/academic/placement'), true)
-    assert.equal(isPermittedStaffRoute(academic, '/sales/registrations/reg-2026-0002'), true)
-    assert.equal(isPermittedStaffRoute(academic, '/sales/registrations/new'), false)
-    assert.equal(isPermittedStaffRoute(academic, '/sales/leads/lead-01'), false)
 
     assert.equal(isPermittedStaffRoute(teacher, '/teacher/progress'), true)
     assert.equal(isPermittedStaffRoute(teacher, '/teacher/classes/cls-hd-550-01'), true)
@@ -252,7 +241,7 @@ describe('Password Policy, Hashing & Domain Helpers', () => {
     assert.equal(h1.includes('Strong#Pass2026'), false)
   })
 
-  it('normalizes VN phone numbers, formats Vietnam UTC+7 dates, computes net tuition, and enforces Sales data scopes', () => {
+  it('normalizes VN phone numbers, formats Vietnam UTC+7 dates, computes net tuition', () => {
     assert.equal(normalizeVnPhone('+84 901.234.567'), '0901234567')
     assert.equal(normalizeVnPhone('84987654321'), '0987654321')
     assert.equal(toVietnamYmd('2026-11-26T18:30:00.000Z'), '2026-11-27')
@@ -261,67 +250,6 @@ describe('Password Policy, Hashing & Domain Helpers', () => {
     assert.equal(calculateNetTuition(4_000_000, 10, 200_000), 3_400_000)
     assert.equal(calculateNetTuition(2_000_000, 0, 5_000_000), 0)
 
-    const mockLead: SalesLeadDto = {
-      id: 'lead-test-01',
-      fullName: 'Test Lead',
-      phone: '0901234567',
-      source: 'website-consultation',
-      learningNeed: 'TOEIC 650+',
-      interestedCourseIds: ['foundation-toeic'],
-      preferredBranchId: 'br-hadong',
-      consentSummary: 'Khách đăng ký qua biểu mẫu tư vấn.',
-      assignedSaleId: 'staff-sale-01',
-      status: 'New',
-      createdAt: '2026-11-27T00:00:00.000Z',
-      updatedAt: '2026-11-27T00:00:00.000Z',
-    }
-
-    assert.equal(
-      canAccessLead(mockLead, {
-        userId: 'staff-sale-01',
-        fullName: 'Sale 01',
-        role: 'SALES',
-        scope: 'own',
-        canReviewRegistrations: false,
-        canAdminReopenLead: false,
-      }),
-      true,
-    )
-    assert.equal(
-      canAccessLead(mockLead, {
-        userId: 'staff-sale-02',
-        fullName: 'Sale 02',
-        role: 'SALES',
-        scope: 'own',
-        canReviewRegistrations: false,
-        canAdminReopenLead: false,
-      }),
-      false,
-    )
-    assert.equal(
-      canAccessLead(mockLead, {
-        userId: 'staff-sale-02',
-        fullName: 'Sale 02',
-        role: 'SALES',
-        scope: 'branch',
-        branchId: 'br-hadong',
-        canReviewRegistrations: false,
-        canAdminReopenLead: false,
-      }),
-      true,
-    )
-    assert.equal(
-      canAccessLead(mockLead, {
-        userId: 'staff-sale-02',
-        fullName: 'Sale 02',
-        role: 'SALES',
-        scope: 'branch',
-        branchId: 'br-caugiay',
-        canReviewRegistrations: false,
-        canAdminReopenLead: false,
-      }),
-      false,
-    )
   })
 })
 
@@ -403,45 +331,6 @@ describe('End-to-End Business Workflows & Data Integrity', () => {
     const voidedReceipt = afterReceipts.receipts.find((r) => r.id === targetReceipt.id)
     assert.equal(voidedReceipt?.isVoided, true)
     assert.equal(voidedReceipt?.voidReason, 'Nhập nhầm mã giao dịch đối chiếu ngân hàng')
-  })
-
-  it('bridges Sales Registration Review -> Academic Placement Queue (Workflow 2)', async () => {
-    await seedStaffTestWorkspace()
-
-    const actor = { userId: 'acc-stf-004', fullName: 'Lê Hoàng Nam' }
-    const initialWorkspace = await academicApi.getPlacementWorkspace()
-    const submittedReg = initialWorkspace.pendingRegistrations.find(
-      (r) => r.status === 'Submitted',
-    )
-    assert.ok(submittedReg, 'Expected a Submitted registration from Sales CRM')
-
-    await assert.rejects(
-      () =>
-        academicApi.reviewSalesRegistration(actor, {
-          registrationId: submittedReg.id,
-          nextStatus: 'NeedAdditionalInfo',
-          reviewerNote: '   ',
-        }),
-      /ghi chú/i,
-    )
-
-    await academicApi.reviewSalesRegistration(actor, {
-      registrationId: submittedReg.id,
-      nextStatus: 'Approved',
-      reviewerNote: 'Hồ sơ hợp lệ, chuyển sang hàng đợi xếp lớp.',
-    })
-
-    const updatedWorkspace = await academicApi.getPlacementWorkspace()
-    const promoted = updatedWorkspace.candidates.find(
-      (c) => c.registrationId === submittedReg.id,
-    )
-    assert.ok(promoted)
-
-    const placed = await academicApi.confirmMonthlyPlacement(actor, {
-      candidateKey: promoted.candidateKey,
-      targetClassId: 'sch-hd-01',
-    })
-    assert.match(placed.studentCode, /^HV-\d{4}-0002$/)
   })
 
   it('blocks cross-teacher grade overwrites (403) and enforces edit reasons on Teacher Gradebook', async () => {

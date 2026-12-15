@@ -16,8 +16,16 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true
 const { act, createElement, StrictMode } = await import('react')
 const { createRoot } = await import('react-dom/client')
 const { createMemoryRouter, RouterProvider } = await import('react-router-dom')
+const { QueryClientProvider } = await import('@tanstack/react-query')
+const { queryClient } = await import('../src/services/api/queryClient.ts')
+queryClient.setDefaultOptions({ queries: { gcTime: Infinity, staleTime: 60_000, retry: false } })
+const { RequireStudent } = await import('../src/app/router/RequireStudent.tsx')
+const { default: UserAccountDropdown } = await import('../src/features/auth/components/UserAccountDropdown.tsx')
 const { AuthPage } = await import('../src/features/auth/pages/AuthPage.tsx')
-const { authService, authSessionStore } = await import('../src/features/auth/services/authService.ts')
+const { authService, authSessionStore, sessionKey } = await import('../src/features/auth/services/authService.ts')
+const { demoStudentIdentity, DEMO_ENROLLMENTS_PREFIX } = await import('@english-center/contracts')
+const { consultationApi } = await import('../src/features/consultation/api/consultationApi.ts')
+const { getStudentEnrollments } = await import('../../staff-web/src/services/mock/roleWorkflows/store.mjs')
 
 let root
 let router
@@ -32,6 +40,8 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount())
   router.dispose()
+  await authService.logout()
+  queryClient.clear()
 })
 
 after(() => browser.happyDOM.close())
@@ -40,10 +50,18 @@ async function openForm(path) {
   router = createMemoryRouter([
     { path: '/login', element: createElement(AuthPage) },
     { path: '/register', element: createElement(AuthPage, { defaultTab: 'register' }) },
-    { path: '/student/dashboard', element: createElement('p', null, 'Student dashboard') },
+    { element: createElement(RequireStudent), children: [
+      { path: '/test-online/*', element: createElement(UserAccountDropdown) },
+      { path: '/test-history/*', element: createElement(UserAccountDropdown) },
+    ] },
+    { element: createElement(RequireStudent, { course: true }), children: [
+      { path: '/student/*', element: createElement(UserAccountDropdown) },
+      { path: '/demo/student/*', element: createElement(UserAccountDropdown) },
+    ] },
   ], { initialEntries: [path] })
   await act(async () => {
-    root.render(createElement(StrictMode, null, createElement(RouterProvider, { router })))
+    root.render(createElement(StrictMode, null,
+      createElement(QueryClientProvider, { client: queryClient }, createElement(RouterProvider, { router }))))
   })
 }
 
@@ -123,7 +141,6 @@ test('login sends current values and rememberMe once while a request is pending'
   let finishLogin
   const login = t.mock.method(authService, 'login', () => new Promise((resolve) => { finishLogin = resolve }))
   await openForm('/login')
-  t.mock.method(authSessionStore, 'getCurrentUser', () => ({ defaultLandingRoute: '/student/dashboard' }))
   await fill({ 'login-identifier': 'old', 'login-password': 'oldpass' })
   await fill({ 'login-identifier': 'latest', 'login-password': 'Latest123' })
   await act(async () => document.querySelector('[name="rememberMe"]').click())
@@ -133,8 +150,14 @@ test('login sends current values and rememberMe once while a request is pending'
   assert.deepEqual(login.mock.calls[0].arguments[0], {
     identifier: 'latest', password: 'Latest123', rememberMe: false,
   })
-  await act(async () => finishLogin({ outcome: 'SUCCESS' }))
-  assert.equal(router.state.location.pathname, '/student/dashboard')
+  await act(async () => {
+    sessionStorage.setItem(sessionKey, demoStudentIdentity.id)
+    await authService.restoreSession()
+    finishLogin({ outcome: 'SUCCESS' })
+  })
+  await waitFor(() => router.state.location.pathname === '/student/dashboard')
+  await act(async () => document.querySelector('[aria-haspopup="menu"]').click())
+  assert.match(document.body.textContent, /Khóa học của tôi/)
 })
 
 test('registration displays validation errors and allows retry after a rejected request', async (t) => {
@@ -178,7 +201,7 @@ test('register, login, restore and logout use only the local demo session', asyn
   assert.equal(authSessionStore.getCurrentUser(), null)
   await fill({ 'login-password': 'Password123' })
   await submit('loginForm')
-  await waitFor(() => router.state.location.pathname === '/student/dashboard')
+  await waitFor(() => router.state.location.pathname === '/test-online')
   assert.equal(authSessionStore.getCurrentUser().username, 'test.auth.form')
   const id = authSessionStore.getCurrentUser().id
   assert.ok(id)
@@ -187,4 +210,54 @@ test('register, login, restore and logout use only the local demo session', asyn
   await act(async () => { await authService.logout(); await authService.restoreSession() })
   assert.equal(authSessionStore.getCurrentUser(), null)
   assert.equal(network.mock.callCount(), 0)
+})
+
+test('consultation, account, confirmed registration and cancellation grant distinct access', async () => {
+  await consultationApi.submit({
+    source: 'footer-form', fullName: registration['reg-fullname'], phone: registration['reg-phone'],
+    courseName: 'TOEIC Nền tảng',
+  })
+  assert.equal(JSON.parse(localStorage.getItem('ec_client_sample_consultations')).length, 1)
+  assert.equal(authSessionStore.getCurrentUser(), null)
+  await openForm('/test-online/toeic-test-01-2026?part=1')
+  assert.equal(router.state.location.pathname, '/login')
+  assert.equal(router.state.location.state.from, '/test-online/toeic-test-01-2026?part=1')
+  await act(async () => document.querySelector('a[href="/register"]').click())
+  await fill(registration)
+  await submit('registerForm')
+  await waitFor(() => router.state.location.pathname === '/login')
+  await fill({ 'login-password': registration['reg-password'] })
+  await submit('loginForm')
+  await waitFor(() => router.state.location.pathname === '/test-online/toeic-test-01-2026')
+  assert.equal(router.state.location.search, '?part=1')
+  const user = authSessionStore.getCurrentUser()
+  await act(async () => { await router.navigate('/test-history') })
+  assert.equal(router.state.location.pathname, '/test-history')
+  for (const path of ['/student/dashboard', '/student/vocabulary/lesson', '/demo/student/assignments']) {
+    await act(async () => { await router.navigate(path) })
+    await waitFor(() => router.state.location.pathname === '/test-online')
+  }
+  await act(async () => document.querySelector('[aria-haspopup="menu"]').click())
+  assert.match(document.body.textContent, /Lịch sử bài làm/)
+  assert.doesNotMatch(document.body.textContent, /Khóa học của tôi/)
+
+  const sync = async () => {
+    localStorage.setItem(DEMO_ENROLLMENTS_PREFIX + user.id, JSON.stringify(getStudentEnrollments(user.id)))
+    await act(async () => { await queryClient.resetQueries({ queryKey: ['student-portal'] }) })
+  }
+  const { seed } = await import('../../staff-web/src/services/mock/roleWorkflows/seed.mjs')
+  const db = seed()
+  db.enrollments[0].clientStudentId = user.id
+  localStorage.setItem('ec_role_workflows_v1', JSON.stringify(db))
+  await sync()
+  await waitFor(() => document.body.textContent.includes('Khóa học của tôi'))
+  assert.equal(queryClient.getQueryData(['student-portal', 'dataset', user.id]).classInfo.classCode, 'FD-01')
+  await act(async () => { await router.navigate('/student/dashboard') })
+  assert.equal(router.state.location.pathname, '/student/dashboard')
+  db.enrollments[0].status = 'CANCELLED'
+  localStorage.setItem('ec_role_workflows_v1', JSON.stringify(db))
+  await sync()
+  await waitFor(() => router.state.location.pathname === '/test-online')
+  await act(async () => { await authService.logout() })
+  assert.equal(router.state.location.pathname, '/login')
 })

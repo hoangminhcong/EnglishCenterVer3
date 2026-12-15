@@ -1,6 +1,14 @@
 import type { IsoDateString, IsoDateTimeString, VndAmount } from '../common/api.types'
 import type { AccountingReceivableStatus, PaymentMethodCode } from '../operations/operations.types'
-import type { LeadSource } from '../sales/sales.types'
+
+export const LEAD_SOURCES = [
+  'website-consultation',
+  'schedule-modal',
+  'course-page',
+  'manual',
+] as const
+
+export type LeadSource = (typeof LEAD_SOURCES)[number]
 
 /* ============================================================================
  * 1. SHARED LEVEL, DIFFICULTY & EMPLOYMENT TAXONOMIES (CLIENT <-> STAFF)

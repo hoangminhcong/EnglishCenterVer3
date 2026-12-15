@@ -1,4 +1,9 @@
-import type { StudentTuitionOverviewDto } from '@english-center/contracts';
+import {
+  DEMO_ENROLLMENTS_PREFIX,
+  type DemoStudentEnrollment,
+  type StudentTuitionOverviewDto,
+} from '@english-center/contracts';
+import { authSessionStore } from '@/features/auth/services/authService';
 import { mockDelay } from '../../../services/api/mockUtils.ts';
 import { formatDate, getTodayIsoInVietnam } from '@/utils/format';
 import {
@@ -126,35 +131,56 @@ function createEmptyTuitionOverview(studentId: string): StudentTuitionOverviewDt
   };
 }
 
-function createEmptyPortalDataset(
+function getRegisteredPortalDataset(
   studentId: string,
   fallbackUser?: { fullName?: string; email?: string; phone?: string }
 ): StudentPortalDataset {
   const todayIso = getTodayIsoInVietnam();
-  const zeroScore = { lc: 0, rc: 0, total: 0 };
+  const records: DemoStudentEnrollment[] = JSON.parse(
+    localStorage.getItem(DEMO_ENROLLMENTS_PREFIX + studentId) || '[]'
+  );
+  const enrollments = records.filter(e => e.studentId === studentId && e.id && e.classId &&
+    ['active', 'hold', 'completed'].includes(e.status)).reverse();
+  const current = enrollments.find(e => e.status === 'active') ??
+    enrollments.find(e => e.status === 'hold') ?? enrollments[0];
+  const entryScore = { lc: 0, rc: 0, total: current?.entryScore ?? 0 };
+  const goalScore = { lc: 0, rc: 0, total: current?.goalScore ?? 0 };
 
   return {
-    hasEnrollment: false,
+    hasEnrollment: Boolean(current),
     student: {
       id: studentId,
-      studentCode: '',
+      studentCode: current?.studentCode || '',
       fullName: fallbackUser?.fullName?.trim() || 'Học viên',
       email: fallbackUser?.email?.trim() || '',
       phone: fallbackUser?.phone?.trim() || '',
-      learningStatus: 'waiting_placement',
-      entryScore: zeroScore,
-      goalScore: zeroScore,
+      learningStatus: !current ? 'waiting_placement' : current.status === 'active' ? 'studying' : current.status,
+      branchName: current?.branchName,
+      entryScore,
+      goalScore,
     },
-    classInfo: null,
-    enrollments: [],
+    classInfo: current ? {
+      id: current.classId,
+      classCode: current.classCode,
+      courseId: current.courseId,
+      courseName: current.courseName,
+      teacherName: current.teacherName,
+      branchName: current.branchName,
+      scheduleDays: current.schedule,
+      scheduleTime: '',
+      roomName: current.roomName,
+      startDate: current.startDate,
+      totalSessions: current.totalSessions,
+    } : null,
+    enrollments,
     assessmentGrades: [],
     generalResources: [],
     lessons: [],
     assignments: [],
     attendance: [],
     examResults: {
-      entryScore: zeroScore,
-      goalScore: zeroScore,
+      entryScore,
+      goalScore,
       midTerm: null,
       finalTerm: null,
     },
@@ -167,12 +193,17 @@ function buildActiveMockDataset(
   studentId: string,
   fallbackUser?: { fullName?: string; email?: string; phone?: string }
 ): StudentPortalDataset {
+  if (studentId !== authSessionStore.requireStudentId()) {
+    throw new Error('Không có quyền truy cập hồ sơ học viên này.');
+  }
   const base =
     injectedDatasetsByStudent.get(studentId) ??
     defaultInjectedDataset ??
     getSeededStudentPortalDataset(studentId, fallbackUser) ??
-    createEmptyPortalDataset(studentId, fallbackUser);
+    getRegisteredPortalDataset(studentId, fallbackUser);
 
+  if (base.student.id !== studentId) throw new Error('Hồ sơ học viên không khớp.');
+  if (!base.hasEnrollment) return structuredClone(base);
   const cloned = structuredClone(base);
   const storedSubs = readSubmissions(studentId);
   const storedReqs = readRequests(studentId);
@@ -194,6 +225,12 @@ function buildActiveMockDataset(
   }
 
   return cloned;
+}
+
+function requireEnrollment(studentId: string) {
+  const data = buildActiveMockDataset(studentId);
+  if (!data.hasEnrollment) throw new Error('Bạn chưa ghi danh khóa học tại trung tâm.');
+  return data;
 }
 
 function recordMockSubmission(
@@ -225,6 +262,7 @@ export const studentPortalRepository: StudentPortalRepository & {
   async getTuitionOverview(studentId) {
 
     await mockDelay(150);
+    requireEnrollment(studentId);
     const injected =
       injectedTuitionByStudent.get(studentId) ??
       getSeededStudentTuitionOverview(studentId);
@@ -239,6 +277,7 @@ export const studentPortalRepository: StudentPortalRepository & {
     const trimmedNote = input.studentAnswerNote?.trim() || undefined;
 
     await mockDelay(250);
+    requireEnrollment(studentId);
     const submission: AssignmentSubmission = {
       assignmentId: input.assignmentId,
       studentId,
@@ -259,6 +298,7 @@ export const studentPortalRepository: StudentPortalRepository & {
   async submitDemoScore(studentId, input) {
 
     await mockDelay(250);
+    requireEnrollment(studentId);
     const submission: AssignmentSubmission = {
       assignmentId: input.assignmentId,
       studentId,
@@ -274,6 +314,7 @@ export const studentPortalRepository: StudentPortalRepository & {
   async createSupportRequest(studentId, input) {
 
     await mockDelay(250);
+    requireEnrollment(studentId);
     const todayIso = getTodayIsoInVietnam();
     const nowIso = new Date().toISOString();
     const record: SupportRequestRecord = {
@@ -299,6 +340,10 @@ export const studentPortalRepository: StudentPortalRepository & {
 };
 
 export async function sendCourseRequest(request: CourseRequest) {
+  const portal = requireEnrollment(authSessionStore.requireStudentId())
+  if (!portal.enrollments?.some(e => e.id === request.enrollmentId && e.studentId === portal.student.id)) {
+    throw new Error('Không tìm thấy lượt ghi danh của bạn.')
+  }
   const key = 'ec_client_course_requests_' + request.enrollmentId
   const requests: CourseRequest[] = JSON.parse(localStorage.getItem(key) || '[]')
   requests.push(request)

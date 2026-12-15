@@ -27,10 +27,10 @@ export default function TestDetailPage() {
   const [resumeAttempt, setResumeAttempt] = useState<TestAttempt | null>(null)
 
   useEffect(() => {
-    if (!slug) return
+    if (!test?.slug || !user?.id) return
     let active = true
     attemptApi
-      .findInProgressAttemptByTestSlug(slug, user?.id)
+      .findInProgressAttemptByTestSlug(test.slug)
       .then((found) => {
         if (active) {
           setResumeAttempt(found)
@@ -42,7 +42,7 @@ export default function TestDetailPage() {
     return () => {
       active = false
     }
-  }, [slug, user?.id])
+  }, [test?.slug, user?.id])
 
   const selectedParts = useMemo<ToeicPartNumber[]>(() => {
     if (!test) return []

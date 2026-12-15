@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import ImageViewer from '@/features/study-zone/components/ImageViewer'
+import ImageViewer from './ImageViewer'
 import type { TestPart } from '@/features/test-online/types/test.types'
 
 interface PartIntroductionProps {
@@ -28,8 +28,8 @@ export default function PartIntroduction({
   const isPartOne = part.partNumber === 1
   const directionsAudio = useRef<HTMLAudioElement>(null)
   const [needsAudioClick, setNeedsAudioClick] = useState(false)
-  const sampleImageBlock = part.introductionBlocks?.find((b) => b.type === 'image')
-  const sampleImageUrl = sampleImageBlock?.url ?? (isPartOne ? '/images/tests/listening-part-1-intro.png' : undefined)
+  const sampleImageBlock = isPartOne ? undefined : part.introductionBlocks?.find((b) => b.type === 'image')
+  const sampleImageUrl = isPartOne ? '/images/tests/listening-part-1-intro.png' : sampleImageBlock?.url
 
   useEffect(() => {
     const audio = directionsAudio.current
@@ -120,6 +120,7 @@ export default function PartIntroduction({
           {sampleImageUrl && (
             <div className="mt-5">
               <ImageViewer
+                fullHeight={isPartOne}
                 src={sampleImageUrl}
                 alt={sampleImageBlock?.alt ?? 'Hướng dẫn và ví dụ làm bài Listening Part 1'}
                 caption={sampleImageBlock?.caption}

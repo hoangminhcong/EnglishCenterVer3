@@ -13,11 +13,6 @@ import {
   resetMockPortalForTest,
   studentPortalRepository,
 } from './fixtures/legacy/features/student-portal/repositories/studentPortal.repository.ts'
-import {
-  configureStudyZoneMockAdapter,
-  resetStudyZoneMockAdapter,
-  studyZoneApi,
-} from './fixtures/legacy/features/study-zone/api/studyZoneApi.ts'
 import { attemptApi } from './fixtures/legacy/features/test-online/api/attemptApi.ts'
 import { historyApi } from './fixtures/legacy/features/test-online/api/historyApi.ts'
 import {
@@ -37,9 +32,6 @@ import {
 import {
   buildRealUserHistoryFixture,
   fixtureStudentTuitionOverview,
-  fixtureStudyAnswerKeys,
-  fixtureStudyExercise,
-  fixtureStudyTopic,
   fixtureToeicAnswerKeys,
   fixtureToeicFullTest,
 } from './fixtures/clientTestFixtures.ts'
@@ -48,23 +40,16 @@ beforeEach(() => {
   globalThis.localStorage.clear()
   globalThis.sessionStorage.clear()
   resetMockPortalForTest()
-  resetStudyZoneMockAdapter()
   resetTestOnlineMockAdapter()
 })
 
 describe('1. Synchronized Client Web Review Seed Startup', () => {
-  it('populates Study Zone topics, TOEIC Online tests, and Test History on fresh startup with zero .demo artifacts', async () => {
-    const [grammarTopics, vocabTopics, listeningTopics, tests, history] = await Promise.all([
-      studyZoneApi.getTopics('grammar'),
-      studyZoneApi.getTopics('vocabulary'),
-      studyZoneApi.getTopics('listening'),
+  it('populates TOEIC Online tests, and Test History on fresh startup with zero .demo artifacts', async () => {
+    const [tests, history] = await Promise.all([
       testApi.getTests(),
       historyApi.getHistory({}),
     ])
 
-    assert.equal(grammarTopics.length > 0, true)
-    assert.equal(vocabTopics.length > 0, true)
-    assert.equal(listeningTopics.length > 0, true)
     assert.equal(tests.length > 0, true)
     assert.equal(history.length >= 2, true)
   })
@@ -247,48 +232,7 @@ describe('3. TOEIC Exam Engine Rules & Scoring Conversion', () => {
   })
 })
 
-describe('4. Study Zone Exercise Grading', () => {
-  it('grades submitted Study Zone exercises accurately (correctCount, incorrectCount, unansweredCount, accuracyPercent)', async () => {
-    configureStudyZoneMockAdapter({
-      topics: [fixtureStudyTopic],
-      exercises: [fixtureStudyExercise],
-      answerKeys: fixtureStudyAnswerKeys,
-    })
-
-    const topics = await studyZoneApi.getTopics('grammar')
-    assert.equal(topics.length, 1)
-    assert.equal(topics[0]?.slug, 'noun-phrases-toeic')
-
-    const exercise = await studyZoneApi.getExerciseById('fx-sz-ex-1')
-    assert.notEqual(exercise, null)
-    assert.equal(exercise?.questions.length, 4)
-
-    // 2 correct (sz-q1, sz-q2), 1 wrong (sz-q3), 1 unanswered (sz-q4)
-    const result = await studyZoneApi.submitExercise({
-      exerciseId: 'fx-sz-ex-1',
-      answers: {
-        'sz-q1': 'sz-q1-b',
-        'sz-q2': 'sz-q2-a',
-        'sz-q3': 'sz-q3-a',
-      },
-      durationSeconds: 95,
-    })
-
-    assert.equal(result.totalQuestions, 4)
-    assert.equal(result.answeredCount, 3)
-    assert.equal(result.correctCount, 2)
-    assert.equal(result.incorrectCount, 1)
-    assert.equal(result.unansweredCount, 1)
-    assert.equal(result.accuracyPercent, 50)
-    assert.equal(result.scoreTen, 5)
-    assert.equal(result.reviews['sz-q1']?.isCorrect, true)
-    assert.equal(result.reviews['sz-q2']?.isCorrect, true)
-    assert.equal(result.reviews['sz-q3']?.isCorrect, false)
-    assert.equal(result.reviews['sz-q4']?.selectedOptionId, null)
-  })
-})
-
-describe('5. Public APIs, Auth Portal Separation & Student Portal Synchronization', () => {
+describe('4. Public APIs, Auth Portal Separation & Student Portal Synchronization', () => {
   it('returns synchronized public branches/courses/schedules, seeded student portal data for enrolled students, and clean unenrolled state for unplaced users', async () => {
     const [branches, courses, schedules, enrolledPortal, enrolledTuition, unplacedPortal, unplacedTuition] =
       await Promise.all([

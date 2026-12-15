@@ -12,12 +12,6 @@ import type {
   ToeicPartNumber,
 } from '@/features/test-online/types/test.types'
 
-function isAttemptOwnedByCurrentUser(attempt: TestAttempt): boolean {
-  const currentUserId = authSessionStore.getCurrentUser()?.id ?? 'guest'
-  const ownerId = attempt.studentId ?? 'guest'
-  return ownerId === currentUserId
-}
-
 function invalidateTestOnlineQueries() {
   void queryClient.invalidateQueries({ queryKey: CLIENT_QUERY_KEYS.testOnline.all })
 }
@@ -26,18 +20,10 @@ export const attemptApi = {
   /**
    * Kiểm tra xem học viên hiện tại có lượt thi nào đang làm dở (`in_progress`) của đề thi này không.
    */
-  async findInProgressAttemptByTestSlug(
-    testSlug: string,
-    studentId?: string,
-  ): Promise<TestAttempt | null> {
+  async findInProgressAttemptByTestSlug(testSlug: string): Promise<TestAttempt | null> {
     const map = attemptStorageService.getAllAttemptsMap()
-    const effectiveStudentId = studentId ?? 'guest'
     const candidates = Object.values(map)
-      .filter((att) => {
-        if (att.testSlug !== testSlug || att.status !== 'in_progress') return false
-        const owner = att.studentId ?? 'guest'
-        return owner === effectiveStudentId
-      })
+      .filter((att) => att.testSlug === testSlug && att.status === 'in_progress')
       .sort((a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime())
     return candidates[0] ?? null
   },
@@ -47,7 +33,7 @@ export const attemptApi = {
    */
   async discardInProgressAttempt(attemptId: string): Promise<void> {
     const existing = attemptStorageService.getAttemptById(attemptId)
-    if (!existing || !isAttemptOwnedByCurrentUser(existing) || existing.status !== 'in_progress') return
+    if (!existing || existing.status !== 'in_progress') return
     attemptStorageService.saveAttempt({
       ...existing,
       status: 'expired',
@@ -60,6 +46,7 @@ export const attemptApi = {
    * Khởi tạo một lượt thi mới (tạo Attempt ID mới, ghi nhận startedAt & deadlineAt).
    */
   async startAttempt(payload: StartAttemptPayload): Promise<TestAttempt> {
+    const studentId = authSessionStore.requireStudentId()
     await mockDelay(40)
     const byId = payload.testId ? await testApi.getTestById(payload.testId) : null
     const candidate =
@@ -68,6 +55,7 @@ export const attemptApi = {
     if (!test) {
       throw new Error('Không tìm thấy đề thi hợp lệ để bắt đầu lượt thi.')
     }
+    if (authSessionStore.requireStudentId() !== studentId) throw new Error('Phiên đăng nhập đã thay đổi.')
     const created = attemptStorageService.createNewAttempt(test, payload)
     invalidateTestOnlineQueries()
     return created
@@ -78,9 +66,7 @@ export const attemptApi = {
    */
   async getAttemptById(attemptId: string): Promise<TestAttempt | null> {
     await mockDelay(60)
-    const found = attemptStorageService.getAttemptById(attemptId)
-    if (!found || !isAttemptOwnedByCurrentUser(found)) return null
-    return found
+    return attemptStorageService.getAttemptById(attemptId)
   },
 
   /**
@@ -104,7 +90,7 @@ export const attemptApi = {
   ): Promise<TestAttempt> {
 
     const current = attemptStorageService.getAttemptById(attemptId)
-    if (!current || !isAttemptOwnedByCurrentUser(current)) {
+    if (!current) {
       throw new Error('Không tìm thấy lượt thi.')
     }
     if (current.status !== 'in_progress') {
@@ -140,8 +126,6 @@ export const attemptApi = {
     audioGroupId: string,
     status: AudioPlaybackStatus,
   ): Promise<TestAttempt | null> {
-    const attempt = attemptStorageService.getAttemptById(attemptId)
-    if (!attempt || !isAttemptOwnedByCurrentUser(attempt)) return null
     return attemptStorageService.updateAudioGroupStatus(attemptId, audioGroupId, status)
   },
 
@@ -155,7 +139,7 @@ export const attemptApi = {
   ): Promise<TestAttempt> {
 
     const current = attemptStorageService.getAttemptById(attemptId)
-    if (!current || !isAttemptOwnedByCurrentUser(current)) {
+    if (!current) {
       throw new Error('Không tìm thấy lượt thi.')
     }
     if (current.status !== 'in_progress') {
@@ -191,7 +175,7 @@ export const attemptApi = {
   ): Promise<TestAttemptResult> {
     await mockDelay(80)
     const attempt = attemptStorageService.getAttemptById(attemptId)
-    if (!attempt || !isAttemptOwnedByCurrentUser(attempt)) {
+    if (!attempt) {
       throw new Error('Không tìm thấy lượt thi cần nộp.')
     }
     const test =
@@ -215,8 +199,6 @@ export const attemptApi = {
    */
   async getAttemptResult(attemptId: string): Promise<TestAttemptResult | null> {
     await mockDelay(80)
-    const attempt = attemptStorageService.getAttemptById(attemptId)
-    if (!attempt || !isAttemptOwnedByCurrentUser(attempt)) return null
     return attemptStorageService.getResultByAttemptId(attemptId)
   },
 }

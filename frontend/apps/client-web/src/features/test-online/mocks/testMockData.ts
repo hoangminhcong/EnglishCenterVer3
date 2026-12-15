@@ -625,15 +625,6 @@ function buildStandardParts(testPrefix: string, allowStandalonePartSelection = t
         'Audio sẽ tự động phát một lần khi vào câu hỏi và không thể tua hoặc phát lại.',
         'Sau khi audio kết thúc, hệ thống tự động chuyển sang câu/nhóm tiếp theo trong phần Listening.',
       ],
-      introductionBlocks: [
-        {
-          type: 'image',
-          id: `${testPrefix}-intro-img-p1`,
-          url: 'https://images.unsplash.com/photo-1521737604893-d14cc237f11d?w=700',
-          alt: 'Minh họa Part 1 Photographs',
-          caption: 'Ví dụ: Quan sát bức ảnh và chọn câu mô tả đúng nhất từ 4 phương án nghe được.',
-        },
-      ],
       questionCount: 2,
       standardToeicCount: 6,
       suggestedMinutes: 5,
@@ -967,6 +958,68 @@ function buildAnswerKeysForPrefix(testPrefix: string): Record<string, ServerTest
   }
 }
 
+// C?c s? c?u d??i ??y theo l?i ??c trong b?n ghi. ??p ?n tham kh?o d?ng khi ch?m b?i.
+const listening2026: [duration: number, answer: 'A' | 'B' | 'C' | 'D', explanation: string][] = [
+  [24.74, 'B', 'Ng??i ph? n? ?ang m?c ?o kho?c.'],
+  [27.99, 'D', 'Hai ng??i c?ng nh?n v?o cu?n s?ch tr?n b?n.'],
+  [29.28, 'C', 'C? nhi?u ??n treo tr?n tr?n nh?.'],
+  [28.76, 'A', 'Th?ng g? ch?a ??y rau c?.'],
+  [27.61, 'A', 'C?c d?ng c? s?n ???c ??t tr?n s?n.'],
+  [28.58, 'C', 'N??c ??ng th?nh v?ng tr?n l?i ?i.'],
+  [16.51, 'C', 'N?i ?? ch?a kh?a l? qu?y l? t?n.'],
+  [16.56, 'A', 'Bu?i h?i th?o b?t ??u l?c 9 gi? 30.'],
+  [15.75, 'B', 'Maya l? ng??i ?? ??t m?c m?y in.'],
+  [17.30, 'A', 'Ng??i tr? l?i mu?n nh?n h?a ??n qua email.'],
+  [17.23, 'B', 'Vi?c ki?m k? di?n ra v?o s?ng th? Hai h?ng tu?n.'],
+  [18.57, 'C', 'Ng??i tr? l?i ??ng ? g?i b?n ng?n s?ch qua email ngay.'],
+  [19.96, 'C', 'Gi? ??ng c?a cho bi?t h?n cu?i ?? ??n l?y k?nh.'],
+  [21.24, 'C', 'Ng??i tr? l?i ch?a th?y nh?m d?ng ph?n m?m theo d?i.'],
+  [19.91, 'A', 'C?a h?ng d?ng c? ?? v?n ch?a m? c?a.'],
+  [20.22, 'B', 'Ng??i tr? l?i ??ng ? vi?t ph?n gi?i thi?u h?i th?o.'],
+  [20.04, 'B', 'Ng??i nghe khen vi?c mua hoa cho ti?c ngh? h?u l? chu ??o.'],
+  [19.80, 'A', 'C?c th?c t?p sinh ???c ch? ??n ph?ng Jefferson.'],
+  [19.64, 'B', 'Ng??i tr? l?i c?n ki?m tra l?ch ?? x?c nh?n ng?y h?n nha s?.'],
+  [21.84, 'C', 'Kh?ng c?n t? gi?i thi?u v? c? ng??i v?a l?y t? cu?i c?ng.'],
+]
+
+const listeningKeys: Record<string, ServerTestAnswerKey> = {}
+const testOneParts = buildStandardParts('t01').map(part => {
+  if (part.partNumber > 2) return part
+  const first = part.partNumber === 1 ? 1 : 7
+  const tracks = part.partNumber === 1 ? listening2026.slice(0, 6) : listening2026.slice(6)
+  const labels = ['A', 'B', 'C', 'D'] as const
+  const questionGroups = tracks.map(([duration, answer, explanation], index): QuestionGroup => {
+    const n = first + index
+    const id = `t01-listening-${n}`
+    const groupId = `t01-group-${n}`
+    const ext = n >= 7 && n <= 12 ? 'wav' : 'mp3'
+    listeningKeys[id] = {
+      questionId: id,
+      correctOptionId: `${id}-${answer}`,
+      explanation: `??p ?n tham kh?o: ${explanation}`,
+    }
+    return {
+      id: groupId,
+      partNumber: part.partNumber,
+      displayOrder: index + 1,
+      audioGroupId: id,
+      questions: [{
+        id,
+        groupId,
+        questionNumber: n,
+        partNumber: part.partNumber,
+        displayOrder: n,
+        questionText: '',
+        audioUrl: `/audio/tests/2026-01/${String(n).padStart(2, '0')}.${ext}`,
+        audioDurationSeconds: duration,
+        imageUrl: n <= 6 ? `/images/tests/ets2026-test1-demo/${n}.webp` : '',
+        options: labels.slice(0, n <= 6 ? 4 : 3).map(label => ({ id: `${id}-${label}`, label, text: '' })),
+      }],
+    }
+  })
+  return { ...part, questionCount: questionGroups.length, questionGroups }
+})
+
 export const mockTests: Test[] = [
   {
     id: 'test-2026-01',
@@ -981,7 +1034,7 @@ export const mockTests: Test[] = [
     difficulty: 'Chuẩn ETS (700+)',
     testType: 'Full Test 7 Parts',
     duration: 120,
-    totalQuestions: 23,
+    totalQuestions: testOneParts.reduce((sum, part) => sum + part.questionCount, 0),
     standardTotalQuestions: 200,
     attemptsCount: 275192,
     createdAt: '2026-11-15T08:00:00.000Z',
@@ -995,7 +1048,7 @@ export const mockTests: Test[] = [
       'Sau khi phần Reading được mở khóa, bạn có thể chuyển qua lại để kiểm tra hoặc chỉnh sửa đáp án nhưng không được nghe lại audio.',
     ],
     sampleCheckAudioUrl: SAMPLE_SPEAKER_CHECK_AUDIO,
-    parts: buildStandardParts('t01', true),
+    parts: testOneParts,
     scoreConversionTable: DEFAULT_SCORE_CONVERSION_TABLE,
   },
   {
@@ -1285,6 +1338,7 @@ export const mockTests: Test[] = [
 
 export const serverTestAnswerKeys: Record<string, ServerTestAnswerKey> = {
   ...buildAnswerKeysForPrefix('t01'),
+  ...listeningKeys,
   ...buildAnswerKeysForPrefix('t02'),
   ...buildAnswerKeysForPrefix('t03'),
   ...buildAnswerKeysForPrefix('t04'),

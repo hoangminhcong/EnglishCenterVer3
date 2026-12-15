@@ -4,9 +4,6 @@ export const LISTENING_READING_PATH = '/tai-lieu/listening-reading'
 export const EXAM_REVIEW_PATH = '/tai-lieu/review-de-thi'
 export const DOCUMENTS_PATH = LISTENING_READING_PATH
 export const SCHEDULE_PATH = '/schedule'
-export const STUDY_ZONE_GRAMMAR_PATH = '/study-zone/grammar'
-export const STUDY_ZONE_VOCABULARY_PATH = '/study-zone/vocabulary'
-export const STUDY_ZONE_LISTENING_PATH = '/study-zone/listening'
 export const TEST_ONLINE_PATH = '/test-online'
 export const TEST_HISTORY_PATH = '/test-history'
 

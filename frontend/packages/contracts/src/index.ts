@@ -72,37 +72,12 @@ export {
 
 export {
   CLASS_RECRUITMENT_STATUSES,
-  CONSULTATION_CHANNELS,
-  COURSE_REGISTRATION_STATUSES,
-  FOLLOW_UP_ALLOWED_TRANSITIONS,
-  FOLLOW_UP_STATUSES,
-  LEAD_ALLOWED_MANUAL_TRANSITIONS,
-  LEAD_SOURCES,
-  LEAD_STATUSES,
-  REVIEWER_REGISTRATION_TRANSITIONS,
-  SALE_REGISTRATION_TRANSITIONS,
   computeRemainingClassSeats,
-  getAllowedManualLeadTransitions,
   isClassOpenForRegistration,
-  isLeadReopenTransition,
   type CenterClassOfferingDto,
   type ClassRecruitmentStatus,
-  type ConsultationChannel,
-  type CourseRegistrationDto,
-  type CourseRegistrationStatus,
-  type FollowUpStatus,
-  type LeadSource,
-  type LeadStatus,
-  type LeadStatusHistoryDto,
-  type RegistrationCommitmentDto,
-  type RegistrationEstimatedTuitionDto,
-  type RegistrationScoreGoalDto,
-  type RegistrationSnapshotDto,
-  type RegistrationStatusHistoryDto,
-  type SalesConsultationDto,
-  type SalesFollowUpDto,
-  type SalesLeadDto,
-} from './sales/sales.types'
+} from './entities/classes.types'
+export { LEAD_SOURCES, type LeadSource } from './public/clientSync.types'
 
 export {
   ACADEMIC_REQUEST_STATUSES,
@@ -186,6 +161,9 @@ export {
   type TestDifficulty,
 } from './public/clientSync.types'
 
-export { DEMO_STUDENT_ACCOUNTS_KEY, DEMO_STUDENT_SUPERVISION_KEY, demoStudentIdentity, type DemoStudentIdentity } from './demo/student'
+export {
+  DEMO_STUDENT_ACCOUNTS_KEY, DEMO_STUDENT_SUPERVISION_KEY, DEMO_ENROLLMENTS_PREFIX,
+  demoStudentIdentity, type DemoStudentIdentity, type DemoStudentEnrollment,
+} from './demo/student'
 export type { NewsPublishStatus, ManagedNewsRecord, StructuredContentBlock, AchievementInput, AchievementVisibilityStatus, ManagedAchievementRecord } from './public/editorial.types'
 export { buildSeedNews, buildSeedAchievements } from './demo/editorial'

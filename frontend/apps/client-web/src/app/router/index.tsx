@@ -1,7 +1,9 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom'
 import { LegacyStudentHistoryDetailRedirect } from '@/app/router/LegacyStudentHistoryDetailRedirect'
+import { RequireStudent } from '@/app/router/RequireStudent'
 import PublicLayout from '@/layouts/PublicLayout'
 import StudentLayout from '@/layouts/StudentLayout'
+import VocabularyPage from '@/features/vocabulary/VocabularyPage'
 import RouteErrorPage from '@/pages/RouteErrorPage'
 
 import HomePage from '@/pages/HomePage'
@@ -44,7 +46,7 @@ import {
 export const router = createBrowserRouter([
   {
     path: '/demo/student',
-    element: <StudentLayout demo />,
+    element: <RequireStudent course><StudentLayout demo /></RequireStudent>,
     errorElement: <RouteErrorPage />,
     children: [
       { index: true, element: <Navigate to="dashboard" replace /> },
@@ -56,18 +58,16 @@ export const router = createBrowserRouter([
   },
   // Các trang làm bài & thiết lập đề thi độc lập toàn màn hình (không chứa Header và Footer của website)
   {
-    path: '/test-online/:slug',
-    element: <TestDetailPage />,
+    element: <RequireStudent />,
     errorElement: <RouteErrorPage />,
-  },
-  {
-    path: '/test-online/attempt/:attemptId',
-    element: <TestTakingPage />,
-    errorElement: <RouteErrorPage />,
+    children: [
+      { path: '/test-online/:slug', element: <TestDetailPage /> },
+      { path: '/test-online/attempt/:attemptId', element: <TestTakingPage /> },
+    ],
   },
   // Khu vực CỔNG HỌC VIÊN (English Center Student Portal – Khóa học của tôi)
   {
-    element: <StudentLayout />,
+    element: <RequireStudent course><StudentLayout /></RequireStudent>,
     errorElement: <RouteErrorPage />,
     children: [
       { path: '/student', element: <Navigate to="/student/dashboard" replace /> },
@@ -80,6 +80,7 @@ export const router = createBrowserRouter([
       { path: '/student/learning-plan', element: <StudentLearningPlanPage /> },
       { path: '/student/assignments', element: <StudentAssignmentsPage /> },
       { path: '/student/exam-results', element: <StudentExamResultsPage /> },
+      { path: '/student/vocabulary/*', element: <VocabularyPage /> },
       { path: '/student/schedule', element: <StudentSchedulePage /> },
       { path: '/student/tuition', element: <StudentTuitionPage /> },
       { path: '/student/profile', element: <StudentProfilePage /> },
@@ -99,10 +100,15 @@ export const router = createBrowserRouter([
       { path: '/hoc-vien/:slug', element: <Navigate to="/hoc-vien" replace /> },
 
       // Khu vực TEST ONLINE (Danh sách đề, Kết quả & Lịch sử làm bài chính thức)
-      { path: '/test-online', element: <TestListPage /> },
-      { path: '/test-online/result/:attemptId', element: <TestResultPage /> },
-      { path: '/test-history', element: <TestHistoryPage /> },
-      { path: '/test-history/:attemptId', element: <TestHistoryDetailPage /> },
+      {
+        element: <RequireStudent />,
+        children: [
+          { path: '/test-online', element: <TestListPage /> },
+          { path: '/test-online/result/:attemptId', element: <TestResultPage /> },
+          { path: '/test-history', element: <TestHistoryPage /> },
+          { path: '/test-history/:attemptId', element: <TestHistoryDetailPage /> },
+        ],
+      },
 
       // Chuyển hướng đường dẫn lịch sử phụ về đường dẫn chính thức duy nhất (/test-history)
       { path: '/student/history', element: <Navigate to="/test-history" replace /> },
@@ -125,8 +131,6 @@ export const router = createBrowserRouter([
       { path: '/staff/*', element: <StaffPortalRedirectPage /> },
       { path: '/admin', element: <StaffPortalRedirectPage /> },
       { path: '/admin/*', element: <StaffPortalRedirectPage /> },
-      { path: '/sales', element: <StaffPortalRedirectPage /> },
-      { path: '/sales/*', element: <StaffPortalRedirectPage /> },
       { path: '/accounting', element: <StaffPortalRedirectPage /> },
       { path: '/accounting/*', element: <StaffPortalRedirectPage /> },
       { path: '/academic', element: <StaffPortalRedirectPage /> },

@@ -1,5 +1,7 @@
 import { useMemo, useState, type SyntheticEvent } from 'react'
 import { CircleAlert, CircleCheck, LoaderCircle } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { useAuth } from '@/features/auth/hooks/useAuth'
 import { consultationOptions } from '@/config/center-info'
 import { useCourses } from '@/features/courses/hooks/useCourses'
 import { isValidFacebookUrl, isValidVnPhone } from '@/utils/validators'
@@ -39,6 +41,7 @@ function validate(v: ConsultationValues): ConsultationErrors {
 }
 
 export default function ConsultationForm() {
+  const { isStudent } = useAuth()
   const { data: courses, loading: coursesLoading, error: coursesError } = useCourses()
   const [values, setValues] = useState<ConsultationValues>(initialValues)
   const [errors, setErrors] = useState<ConsultationErrors>({})
@@ -107,7 +110,14 @@ export default function ConsultationForm() {
           ) : (
             <CircleAlert className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
           )}
-          <p>{feedback.message}</p>
+          <p>
+            {feedback.message}
+            {feedback.type === 'success' && !isStudent && (
+              <> <Link className="font-semibold text-[#2878B8] underline" to="/register" state={{ from: '/test-online' }}>
+                Đăng ký tài khoản để làm Test Online
+              </Link>.</>
+            )}
+          </p>
         </div>
       )}
 

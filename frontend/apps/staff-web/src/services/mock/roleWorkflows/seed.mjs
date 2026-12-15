@@ -41,7 +41,6 @@ export function seed() {
   const staff = [
     ['admin', 'Phạm Khánh An', 'ADMIN', 'ALL'],
     ['giaovu', 'Nguyễn Minh Thư', 'ACADEMIC', 'ALL'],
-    ['sale', 'Lê Bảo Ngọc', 'SALE', 'OWN'],
     ['giangvien', 'Trần Đức Minh', 'TEACHER', 'OWN'],
   ].map(([id, fullName, role, scopeType], i) => ({
     id,
@@ -101,21 +100,17 @@ export function seed() {
     capacity: 18,
     version: 1,
   }))
-  const leads = [
-    ['minhan', 'Đỗ Minh An', 360, 'MINE'],
-    ['thao', 'Lê Phương Thảo', 420, 'MINE'],
-    ['khoi', 'Vũ Minh Khôi', 475, 'MINE'],
-    ['ha', 'Nguyễn Thu Hà', 280, 'MINE'],
-    ['linh', 'Bùi Gia Linh', 470, 'MINE'],
-    ['huy', 'Trần Quốc Huy', 395, 'MINE'],
-    ['tram', 'Phạm Bảo Trâm', null, 'WEB_UNASSIGNED'],
-    ['khang', 'Ngô Đăng Khang', null, 'WEB_UNASSIGNED'],
-  ].map(([id, fullName, entryTestScore, bucket], i) => ({
+  const students = [
+    ['minhan', 'Đỗ Minh An', 360],
+    ['thao', 'Lê Phương Thảo', 420],
+    ['khoi', 'Vũ Minh Khôi', 475],
+    ['ha', 'Nguyễn Thu Hà', 280],
+    ['linh', 'Bùi Gia Linh', 470],
+    ['huy', 'Trần Quốc Huy', 395],
+  ].map(([id, fullName, entryTestScore], i) => ({
     id,
     fullName,
     entryTestScore,
-    bucket,
-    ownerId: bucket === 'MINE' ? 'sale' : null,
     email: id + '@student.test',
     studentCode: 'HV-' + String(i + 1).padStart(3, '0'),
     phone: '090000010' + i,
@@ -133,20 +128,19 @@ export function seed() {
     ['khoi', 'p01'],
     ['linh', 'f00'],
     ['huy', 'f00'],
-  ].map(([leadId, classId], i) => ({
+  ].map(([studentId, classId], i) => ({
     id: 'e' + i,
-    leadId,
+    studentId,
     classId,
     kind: i === 3 ? 'COMBO' : 'SINGLE',
     comboId: i === 3 ? 'combo-650' : undefined,
-    ownerId: 'sale',
     commitment: 'VALID',
     academicStatus: classId === 'f00' ? 'COMPLETED' : 'STUDYING',
     registeredAt: day(-i),
     status: 'ENROLLED',
     version: 1,
   }))
-  const studentAccounts = leads.slice(0, 6).map((l, i) => ({
+  const studentAccounts = students.map((l, i) => ({
     accountId: 'acc-' + l.id,
     studentId: l.id,
     studentCode: l.studentCode,
@@ -244,7 +238,7 @@ export function seed() {
     courses,
     combos,
     classes,
-    leads,
+    students,
     enrollments,
     studentAccounts,
     queue,

@@ -21,11 +21,7 @@ import {
 import { accountsApi } from '../../accounts/api/accountsApi.ts'
 import { cmsApi } from '../../content/api/cmsApi.ts'
 import { coursesApi } from '../../courses/api/coursesApi.ts'
-import {
-  checkClassScheduleConflict,
-  readSalesMockStore,
-  writeSalesMockStore,
-} from '../../sales/services/salesApi.ts'
+import { checkClassScheduleConflict } from '../../../shared/classSchedule.ts'
 import {
   readCenterClassesStore,
   writeCenterClassesStore,
@@ -49,9 +45,7 @@ import type {
   AcademicDashboardData,
   AcademicStudentDetailBundle,
   EnrichedAcademicClassItem,
-  PendingSalesRegistrationItem,
   PlacementQueueCandidate,
-  SalesRegistrationReviewDecision,
   UpsertAcademicClassInput,
 } from '@/features/academic/types/academic.types'
 
@@ -111,9 +105,9 @@ function findAcademicScheduleConflict(
     studyDays: normalizeStudyDaysCanonical(cls.studyDays),
   }))
 
-  const viaSalesHelper = checkClassScheduleConflict(normalizedCandidate, normalizedExisting)
-  if (viaSalesHelper) {
-    return existingClasses.find((c) => c.id === viaSalesHelper.id) ?? viaSalesHelper
+  const conflict = checkClassScheduleConflict(normalizedCandidate, normalizedExisting)
+  if (conflict) {
+    return existingClasses.find((c) => c.id === conflict.id) ?? conflict
   }
 
   const candDays = extractNormalizedWeekdays(candidate.studyDays)
@@ -147,95 +141,12 @@ function findAcademicScheduleConflict(
   return null
 }
 
-function resolveAccountDisplayName(
-  accountMap: Map<string, string>,
-  userId?: string,
-  fallbackName?: string,
-): string {
-  if (userId && accountMap.has(userId)) {
-    return accountMap.get(userId)!
-  }
-  return fallbackName?.trim() || 'Chuyên viên Tư vấn'
-}
-
-function buildPendingSalesRegistrations(params: {
-  courseMap: Map<string, string>
-  branchMap: Map<string, string>
-  classMap: Map<string, CenterClassOfferingDto>
-  accountNameMap: Map<string, string>
-}): PendingSalesRegistrationItem[] {
-  const salesStore = readSalesMockStore()
-  const items: PendingSalesRegistrationItem[] = []
-
-  for (const reg of salesStore.registrations) {
-    if (
-      reg.status !== 'Submitted' &&
-      reg.status !== 'Reviewing' &&
-      reg.status !== 'NeedAdditionalInfo'
-    ) {
-      continue
-    }
-    const lead = salesStore.leads.find((l) => l.id === reg.leadId)
-    const prefClass = params.classMap.get(reg.classId)
-    const ownerId = reg.saleId || lead?.assignedSaleId
-    const saleOwnerName = resolveAccountDisplayName(params.accountNameMap, ownerId)
-    const leadContextNote = [lead?.learningNeed, lead?.currentLevelNote]
-      .map((s) => s?.trim())
-      .filter(Boolean)
-      .join(' • ')
-
-    items.push({
-      id: reg.id,
-      registrationCode: reg.registrationCode,
-      status: reg.status,
-      leadId: reg.leadId,
-      leadFullName: lead?.fullName ?? `Khách hàng (${reg.registrationCode})`,
-      leadPhone: lead?.phone ?? '—',
-      leadEmail: lead?.email,
-      saleOwnerId: ownerId,
-      saleOwnerName,
-      courseId: reg.courseId,
-      courseName: params.courseMap.get(reg.courseId) ?? reg.snapshot.courseName,
-      branchId: reg.branchId,
-      branchName: params.branchMap.get(reg.branchId) ?? reg.snapshot.branchName,
-      classId: reg.classId,
-      classCode: prefClass?.classCode ?? reg.snapshot.classCode,
-      classStartDate: prefClass?.startDate ?? reg.snapshot.classStartDate,
-      classScheduleSummary: prefClass
-        ? prefClass.endTime
-          ? `${prefClass.studyDays} (${prefClass.startTime}–${prefClass.endTime})`
-          : prefClass.studyDays
-        : reg.snapshot.classScheduleSummary,
-      entryScoreTotal: reg.scoreGoal.currentScore ?? 0,
-      targetScoreTotal: reg.scoreGoal.targetScore,
-      listedTuitionVnd: reg.snapshot.listedTuitionVnd,
-      discountAmountVnd: reg.snapshot.discountAmountVnd,
-      netEstimatedTuitionVnd: reg.estimatedTuition.netEstimatedTuitionVnd,
-      tuitionPolicyId: reg.estimatedTuition.policyId,
-      tuitionPolicyCode: reg.snapshot.policyCode ?? reg.estimatedTuition.policyCode,
-      discountReason:
-        reg.snapshot.discountProgramName ?? reg.estimatedTuition.discountProgramName,
-      advisedOutcomeLabel: reg.commitment.advisedOutcomeLabel,
-      commitmentConditionsText: reg.commitment.attendanceAndHomeworkConditions,
-      consultationNote: leadContextNote || undefined,
-      reviewerNote: reg.reviewerNote,
-      submittedAt: reg.submittedAt ?? reg.createdAt,
-      updatedAt: reg.updatedAt,
-    })
-  }
-
-  return items.sort((a, b) => b.submittedAt.localeCompare(a.submittedAt))
-}
-
 function buildPlacementQueue(params: {
   todayYmdVn: string
   courseMap: Map<string, string>
   branchMap: Map<string, string>
-  classMap: Map<string, CenterClassOfferingDto>
-  accountNameMap: Map<string, string>
 }): PlacementQueueCandidate[] {
   const academicStore = readAcademicOpsStore()
-  const salesStore = readSalesMockStore()
 
   const contactLogByKey = new Map<string, PlacementContactLogDto>()
   for (const log of [...academicStore.placementContactLogs].sort((a, b) =>
@@ -248,53 +159,7 @@ function buildPlacementQueue(params: {
 
   const candidates: PlacementQueueCandidate[] = []
 
-  // 1. Hồ sơ đăng ký khóa học từ Sale đã được duyệt (Approved) chờ xếp lớp chính thức
-  for (const reg of salesStore.registrations) {
-    if (reg.status !== 'Approved') continue
-    const lead = salesStore.leads.find((l) => l.id === reg.leadId)
-    if (!lead) continue
-    const prefClass = params.classMap.get(reg.classId)
-    const expectedMonth =
-      prefClass?.startDate.slice(0, 7) ??
-      reg.snapshot.classStartDate.slice(0, 7) ??
-      params.todayYmdVn.slice(0, 7)
-
-    const ownerId = reg.saleId || lead.assignedSaleId
-    const saleOwnerName = resolveAccountDisplayName(params.accountNameMap, ownerId)
-    const combinedNotes = [reg.reviewerNote, lead.learningNeed]
-      .map((s) => s?.trim())
-      .filter(Boolean)
-      .join(' • ')
-
-    candidates.push({
-      candidateKey: reg.id,
-      sourceType: 'approved_sales_registration',
-      registrationId: reg.id,
-      registrationCode: reg.registrationCode,
-      fullName: lead.fullName,
-      phone: lead.phone,
-      email: lead.email,
-      courseId: reg.courseId,
-      courseName: params.courseMap.get(reg.courseId) ?? reg.snapshot.courseName,
-      branchId: reg.branchId,
-      branchName: params.branchMap.get(reg.branchId) ?? reg.snapshot.branchName,
-      preferredClassId: reg.classId,
-      preferredClassCode: prefClass?.classCode ?? reg.snapshot.classCode,
-      expectedMonth,
-      waitingSinceIso: reg.submittedAt ?? reg.createdAt,
-      waitingDays: daysBetweenYmd(reg.submittedAt ?? reg.createdAt, params.todayYmdVn),
-      entryScoreTotal: reg.scoreGoal.currentScore ?? 0,
-      targetScoreTotal: reg.scoreGoal.targetScore,
-      agreedTuitionVnd: reg.estimatedTuition.netEstimatedTuitionVnd,
-      commitmentLabel: reg.commitment.advisedOutcomeLabel,
-      saleOwnerName,
-      statusLabel: 'Hồ sơ Sale đã duyệt',
-      notes: combinedNotes || undefined,
-      latestContactLog: contactLogByKey.get(reg.id),
-    })
-  }
-
-  // 2. Học viên nội bộ đang ở trạng thái waiting_placement (ví dụ quay lại sau bảo lưu hoặc mới tạo)
+  // Học viên nội bộ đang ở trạng thái waiting_placement (ví dụ quay lại sau bảo lưu hoặc mới tạo)
   for (const stu of academicStore.students) {
     if (stu.learningStatus !== 'waiting_placement') continue
     const courseId = stu.currentCourseId ?? 'foundation-toeic'
@@ -317,7 +182,6 @@ function buildPlacementQueue(params: {
       targetScoreTotal: stu.goalScore.total,
       agreedTuitionVnd: 0,
       commitmentLabel: stu.commitmentSummary?.advisedOutcomeLabel,
-      saleOwnerName: undefined,
       statusLabel: 'HV nội bộ chờ xếp lớp',
       notes: stu.note,
       latestContactLog: contactLogByKey.get(stu.id),
@@ -343,22 +207,13 @@ export const academicApi = {
   async getDashboardData(todayYmdVn = getTodayIsoInVietnam()): Promise<AcademicDashboardData> {
 
     await mockDelay(120)
-    const [courses, branches, accounts] = await Promise.all([
+    const [courses, branches] = await Promise.all([
       coursesApi.listCourses(),
       cmsApi.listBranches(),
-      accountsApi.listAccounts(),
     ])
     const courseMap = new Map(courses.map((c) => [c.id, c.name]))
     const branchMap = new Map(branches.map((b) => [b.id, b.name]))
-    const accountNameMap = new Map(
-      accounts.map((a) => [
-        a.id,
-        a.staffProfile?.fullName ?? a.teacherProfile?.fullName ?? a.studentProfile?.fullName ?? a.email,
-      ]),
-    )
-
     const classes = readCenterClassesStore()
-    const classMap = new Map(classes.map((c) => [c.id, c]))
     const academicStore = readAcademicOpsStore()
     const teacherStore = readTeacherOpsStore()
 
@@ -366,15 +221,6 @@ export const academicApi = {
       todayYmdVn,
       courseMap,
       branchMap,
-      classMap,
-      accountNameMap,
-    })
-
-    const pendingRegistrations = buildPendingSalesRegistrations({
-      courseMap,
-      branchMap,
-      classMap,
-      accountNameMap,
     })
 
     const activeClasses = classes.filter(
@@ -451,7 +297,6 @@ export const academicApi = {
         droppedStudentsCount,
         droppedOrCompletedCount: completedStudentsCount + droppedStudentsCount,
         pendingRequestsCount: pendingRequests.length + pendingTeachingRequestsCount,
-        pendingSalesRegistrationsCount: pendingRegistrations.length,
         upcomingClassesCount: upcomingClasses.length,
       },
       waitingPlacementItems: waitingPlacementItems.slice(0, 6),
@@ -459,7 +304,6 @@ export const academicApi = {
       nearCapacityClasses: nearCapacityClasses.slice(0, 6),
       pendingRequests,
       pendingTeachingRequestsCount,
-      pendingSalesRegistrationsCount: pendingRegistrations.length,
       recentActivities,
     }
   },
@@ -1424,40 +1268,21 @@ export const academicApi = {
 
   async getPlacementWorkspace(todayYmdVn = getTodayIsoInVietnam()): Promise<{
     candidates: PlacementQueueCandidate[]
-    pendingRegistrations: PendingSalesRegistrationItem[]
     openClasses: EnrichedAcademicClassItem[]
     contactLogs: PlacementContactLogDto[]
   }> {
 
-    const [courses, branches, allClasses, accounts] = await Promise.all([
+    const [courses, branches, allClasses] = await Promise.all([
       coursesApi.listCourses(),
       cmsApi.listBranches(),
       this.listClasses(),
-      accountsApi.listAccounts(),
     ])
     const courseMap = new Map(courses.map((c) => [c.id, c.name]))
     const branchMap = new Map(branches.map((b) => [b.id, b.name]))
-    const classMap = new Map(allClasses.map((c) => [c.id, c]))
-    const accountNameMap = new Map(
-      accounts.map((a) => [
-        a.id,
-        a.staffProfile?.fullName ?? a.teacherProfile?.fullName ?? a.studentProfile?.fullName ?? a.email,
-      ]),
-    )
-
     const candidates = buildPlacementQueue({
       todayYmdVn,
       courseMap,
       branchMap,
-      classMap,
-      accountNameMap,
-    })
-
-    const pendingRegistrations = buildPendingSalesRegistrations({
-      courseMap,
-      branchMap,
-      classMap,
-      accountNameMap,
     })
 
     const openClasses = allClasses.filter(
@@ -1469,102 +1294,11 @@ export const academicApi = {
     const academicStore = readAcademicOpsStore()
     return {
       candidates,
-      pendingRegistrations,
       openClasses,
       contactLogs: [...academicStore.placementContactLogs].sort((a, b) =>
         b.contactedAt.localeCompare(a.contactedAt),
       ),
     }
-  },
-
-  async reviewSalesRegistration(
-    actor: AcademicActor,
-    input: {
-      registrationId: string
-      nextStatus: SalesRegistrationReviewDecision
-      reviewerNote?: string
-    },
-  ): Promise<void> {
-    if (
-      (input.nextStatus === 'NeedAdditionalInfo' || input.nextStatus === 'Rejected') &&
-      !input.reviewerNote?.trim()
-    ) {
-      throw new StaffApiClientError(
-        'Bắt buộc nhập ghi chú phản hồi chi tiết khi yêu cầu bổ sung hoặc từ chối hồ sơ đăng ký.',
-        400,
-      )
-    }
-
-    await mockDelay()
-    const salesStore = readSalesMockStore()
-    const regIdx = salesStore.registrations.findIndex((r) => r.id === input.registrationId)
-    if (regIdx === -1) {
-      throw new StaffApiClientError('Không tìm thấy hồ sơ đăng ký từ bộ phận Sale.', 404)
-    }
-    const reg = salesStore.registrations[regIdx]!
-    if (
-      reg.status !== 'Submitted' &&
-      reg.status !== 'Reviewing' &&
-      reg.status !== 'NeedAdditionalInfo'
-    ) {
-      throw new StaffApiClientError(
-        `Hồ sơ ${reg.registrationCode} đang ở trạng thái "${reg.status}" nên không thể xét duyệt lại.`,
-        400,
-      )
-    }
-
-    if (input.nextStatus === 'Approved') {
-      const classes = readCenterClassesStore()
-      const prefCls = classes.find((c) => c.id === reg.classId)
-      if (!prefCls) {
-        throw new StaffApiClientError(
-          'Không tìm thấy lớp học nguyện vọng trong danh mục lớp trung tâm.',
-          404,
-        )
-      }
-      if (prefCls.status === 'completed' || prefCls.status === 'cancelled') {
-        throw new StaffApiClientError(
-          `Lớp nguyện vọng ${prefCls.classCode} đã kết thúc hoặc đã hủy. Vui lòng yêu cầu Sale chọn lớp khác.`,
-          400,
-        )
-      }
-      const rem = computeRemainingClassSeats(prefCls)
-      if (rem !== null && rem <= 0) {
-        throw new StaffApiClientError(
-          `Lớp nguyện vọng ${prefCls.classCode} đã đủ sĩ số tối đa (${prefCls.enrolledStudents}/${prefCls.maxStudents}). Vui lòng yêu cầu Sale điều chỉnh lớp khác.`,
-          409,
-        )
-      }
-    }
-
-    const nowIso = new Date().toISOString()
-    const nextRegistrations = [...salesStore.registrations]
-    nextRegistrations[regIdx] = {
-      ...reg,
-      status: input.nextStatus,
-      reviewerNote: input.reviewerNote?.trim() || reg.reviewerNote,
-      updatedAt: nowIso,
-    }
-
-    writeSalesMockStore({
-      ...salesStore,
-      registrations: nextRegistrations,
-      registrationStatusHistory: [
-        {
-          id: createUniqueId('rsh'),
-          registrationId: reg.id,
-          fromStatus: reg.status,
-          toStatus: input.nextStatus,
-          changedByUserId: actor.userId,
-          changedByName: `${actor.fullName} (Giáo vụ)`,
-          changedAt: nowIso,
-          note:
-            input.reviewerNote?.trim() ||
-            `Giáo vụ cập nhật trạng thái hồ sơ sang ${input.nextStatus}.`,
-        },
-        ...salesStore.registrationStatusHistory,
-      ],
-    })
   },
 
   async logPlacementContact(
@@ -1606,12 +1340,10 @@ export const academicApi = {
 
   /**
    * Xác nhận xếp lớp chính thức theo tháng:
-   * - Nếu từ hồ sơ đăng ký Sale đã duyệt ('Approved'): tạo Học viên (nếu chưa có), tạo Enrollment kèm Snapshot học phí,
-   *   tăng sĩ số lớp, và chuyển hồ sơ Sale sang 'Converted'.
    * - Nếu từ Học viên đang chờ xếp lớp (bao gồm quay lại sau bảo lưu): kiểm tra Receivable khóa học hiện có để miễn thu trùng.
    */
   async confirmMonthlyPlacement(
-    actor: AcademicActor,
+    _actor: AcademicActor,
     input: {
       candidateKey: string
       targetClassId: string
@@ -1716,104 +1448,7 @@ export const academicApi = {
       }
     }
 
-    // Nguồn: Hồ sơ đăng ký khóa học của Sale (status === 'Approved')
-    const salesStore = readSalesMockStore()
-    const regIdx = salesStore.registrations.findIndex((r) => r.id === candidate.registrationId)
-    if (regIdx === -1) {
-      throw new StaffApiClientError('Không tìm thấy hồ sơ đăng ký gốc từ Sales CRM.', 404)
-    }
-    const reg = salesStore.registrations[regIdx]!
-
-    const academicStore = readAcademicOpsStore()
-    const cleanPhone = candidate.phone.replace(/\s+/g, '')
-    let student = academicStore.students.find((s) => s.phone.replace(/\s+/g, '') === cleanPhone)
-
-    if (!student) {
-      const seq = String(academicStore.students.length + 1).padStart(4, '0')
-      const halfEntry = Math.round((candidate.entryScoreTotal || 200) / 2)
-      const halfGoal = Math.round(candidate.targetScoreTotal / 2)
-      student = {
-        id: createUniqueId('stu'),
-        studentCode: `HV-${getTodayIsoInVietnam().slice(0, 4)}-${seq}`,
-        fullName: candidate.fullName,
-        phone: cleanPhone,
-        email: candidate.email,
-        branchId: targetClass.branchId,
-        branchName: targetClass.branchName,
-        currentCourseId: targetClass.courseId,
-        currentCourseName: targetClass.courseName,
-        currentClassId: targetClass.id,
-        currentClassCode: targetClass.classCode,
-        entryScore: {
-          lc: halfEntry,
-          rc: (candidate.entryScoreTotal || 200) - halfEntry,
-          total: candidate.entryScoreTotal || 200,
-        },
-        goalScore: {
-          lc: halfGoal,
-          rc: candidate.targetScoreTotal - halfGoal,
-          total: candidate.targetScoreTotal,
-        },
-        commitmentSummary: {
-          advisedOutcomeLabel: reg.commitment.advisedOutcomeLabel,
-          conditionsText: reg.commitment.attendanceAndHomeworkConditions,
-          sourceRegistrationCode: reg.registrationCode,
-        },
-        learningStatus: 'waiting_placement',
-        sourceRegistrationId: reg.id,
-        createdAt: nowIso,
-        updatedAt: nowIso,
-      }
-      writeAcademicOpsStore({
-        ...academicStore,
-        students: [student, ...academicStore.students],
-      })
-    }
-
-    const createdEnrollment = await this.enrollStudentIntoClass({
-      classId: targetClass.id,
-      studentId: student.id,
-      agreedTuitionVnd: reg.estimatedTuition.netEstimatedTuitionVnd,
-      sourceRegistrationCode: reg.registrationCode,
-      listedTuitionSnapshotVnd: reg.snapshot.listedTuitionVnd,
-      discountSnapshotVnd: reg.snapshot.discountAmountVnd,
-      tuitionPolicyIdSnapshot: reg.estimatedTuition.policyId,
-      tuitionPolicyCodeSnapshot: reg.snapshot.policyCode ?? reg.estimatedTuition.policyCode,
-      note:
-        input.note?.trim() ||
-        `Chuyển đổi xếp lớp chính thức từ hồ sơ Sale ${reg.registrationCode}.`,
-    })
-
-    const nextRegs = [...salesStore.registrations]
-    nextRegs[regIdx] = {
-      ...reg,
-      classId: targetClass.id,
-      status: 'Converted',
-      updatedAt: nowIso,
-    }
-    writeSalesMockStore({
-      ...salesStore,
-      registrations: nextRegs,
-      registrationStatusHistory: [
-        {
-          id: createUniqueId('rsh'),
-          registrationId: reg.id,
-          fromStatus: reg.status,
-          toStatus: 'Converted',
-          changedByUserId: actor.userId,
-          changedByName: `${actor.fullName} (Giáo vụ xếp lớp)`,
-          changedAt: nowIso,
-          note: `Đã xếp vào lớp ${targetClass.classCode} – Mã HV: ${student.studentCode} (${createdEnrollment.enrollmentCode}).`,
-        },
-        ...salesStore.registrationStatusHistory,
-      ],
-    })
-
-    return {
-      studentCode: student.studentCode,
-      classCode: targetClass.classCode,
-      enrollmentCode: createdEnrollment.enrollmentCode,
-    }
+    throw new StaffApiClientError('Không tìm thấy học viên chờ xếp lớp.', 404)
   },
 
   async listAcademicRequests(): Promise<StudentAcademicRequestDto[]> {

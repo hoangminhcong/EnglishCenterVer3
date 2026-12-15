@@ -10,6 +10,7 @@ export default defineConfig(({ mode }) => {
   const server = { host: '127.0.0.1', port: client ? 5173 : 5174, strictPort: true }
   return {
     root, plugins: [react(), tailwindcss()],
+    optimizeDeps: client ? { include: ['tesseract.js'] } : undefined,
     resolve: { alias: { '@': fileURLToPath(new URL('./apps/' + app + '/src', import.meta.url)) } },
     server, preview: server,
     build: {

@@ -1,5 +1,5 @@
 import { Bookmark } from 'lucide-react'
-import ImageViewer from '@/features/study-zone/components/ImageViewer'
+import ImageViewer from './ImageViewer'
 import TestAudioPlayer from '@/features/test-online/components/AudioPlayer'
 import AnswerOption from '@/features/test-online/components/AnswerOption'
 import {

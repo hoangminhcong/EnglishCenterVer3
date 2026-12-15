@@ -1,0 +1,6 @@
+eng.traineddata.gz and vie.traineddata.gz are the 4.0.0_best_int models
+from @tesseract.js-data/eng and @tesseract.js-data/vie version 1.0.0.
+https://github.com/naptha/tessdata
+https://github.com/tesseract-ocr/tessdata_best
+The trained language data is distributed under the Apache License 2.0.
+See Apache-2.0.txt.

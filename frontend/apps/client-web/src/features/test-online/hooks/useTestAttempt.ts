@@ -12,7 +12,7 @@ export interface ActiveAttemptSession {
 }
 
 export function useTestAttemptSession(attemptId: string) {
-  const scope = useAuth().user?.id ?? 'guest'
+  const scope = useAuth().user?.id ?? ''
   const fetcher = useCallback(async (): Promise<ActiveAttemptSession | null> => {
     if (!attemptId) return null
     const attempt = await attemptApi.getAttemptById(attemptId)
@@ -25,12 +25,12 @@ export function useTestAttemptSession(attemptId: string) {
   return useAsync(fetcher, [scope, attemptId], {
     queryKey: CLIENT_QUERY_KEYS.testOnline.attemptSession(scope, attemptId),
     revalidateOnMount: true,
-    enabled: Boolean(attemptId),
+    enabled: Boolean(scope && attemptId),
   })
 }
 
 export function useTestAttemptResult(attemptId: string) {
-  const scope = useAuth().user?.id ?? 'guest'
+  const scope = useAuth().user?.id ?? ''
   const fetcher = useCallback(async () => {
     if (!attemptId) return null
     const result = await attemptApi.getAttemptResult(attemptId)
@@ -43,6 +43,6 @@ export function useTestAttemptResult(attemptId: string) {
   return useAsync(fetcher, [scope, attemptId], {
     queryKey: CLIENT_QUERY_KEYS.testOnline.attemptResult(scope, attemptId),
     revalidateOnMount: true,
-    enabled: Boolean(attemptId),
+    enabled: Boolean(scope && attemptId),
   })
 }

@@ -1,16 +1,19 @@
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { GraduationCap, Headphones, History, MousePointerClick } from 'lucide-react'
 import PageBanner from '@/components/ui/PageBanner'
 import { EmptyBlock, ErrorBlock, LoadingBlock } from '@/components/ui/StateViews'
 import { CONSULTATION_SECTION_ID } from '@/config/center-info'
 import { useCenterInfo } from '@/hooks/useCenterInfo'
 import { usePageTitle } from '@/hooks/usePageTitle'
+import { useStudentCourseAccess } from '@/features/student-portal/hooks/useStudentPortal'
 import { useTests } from '@/features/test-online/hooks/useTests'
 import { TestCollectionTimeline } from '@/features/test-online/components/TestCollectionTimeline'
 import type { TestSkillCategory } from '@/features/test-online/types/test.types'
 
 export default function TestListPage() {
+  const { state } = useLocation()
+  const { checking, hasEnrollment } = useStudentCourseAccess(Boolean(state?.enrollmentRequired))
   const { data: centerInfo } = useCenterInfo()
   usePageTitle('Test Online – Luyện thi TOEIC trực tuyến')
   const { data, loading, error, retry } = useTests()
@@ -39,6 +42,12 @@ export default function TestListPage() {
       />
 
       <div className="mx-auto max-w-7xl px-4 pt-6 lg:px-6">
+        {state?.enrollmentRequired && !checking && !hasEnrollment && (
+          <p role="status" className="mb-5 rounded-lg bg-[#EAF6FD] px-4 py-3 text-sm text-[#243B53]">
+            Bạn có thể làm Test Online ngay. Để mở “Khóa học của tôi”, hãy ghi danh tại trung tâm.{' '}
+            <Link to="/courses" className="font-semibold text-[#2878B8] underline">Xem các khóa học</Link>
+          </p>
+        )}
         <div className="mb-5 flex flex-wrap items-center justify-between gap-2 text-center">
           <p className="text-xs font-semibold uppercase tracking-wide text-[#243B53] sm:text-sm">
             ENGLISH CENTER – HỆ THỐNG LUYỆN ĐỀ TOEIC TRỰC TUYẾN CHUẨN CẤU TRÚC ĐỀ THI THẬT

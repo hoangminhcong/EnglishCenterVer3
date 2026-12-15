@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import SharedAudioPlayer from '@/features/study-zone/components/AudioPlayer'
+import SharedAudioPlayer from './ReviewAudioPlayer'
 import type { AudioGroupState } from '@/features/test-online/types/test.types'
 import type { NormalizedAudioItem } from '@/features/test-online/utils/questionMedia'
 

@@ -10,6 +10,19 @@ import type {
 
 export const studentPortalQueryKeys = CLIENT_QUERY_KEYS.studentPortal;
 
+export function useStudentCourseAccess(enabled = true) {
+  const { user } = useAuth();
+  const portal = useStudentPortalData(enabled);
+  return {
+    user,
+    checking: Boolean(user && enabled && portal.isPending),
+    hasEnrollment: Boolean(user && portal.isSuccess && portal.data.hasEnrollment &&
+      portal.data.student.id === user.id),
+    error: portal.isError,
+    retry: portal.refetch,
+  };
+}
+
 export function useStudentPortalData(enabled = true) {
   const { user } = useAuth();
   const studentId = user?.id ?? 'guest';

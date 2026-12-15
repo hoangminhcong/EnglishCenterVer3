@@ -1,4 +1,5 @@
 import { connectStaffDemo } from '@/services/api/portalSync'
+import { DEMO_ENROLLMENTS_PREFIX } from '@english-center/contracts'
 import { useEffect } from 'react'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClient } from '@/services/api/queryClient'
@@ -20,6 +21,10 @@ export default function App() {
       if (event.storageArea !== localStorage) return
       if (!event.key) {
         void queryClient.invalidateQueries()
+        return
+      }
+      if (event.key.startsWith(DEMO_ENROLLMENTS_PREFIX)) {
+        void queryClient.resetQueries({ queryKey: ['student-portal'] })
         return
       }
       const queryKey = publicDataKeys[event.key]

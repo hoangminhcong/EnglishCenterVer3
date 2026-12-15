@@ -4,7 +4,6 @@ import {
   AlertCircle,
   ArrowRight,
   CalendarClock,
-  ClipboardCheck,
   GraduationCap,
   RefreshCcw,
   UserCheck,
@@ -24,7 +23,6 @@ import {
   LoadingBlock,
 } from '@english-center/ui'
 import { formatDate, formatDateTimeVi } from '@english-center/utils'
-import { ActionGuard } from '@/app/guards/ActionGuard'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { useCurrentTime } from '@/shared/time/useCurrentTime'
@@ -66,14 +64,6 @@ export function AcademicDashboardPage() {
         description="Tổng quan sĩ số học viên, lịch khai giảng, xếp lớp và đơn học vụ."
         actions={
           <>
-            <ActionGuard permission="sales.registrations.review">
-              <Link to="/academic/placement?tab=review">
-                <Button size="sm" variant="secondary">
-                  <ClipboardCheck className="h-4 w-4" />
-                  <span>Duyệt HS Sale ({kpis.pendingSalesRegistrationsCount})</span>
-                </Button>
-              </Link>
-            </ActionGuard>
             <Link to="/academic/placement">
               <Button size="sm">
                 <UserCheck className="h-4 w-4" />
@@ -127,9 +117,6 @@ export function AcademicDashboardPage() {
           <p className="mt-1.5 text-2xl font-extrabold tabular-nums text-[#D97706]">
             {kpis.waitingPlacementCount}
           </p>
-          <p className="mt-0.5 text-[11px] text-[#64748B]">
-            Chờ duyệt Sale: {kpis.pendingSalesRegistrationsCount}
-          </p>
         </div>
         <div className="min-w-0 rounded-2xl border border-[#DCEAF3] bg-white p-4 shadow-2xs">
           <span className="text-[11px] font-bold uppercase text-[#0284C7]">Đang bảo lưu</span>
@@ -152,24 +139,6 @@ export function AcademicDashboardPage() {
       </div>
 
       {/* Các thông báo điều phối nóng */}
-      {data.pendingSalesRegistrationsCount > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#FDE68A] bg-[#FFFBEB] px-4 py-3 text-xs text-[#78350F]">
-          <div className="flex items-center gap-2">
-            <ClipboardCheck className="h-4 w-4 text-[#D97706]" />
-            <span>
-              Đang có <strong>{data.pendingSalesRegistrationsCount} hồ sơ đăng ký khóa học từ Sale</strong>{' '}
-              chờ Giáo vụ rà soát điều kiện & phê duyệt đưa vào hàng đợi xếp lớp.
-            </span>
-          </div>
-          <Link
-            to="/academic/placement?tab=review"
-            className="font-bold text-[#B45309] hover:underline"
-          >
-            Mở tab Duyệt hồ sơ Sale ngay →
-          </Link>
-        </div>
-      )}
-
       {data.pendingTeachingRequestsCount > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#BAE6FD] bg-[#F5FAFE] px-4 py-3 text-xs text-[#243B53]">
           <div className="flex items-center gap-2">
@@ -225,9 +194,7 @@ export function AcademicDashboardPage() {
                         <p className="font-bold text-[#243B53]">{item.fullName}</p>
                         <p className="text-xs whitespace-nowrap text-[#64748B]">
                           {item.phone} •{' '}
-                          {item.sourceType === 'approved_sales_registration'
-                            ? `Hồ sơ ${item.registrationCode}`
-                            : `HV ${item.studentCode}`}
+                          HV {item.studentCode}
                         </p>
                       </DataTableCell>
                       <DataTableCell className="text-xs">

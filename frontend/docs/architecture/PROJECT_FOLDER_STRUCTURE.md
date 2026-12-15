@@ -27,7 +27,6 @@ english-center/
 │   │   │   │   ├── schedules/               # Lịch khai giảng theo cơ sở/tháng
 │   │   │   │   ├── student-news/            # Thành tích học viên công khai
 │   │   │   │   ├── student-portal/          # Cổng học viên 5 tab (Dashboard, Kế hoạch, BTVN, Điểm thi, Lịch học)
-│   │   │   │   ├── study-zone/              # Kho tự luyện mở (Grammar, Vocabulary, Listening)
 │   │   │   │   └── test-online/             # Phòng thi TOEIC trực tuyến, chấm điểm & lịch sử làm bài
 │   │   │   ├── hooks/                       # useAsync.ts, usePageTitle.ts
 │   │   │   ├── layouts/                     # PublicLayout.tsx, StudentLayout.tsx, Header, Footer...

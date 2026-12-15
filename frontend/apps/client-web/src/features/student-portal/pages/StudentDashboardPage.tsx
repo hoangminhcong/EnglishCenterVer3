@@ -71,7 +71,7 @@ export function StudentDashboardPage() {
               </div>
               <strong>{value}</strong>
               <p>{note}</p>
-              {i < 2 && <progress aria-label={label} value={part} max={total || 1} />}
+              {i < 2 && Number.isFinite(part) && total > 0 && <progress aria-label={label} value={part} max={total} />}
             </OceanSpotlightCard>
           )
         })}

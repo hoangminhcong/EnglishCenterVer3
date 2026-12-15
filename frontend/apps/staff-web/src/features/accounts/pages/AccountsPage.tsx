@@ -101,7 +101,7 @@ export function AccountsPage() {
       const role = data.role as StaffRole
       const profileType = role === 'TEACHER' ? 'TEACHER' : 'EMPLOYEE'
       const defaultDepartment: Record<StaffRole, string> = {
-        ADMIN: 'dept-board', SALES: 'dept-sales',
+        ADMIN: 'dept-board',
         ACADEMIC: 'dept-academic', TEACHER: 'dept-teaching',
       }
       const departmentId = original && findDepartmentById(original.departmentId)?.applicableProfileTypes.includes(profileType)

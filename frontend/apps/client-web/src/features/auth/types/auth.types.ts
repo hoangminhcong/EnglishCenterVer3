@@ -24,7 +24,6 @@ export interface AuthUser {
   accountType: 'STUDENT'
   portal: 'CLIENT'
   accountStatus: StaffAccountStatus
-  defaultLandingRoute: string
   avatarUrl?: string
   createdAt: string
 }

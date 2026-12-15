@@ -31,10 +31,6 @@ export const CLIENT_QUERY_KEYS = {
     sidebar: (excludeSlug?: string) => ['articles', 'sidebar', excludeSlug ?? 'all'] as const,
     detail: (category: string, slug: string) => ['articles', 'detail', category, slug] as const,
   },
-  studyZone: {
-    topics: (category: string) => ['study-zone', 'topics', category] as const,
-    exercise: (exerciseId: string) => ['study-zone', 'exercise', exerciseId] as const,
-  },
   testOnline: {
     all: ['test-online'] as const,
     tests: () => ['test-online', 'tests'] as const,

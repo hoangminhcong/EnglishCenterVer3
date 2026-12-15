@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { CheckCircle2, ExternalLink, Loader2 } from 'lucide-react'
 import JustValidate from 'just-validate'
-import { resolveClientAppPortalAccess, sanitizeClientInternalPath } from '@/services/portal/portalResolver'
+import { resolveClientAppPortalAccess } from '@/services/portal/portalResolver'
 import { authService, authSessionStore } from '../services/authService'
 import { validationConfig } from '../services/validationConfig'
 import AuthFormField from './AuthFormField'
@@ -15,7 +15,6 @@ interface FormLoginProps {
 }
 
 export function FormLogin({ from, registeredMessage, registeredUsername }: FormLoginProps) {
-  const navigate = useNavigate()
   // Trạng thái form đăng nhập. Nếu vừa đăng ký, điền sẵn tên đăng nhập đã tạo.
   const [loginIdentifier, setLoginIdentifier] = useState(registeredUsername ?? '')
   const [loginPassword, setLoginPassword] = useState('')
@@ -79,9 +78,6 @@ export function FormLogin({ from, registeredMessage, registeredUsername }: FormL
             setLoginError('Tài khoản không có quyền truy cập Cổng Học viên.')
             return
           }
-          // [ĐĂNG NHẬP FE - Bước 6] Tính đường dẫn đích hợp lệ (mặc định /student/dashboard) rồi điều hướng vào giao diện học viên
-          const nextTarget = sanitizeClientInternalPath(from, student.defaultLandingRoute)
-          navigate(nextTarget, { replace: true })
         } catch (error) {
           if (active) setLoginError(error instanceof Error ? error.message : 'Không thể đăng nhập lúc này. Vui lòng thử lại.')
         } finally {
@@ -95,7 +91,7 @@ export function FormLogin({ from, registeredMessage, registeredUsername }: FormL
       active = false
       validator.destroy()
     }
-  }, [navigate, from])
+  }, [])
 
   return (
     <section
@@ -107,7 +103,9 @@ export function FormLogin({ from, registeredMessage, registeredUsername }: FormL
           Đăng nhập
         </h1>
         <p className="mt-1 text-[13.5px] text-[#64748B]">
-          Đăng nhập để truy cập khóa học và lịch sử luyện tập của bạn.
+          {from?.startsWith('/student/') || from?.startsWith('/demo/student/')
+            ? 'Đăng nhập bằng tài khoản đã ghi danh để xem khóa học của bạn.'
+            : 'Đăng nhập hoặc đăng ký tài khoản học viên để làm Test Online và xem lịch sử bài làm.'}
         </p>
       </div>
 

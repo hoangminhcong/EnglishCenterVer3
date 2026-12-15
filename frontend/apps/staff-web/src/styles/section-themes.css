@@ -317,7 +317,7 @@
   color: var(--section-status-ink);
 }
 
-:is(.sales-page, .academic-page, .teacher-page)[data-section-theme] .table-code {
+:is(.academic-page, .teacher-page)[data-section-theme] .table-code {
   border-color: var(--section-border);
   background: var(--section-tint);
   color: var(--section-ink);
@@ -326,18 +326,6 @@
 :is(.academic-page, .teacher-page)[data-section-theme] [data-ui-modal] {
   --action-border: var(--section-border);
   border-color: var(--section-border);
-}
-
-[data-section-theme] .sales-row-actions {
-  flex-wrap: nowrap;
-  justify-content: flex-end;
-}
-
-[data-section-theme] .sales-row-actions > :is(a, button) {
-  min-height: 32px;
-  padding: 6px 10px;
-  font-size: 12px;
-  white-space: nowrap;
 }
 
 [data-section-theme] :is(.course-admin .staff-table td > button, [data-ui-table] button[data-action-variant='secondary'], .section-row-action) {

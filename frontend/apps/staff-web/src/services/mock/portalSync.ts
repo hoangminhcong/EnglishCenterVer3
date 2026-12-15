@@ -1,4 +1,5 @@
 import { CLIENT_APP_URL } from '../api/apiConfig'
+import { getStudentEnrollments } from './roleWorkflows/store.mjs'
 import { DEMO_STUDENT_SUPERVISION_KEY, type ManagedAchievementRecord, type ManagedNewsRecord } from '@english-center/contracts'
 
 const clientOrigin = new URL(CLIENT_APP_URL).origin
@@ -32,6 +33,13 @@ function publish(keys: string[]) {
 }
 
 if (parent !== window) {
+  let studentId: string | undefined
+  function publishEnrollments() {
+    if (!studentId) return
+    parent.postMessage({
+      type: 'ec-student-enrollments', studentId, enrollments: getStudentEnrollments(studentId),
+    }, clientOrigin)
+  }
   window.addEventListener('message', event => {
     if (event.origin !== clientOrigin || event.source !== parent) return
     if (event.data?.type === 'ec-subscribe') publish(publicKeys)
@@ -41,6 +49,8 @@ if (parent !== window) {
       const identities = students.filter(r => r && typeof r.id === 'string' && typeof r.username === 'string')
         .map(({ id, username, fullName, email, phone, createdAt }) => ({ id, username, fullName, email, phone, createdAt }))
       localStorage.setItem('ec_demo_student_directory', JSON.stringify(identities))
+      studentId = identities.find(account => account.id === event.data.studentId)?.id
+      publishEnrollments()
     }
     if (Array.isArray(consultations)) {
       const stored: { id?: string; submittedAt?: string }[] = JSON.parse(localStorage.getItem('ec_client_sample_consultations') || '[]')
@@ -56,6 +66,7 @@ if (parent !== window) {
   })
   window.addEventListener('storage', event => {
     if (event.storageArea !== localStorage) return
+    if (!event.key || event.key === 'ec_role_workflows_v1') publishEnrollments()
     if (!event.key) publish(publicKeys)
     else if (publicKeys.includes(event.key)) publish([event.key])
   })

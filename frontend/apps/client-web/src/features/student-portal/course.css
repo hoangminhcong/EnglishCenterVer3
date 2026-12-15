@@ -192,7 +192,7 @@
 }
 .sc-nav {
   --sc-tab-gap: 4px;
-  width: min(100%, 720px);
+  width: min(100%, 960px);
   grid-auto-columns: minmax(0, 1fr);
   gap: var(--sc-tab-gap);
   margin: 2px auto 10px;

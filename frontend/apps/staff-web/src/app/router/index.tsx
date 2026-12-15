@@ -16,10 +16,6 @@ import {
   NewsPage,
   ReportsPage,
   RolesPage,
-  SalesCoursesPage,
-  SalesDashboardPage,
-  SalesNewRegistrationPage,
-  SalesRegistrationsListPage,
   StaffDashboardPage,
   StaffProfilePage,
   TeacherAssignmentsPage,
@@ -82,7 +78,6 @@ export const staffRouter = createBrowserRouter([
       // ==================== SAFE MODULE ROOT REDIRECTS ====================
       { path: '/admin', element: <Navigate to="/dashboard" replace /> },
       { path: '/admin/dashboard', element: <Navigate to="/dashboard" replace /> },
-      { path: '/sales', element: <Navigate to="/sales/dashboard" replace /> },
       { path: '/academic', element: <Navigate to="/academic/students" replace /> },
       { path: '/teacher', element: <Navigate to="/teacher/dashboard" replace /> },
       { path: '/content', element: <Navigate to="/content/center-info" replace /> },
@@ -180,43 +175,6 @@ export const staffRouter = createBrowserRouter([
           </PermissionGuard>
         ),
       },
-
-      // ==================== SALES CRM ROUTES ====================
-      {
-        path: '/sales/dashboard',
-        element: (
-          <PermissionGuard permission="sales.dashboard.view">
-            {renderLazy(<SalesDashboardPage />)}
-          </PermissionGuard>
-        ),
-      },
-      { path: '/sales/leads/:leadId', element: <Navigate to="/sales/dashboard" replace /> },
-      {
-        path: '/sales/courses',
-        element: (
-          <PermissionGuard permission="sales.courses.view">
-            {renderLazy(<SalesCoursesPage />)}
-          </PermissionGuard>
-        ),
-      },
-      { path: '/sales/courses/:courseId', element: <Navigate to="/sales/courses" replace /> },
-      {
-        path: '/sales/registrations/new',
-        element: (
-          <PermissionGuard permission="sales.registrations.create">
-            {renderLazy(<SalesNewRegistrationPage />)}
-          </PermissionGuard>
-        ),
-      },
-      {
-        path: '/sales/registrations',
-        element: (
-          <PermissionGuard permission="sales.registrations.view">
-            {renderLazy(<SalesRegistrationsListPage />)}
-          </PermissionGuard>
-        ),
-      },
-      { path: '/sales/registrations/:id', element: <Navigate to="/sales/registrations" replace /> },
 
       // ==================== ADMIN PORTAL ROUTES ====================
       {

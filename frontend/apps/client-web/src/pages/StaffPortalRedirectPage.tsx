@@ -22,7 +22,7 @@ export default function StaffPortalRedirectPage() {
           Đường dẫn dành cho nhân sự trung tâm
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-[#64748B]">
-          Các phân hệ quản trị, tư vấn tuyển sinh, kế toán, giáo vụ và giảng viên hoạt động trên Cổng Nhân sự riêng biệt.
+          Các phân hệ quản trị, kế toán, giáo vụ và giảng viên hoạt động trên Cổng Nhân sự riêng biệt.
         </p>
 
         <div className="mt-6 flex flex-wrap items-center justify-center gap-3">

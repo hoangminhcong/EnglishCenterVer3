@@ -170,8 +170,8 @@ export interface StudentClassInfo {
   scheduleTime: string;
   roomName: string;
   startDate: string; // ISO YYYY-MM-DD
-  endDate: string; // ISO YYYY-MM-DD
-  totalWeeks: number;
+  endDate?: string; // ISO YYYY-MM-DD
+  totalWeeks?: number;
   totalSessions: number;
 }
 

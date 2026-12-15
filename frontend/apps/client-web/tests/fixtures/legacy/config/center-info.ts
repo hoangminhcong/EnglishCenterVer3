@@ -4,9 +4,6 @@ export const LISTENING_READING_PATH = '/tai-lieu/listening-reading'
 export const EXAM_REVIEW_PATH = '/tai-lieu/review-de-thi'
 export const DOCUMENTS_PATH = LISTENING_READING_PATH
 export const SCHEDULE_PATH = '/schedule'
-export const STUDY_ZONE_GRAMMAR_PATH = '/study-zone/grammar'
-export const STUDY_ZONE_VOCABULARY_PATH = '/study-zone/vocabulary'
-export const STUDY_ZONE_LISTENING_PATH = '/study-zone/listening'
 export const TEST_ONLINE_PATH = '/test-online'
 export const TEST_HISTORY_PATH = '/test-history'
 
@@ -91,15 +88,6 @@ export const navItems: NavItem[] = [
     children: [
       { label: 'Listening & Reading', to: LISTENING_READING_PATH },
       { label: 'Review đề thi', to: EXAM_REVIEW_PATH },
-    ],
-  },
-  {
-    label: 'Study Zone',
-    dropdown: true,
-    children: [
-      { label: 'Ngữ pháp', to: STUDY_ZONE_GRAMMAR_PATH },
-      { label: 'Từ vựng', to: STUDY_ZONE_VOCABULARY_PATH },
-      { label: 'Luyện nghe', to: STUDY_ZONE_LISTENING_PATH },
     ],
   },
   { label: 'Liên hệ', to: '/contact' },

@@ -1,7 +1,7 @@
 /* ============================================================================
  * SHARED CORE STATUS & CATEGORY UNIONS
  * - Chỉ giữ các kiểu dùng chung thực tế; các hợp đồng nghiệp vụ chi tiết nằm tại
- *   authSession.types.ts, sales.types.ts và operations.types.ts để tránh trùng lặp.
+ *   authSession.types.ts, classes.types.ts và operations.types.ts để tránh trùng lặp.
  * ============================================================================ */
 
 export const ACCOUNT_STATUSES = ['active', 'suspended', 'deactivated'] as const

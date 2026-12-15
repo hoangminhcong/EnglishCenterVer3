@@ -12,8 +12,8 @@
 flowchart TD
     subgraph Monorepo["English Center Monorepo (npm Workspaces)"]
         subgraph Apps["Ứng dụng độc lập (apps/)"]
-            CW["@english-center/client-web\n(Port 5173)\nPublic Website + Student Portal +\nStudy Zone + Test Online"]
-            SW["@english-center/staff-web\n(Port 5174)\nAdmin, Kế toán, Giáo vụ,\nGiảng viên, Sale, Nhân sự"]
+            CW["@english-center/client-web\n(Port 5173)\nPublic Website + Student Portal +\nTest Online"]
+            SW["@english-center/staff-web\n(Port 5174)\nAdmin, Giáo vụ, Giảng viên"]
             BE["apps/backend (Định hướng)\nNestJS Modular Monolith\nREST API /api/v1/*"]
         end
 
@@ -50,7 +50,7 @@ flowchart TD
 
 1. **Hai ứng dụng Frontend hoàn toàn độc lập (`client-web` & `staff-web`):**
    - **`apps/client-web` (Port `5173`):** Tối ưu SEO/UX, tốc độ tải trang, trải nghiệm đọc bài viết, Cổng học viên 5 tab và Phòng thi TOEIC trực tuyến toàn màn hình.
-   - **`apps/staff-web` (Port `5174`):** Tối ưu vận hành nội bộ cho tất cả 6 nhóm nhân sự (`ADMIN`, `ACCOUNTANT`, `TEACHER`, `ACADEMIC`, `SALES`, `HR`) trên một ứng dụng quản trị duy nhất điều khiển bằng RBAC `module.action`.
+   - **`apps/staff-web` (Port `5174`):** Tối ưu vận hành nội bộ cho 3 nhóm nhân sự (`ADMIN`, `TEACHER`, `ACADEMIC`) trên một ứng dụng quản trị duy nhất điều khiển bằng RBAC `module.action`.
    - **Cô lập trạng thái tuyệt đối:** Hai ứng dụng **không** chia sẻ `React Context`, **không** chia sẻ `QueryClient`, **không** dùng chung khóa `localStorage`/`sessionStorage` và có file `.env` riêng biệt.
 2. **Một Backend Modular Monolith & Một Database duy nhất (`apps/backend`):**
    - Không tách hai Backend riêng cho Admin và Học viên; không dùng Microservices ở giai đoạn hiện tại; không tách hai Database gây lệch đồng bộ.

@@ -24,13 +24,13 @@
   dependencies:
     tslib "^2.4.0"
 
-"@english-center/api-client@0.0.0", "@english-center/api-client@file:D:\\Web\\EnglishCenterVer3\\frontend\\packages\\api-client":
+"@english-center/api-client@0.0.0", "@english-center/api-client@file:C:\\Users\\hmc\\OneDrive - Hoc vien Ky thuat mat ma\\Ki1Nam3\\web\\EnglishCenterV3\\frontend\\packages\\api-client":
   version "0.0.0"
   resolved "file:packages/api-client"
   dependencies:
     "@english-center/contracts" "0.0.0"
 
-"@english-center/client-web@file:D:\\Web\\EnglishCenterVer3\\frontend\\apps\\client-web":
+"@english-center/client-web@file:C:\\Users\\hmc\\OneDrive - Hoc vien Ky thuat mat ma\\Ki1Nam3\\web\\EnglishCenterV3\\frontend\\apps\\client-web":
   version "0.0.0"
   resolved "file:apps/client-web"
   dependencies:
@@ -44,12 +44,14 @@
     react "^19.3.1"
     react-dom "^19.3.1"
     react-router-dom "^7.18.5"
+    tesseract.js "6.0.1"
+    tesseract.js-core "6.1.2"
 
-"@english-center/contracts@0.0.0", "@english-center/contracts@file:D:\\Web\\EnglishCenterVer3\\frontend\\packages\\contracts":
+"@english-center/contracts@0.0.0", "@english-center/contracts@file:C:\\Users\\hmc\\OneDrive - Hoc vien Ky thuat mat ma\\Ki1Nam3\\web\\EnglishCenterV3\\frontend\\packages\\contracts":
   version "0.0.0"
   resolved "file:packages/contracts"
 
-"@english-center/staff-web@file:D:\\Web\\EnglishCenterVer3\\frontend\\apps\\staff-web":
+"@english-center/staff-web@file:C:\\Users\\hmc\\OneDrive - Hoc vien Ky thuat mat ma\\Ki1Nam3\\web\\EnglishCenterV3\\frontend\\apps\\staff-web":
   version "0.0.0"
   resolved "file:apps/staff-web"
   dependencies:
@@ -63,13 +65,13 @@
     react-dom "^19.3.1"
     react-router-dom "^7.18.5"
 
-"@english-center/ui@0.0.0", "@english-center/ui@file:D:\\Web\\EnglishCenterVer3\\frontend\\packages\\ui":
+"@english-center/ui@0.0.0", "@english-center/ui@file:C:\\Users\\hmc\\OneDrive - Hoc vien Ky thuat mat ma\\Ki1Nam3\\web\\EnglishCenterV3\\frontend\\packages\\ui":
   version "0.0.0"
   resolved "file:packages/ui"
   dependencies:
     lucide-react "^1.73.0"
 
-"@english-center/utils@0.0.0", "@english-center/utils@file:D:\\Web\\EnglishCenterVer3\\frontend\\packages\\utils":
+"@english-center/utils@0.0.0", "@english-center/utils@file:C:\\Users\\hmc\\OneDrive - Hoc vien Ky thuat mat ma\\Ki1Nam3\\web\\EnglishCenterV3\\frontend\\packages\\utils":
   version "0.0.0"
   resolved "file:packages/utils"
 
@@ -249,6 +251,11 @@
   dependencies:
     "@rolldown/pluginutils" "^1.0.1"
 
+bmp-js@^0.1.0:
+  version "0.1.0"
+  resolved "https://registry.npmjs.org/bmp-js/-/bmp-js-0.1.0.tgz"
+  integrity sha512-vHdS19CnY3hwiNdkaqk93DvjVLfbEcI8mys4UjuWrlX1haDmroo8o4xCzh4wD6DGV6HxRCyauwhHRqMTfERtjw==
+
 buffer-image-size@^0.6.4:
   version "0.6.4"
   resolved "https://registry.npmjs.org/buffer-image-size/-/buffer-image-size-0.6.4.tgz"
@@ -307,6 +314,16 @@ happy-dom@^21.0.4:
     whatwg-mimetype "^3.0.0"
     ws "^8.21.0"
 
+idb-keyval@^6.2.0:
+  version "6.3.0"
+  resolved "https://registry.npmjs.org/idb-keyval/-/idb-keyval-6.3.0.tgz"
+  integrity sha512-um+2dgAWmYsu615EXpWVwSmapJhON0G43t3Ka/EVaohzPQXSMqKEqeDK/oIW3Ow+BXaF2PvSc+oBTFp793A5Ow==
+
+is-url@^1.2.4:
+  version "1.2.4"
+  resolved "https://registry.npmjs.org/is-url/-/is-url-1.2.4.tgz"
+  integrity sha512-ITvGim8FhRiYe4IQ5uHSkj7pVaPDrCTkNd3yq3cV7iZAcJdHTUMPMEHcqSOy9xZ9qFenQCvi+2wjH9a1nXqHww==
+
 jiti@^2.7.0, jiti@>=1.21.0:
   version "2.7.0"
   resolved "https://registry.npmjs.org/jiti/-/jiti-2.7.0.tgz"
@@ -357,6 +374,18 @@ nanoid@^3.3.20:
   version "3.3.20"
   resolved "https://registry.npmjs.org/nanoid/-/nanoid-3.3.20.tgz"
   integrity sha512-uKdg2G3GNCKQn9byYOpxbGqrT2fGO5KRt5J/8b3pok8rT6qxGWF6hxMyJiEYtAf+FVyYuD9hRaDqX5uPFYJ4ZQ==
+
+node-fetch@^2.6.9:
+  version "2.7.0"
+  resolved "https://registry.npmjs.org/node-fetch/-/node-fetch-2.7.0.tgz"
+  integrity sha512-c4FRfUm/dbcWZ7U+1Wq0AwCyFL+3nt2bEw05wfxSz+DWpWsitgmSgYmy2dQdWyKC1694ELPqMs/YzUSNozLt8A==
+  dependencies:
+    whatwg-url "^5.0.0"
+
+opencollective-postinstall@^2.0.3:
+  version "2.0.3"
+  resolved "https://registry.npmjs.org/opencollective-postinstall/-/opencollective-postinstall-2.0.3.tgz"
+  integrity sha512-8AV/sCtuzUeTo8gQK5qDZzARrulB3egtLzFgteqB2tcT4Mw7B8Kt7JcDHmltjz6FOAHsvTevk70gZEbhM4ZS9Q==
 
 oxlint@^1.90.0:
   version "1.94.0"
@@ -429,6 +458,11 @@ react-router@7.18.5:
   resolved "https://registry.npmjs.org/react/-/react-19.3.1.tgz"
   integrity sha512-QNhWdt7nrgVWWQG58QuGsAR3jv3Hbe4mb4vz7w2csnHavciZJgda1CPNaldF6eVxv90ud3jUXpKlHL69gO38yw==
 
+regenerator-runtime@^0.13.3:
+  version "0.13.11"
+  resolved "https://registry.npmjs.org/regenerator-runtime/-/regenerator-runtime-0.13.11.tgz"
+  integrity sha512-kY1AZVr2Ra+t+piVaJ4gxaFaReZVH40AKNo7UCX6W+dEwBo/2oZJzqfuN1qLq1oL45o56cPaTXELwrTh8Fpggg==
+
 rolldown@~1.2.18:
   version "1.2.19"
   resolved "https://registry.npmjs.org/rolldown/-/rolldown-1.2.19.tgz"
@@ -479,6 +513,26 @@ tapable@^2.3.3:
   resolved "https://registry.npmjs.org/tapable/-/tapable-2.3.4.tgz"
   integrity sha512-NHFiWnAbMJxNNpBwiO7jJVGDuqMxT9/oV8v57RR+fgBQShkJil5inGD8/xWy0hjLyHQyX1tu27QANhlz3KBqCg==
 
+tesseract.js-core@^6.0.0, tesseract.js-core@6.1.2:
+  version "6.1.2"
+  resolved "https://registry.npmjs.org/tesseract.js-core/-/tesseract.js-core-6.1.2.tgz"
+  integrity sha512-pv4GjmramjdObhDyR1q85Td8X60Puu/lGQn7Kw2id05LLgHhAcWgnz6xSdMCSxBMWjQDmMyDXPTC2aqADdpiow==
+
+tesseract.js@6.0.1:
+  version "6.0.1"
+  resolved "https://registry.npmjs.org/tesseract.js/-/tesseract.js-6.0.1.tgz"
+  integrity sha512-/sPvMvrCtgxnNRCjbTYbr7BRu0yfWDsMZQ2a/T5aN/L1t8wUQN6tTWv6p6FwzpoEBA0jrN2UD2SX4QQFRdoDbA==
+  dependencies:
+    bmp-js "^0.1.0"
+    idb-keyval "^6.2.0"
+    is-url "^1.2.4"
+    node-fetch "^2.6.9"
+    opencollective-postinstall "^2.0.3"
+    regenerator-runtime "^0.13.3"
+    tesseract.js-core "^6.0.0"
+    wasm-feature-detect "^1.2.11"
+    zlibjs "^0.3.1"
+
 tinyglobby@^0.2.17:
   version "0.2.17"
   resolved "https://registry.npmjs.org/tinyglobby/-/tinyglobby-0.2.17.tgz"
@@ -486,6 +540,11 @@ tinyglobby@^0.2.17:
   dependencies:
     fdir "^6.5.0"
     picomatch "^4.0.4"
+
+tr46@~0.0.3:
+  version "0.0.3"
+  resolved "https://registry.npmjs.org/tr46/-/tr46-0.0.3.tgz"
+  integrity sha512-N3WMsuqV66lT30CrXNbEjx4GEwlow3v6rr4mCcv6prnfwhS01rkgyFdjPNBYd9br7LpXV1+Emh01fHnq2Gdgrw==
 
 tslib@^2.4.0, tslib@^2.8.1:
   version "2.8.1"
@@ -534,12 +593,35 @@ typescript@~7.0.2:
   optionalDependencies:
     fsevents "~2.3.3"
 
+wasm-feature-detect@^1.2.11:
+  version "1.10.1"
+  resolved "https://registry.npmjs.org/wasm-feature-detect/-/wasm-feature-detect-1.10.1.tgz"
+  integrity sha512-+wz9+WpMKgQ7H1tm41nJbFwAvwX4DqY0jNY8Blw5Qe6hHg1yhCJ+AqU0R4lgX7p3pyo8irYIl1+mMNoBwSj2Zg==
+
+webidl-conversions@^3.0.0:
+  version "3.0.1"
+  resolved "https://registry.npmjs.org/webidl-conversions/-/webidl-conversions-3.0.1.tgz"
+  integrity sha512-2JAn3z8AR6rjK8Sm8orRC0h/bcl/DqL7tRPdGZ4I1CjdF+EaMLmYxBHyXuKL849eucPFhvBoxMsflfOb8kxaeQ==
+
 whatwg-mimetype@^3.0.0:
   version "3.0.0"
   resolved "https://registry.npmjs.org/whatwg-mimetype/-/whatwg-mimetype-3.0.0.tgz"
   integrity sha512-nt+N2dzIutVRxARx1nghPKGv1xHikU7HKdfafKkLNLindmPU/ch3U31NOCGGA/dmPcmb1VlofO0vnKAcsm0o/Q==
 
+whatwg-url@^5.0.0:
+  version "5.0.0"
+  resolved "https://registry.npmjs.org/whatwg-url/-/whatwg-url-5.0.0.tgz"
+  integrity sha512-saE57nupxk6v3HY35+jzBwYa0rKSy0XR8JSxZPwgLr7ys0IBzhGviA1/TUGJLmSVqs8pb9AnvICXEuOHLprYTw==
+  dependencies:
+    tr46 "~0.0.3"
+    webidl-conversions "^3.0.0"
+
 ws@^8.21.0:
   version "8.23.1"
   resolved "https://registry.npmjs.org/ws/-/ws-8.23.1.tgz"
   integrity sha512-1rzWDSN0NOi3tpwgHsQExjWRoKUGtjCkJ2gZRaaRtzhYLboMytOI9pj9PU7yCgY37auqdd4OyLofZDbkeuZmPA==
+
+zlibjs@^0.3.1:
+  version "0.3.1"
+  resolved "https://registry.npmjs.org/zlibjs/-/zlibjs-0.3.1.tgz"
+  integrity sha512-+J9RrgTKOmlxFSDHo0pI1xM6BLVUv+o0ZT9ANtCxGkjIVCCUdx9alUF8Gm+dGLKbkkkidWIHFDZHDMpfITt4+w==

@@ -7,7 +7,7 @@ import type { TestHistoryFilterParams } from '@/features/test-online/types/test.
 
 export function useTestHistory(filters?: TestHistoryFilterParams) {
   const { user } = useAuth()
-  const studentScope = user?.id ?? 'guest'
+  const studentScope = user?.id ?? ''
   const keyword = filters?.keyword ?? ''
   const testSlug = filters?.testSlug ?? ''
   const status = filters?.status ?? 'all'
@@ -33,6 +33,7 @@ export function useTestHistory(filters?: TestHistoryFilterParams) {
     [studentScope, keyword, testSlug, status, fromDate, toDate, sortOrder],
     {
       revalidateOnMount: true,
+      enabled: Boolean(studentScope),
       queryKey: CLIENT_QUERY_KEYS.testOnline.history(studentScope, {
         keyword,
         testSlug,
@@ -46,11 +47,11 @@ export function useTestHistory(filters?: TestHistoryFilterParams) {
 }
 
 export function useTestHistoryDetail(attemptId: string) {
-  const scope = useAuth().user?.id ?? 'guest'
+  const scope = useAuth().user?.id ?? ''
   const fetcher = useCallback(() => historyApi.getHistoryDetail(attemptId), [attemptId])
   return useAsync(fetcher, [scope, attemptId], {
     queryKey: CLIENT_QUERY_KEYS.testOnline.historyDetail(scope, attemptId),
     revalidateOnMount: true,
-    enabled: Boolean(attemptId),
+    enabled: Boolean(scope && attemptId),
   })
 }

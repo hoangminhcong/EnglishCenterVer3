@@ -35,12 +35,12 @@ export default function Header() {
       </div>
 
       <header className="ec-font sticky top-0 z-40 w-full bg-[var(--ec-main)] shadow-md">
-        <div className="mx-auto flex h-20 max-w-7xl items-center justify-between gap-4 px-4 lg:px-6 xl:gap-6">
-          <Link to="/" className="flex shrink-0 select-none flex-col pr-1">
-            <span className="whitespace-nowrap text-xl font-extrabold uppercase tracking-tight text-white ec-shadow-text sm:text-2xl">
+        <div className="mx-auto flex h-20 max-w-7xl items-center justify-between gap-1 px-2 min-[480px]:gap-4 min-[480px]:px-4 lg:px-6 xl:gap-6">
+          <Link to="/" className="flex min-w-0 select-none flex-col pr-1 min-[480px]:shrink-0">
+            <span className="whitespace-nowrap text-sm font-extrabold uppercase tracking-tight text-white ec-shadow-text min-[360px]:text-base min-[400px]:text-xl sm:text-2xl">
               <span className="font-black text-[var(--ec-orange)]">E</span>NGLISH CENTER
             </span>
-            <span className="-mt-1 whitespace-nowrap text-[9px] font-bold uppercase tracking-wider text-white">
+            <span className="-mt-1 truncate text-[9px] font-bold uppercase tracking-wider text-white">
               {centerInfo?.slogan}
             </span>
           </Link>
@@ -110,25 +110,26 @@ export default function Header() {
             })}
           </nav>
 
-          <div className="flex shrink-0 items-center gap-2.5 sm:gap-3">
+          <div className="flex shrink-0 items-center gap-1 min-[480px]:gap-2.5 sm:gap-3">
             <Link
               to="/courses"
               aria-label="Tìm kiếm khóa học"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded border-2 border-white/90 text-white transition hover:bg-white/20"
+              className="hidden h-10 w-10 shrink-0 items-center justify-center rounded border-2 border-white/90 text-white transition hover:bg-white/20 min-[480px]:flex"
             >
               <Search className="h-5 w-5" />
             </Link>
             <Link
               to="/test-online"
-              className="shrink-0 whitespace-nowrap rounded bg-[var(--ec-orange)] px-4 py-2.5 text-xs font-bold uppercase tracking-wide text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-[#d95314] sm:px-5 sm:text-sm"
+              className="shrink-0 whitespace-nowrap rounded bg-[var(--ec-orange)] px-2 py-2.5 text-xs font-bold uppercase tracking-wide text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-[#d95314] min-[480px]:px-4 sm:px-5 sm:text-sm"
             >
               Test online
             </Link>
             <button
               type="button"
-              aria-label="Mở menu"
+              aria-label={open ? 'Đóng menu' : 'Mở menu'}
+              aria-expanded={open}
               onClick={() => setOpen((v) => !v)}
-              className="p-1 text-white xl:hidden"
+              className="grid size-11 place-items-center text-white xl:hidden"
             >
               {open ? <X className="h-7 w-7" /> : <Menu className="h-7 w-7" />}
             </button>

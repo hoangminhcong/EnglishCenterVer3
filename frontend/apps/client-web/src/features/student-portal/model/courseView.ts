@@ -164,7 +164,9 @@ function liveView(data: StudentPortalDataset): CourseView | undefined {
   return {
     studentName: student.fullName,
     status: student.learningStatus ? STUDENT_LEARNING_STATUS_LABELS[student.learningStatus] : '',
-    goal: `Mục tiêu: LC ${student.goalScore.lc}, RC ${student.goalScore.rc}, tổng ${goal}/990`,
+    goal: student.goalScore.lc || student.goalScore.rc
+      ? `Mục tiêu: LC ${student.goalScore.lc}, RC ${student.goalScore.rc}, tổng ${goal}/990`
+      : `Mục tiêu: ${goal}/990`,
     courseDetails: [
       ['Khóa học', c.courseName],
       ['Lớp', c.classCode],
@@ -174,7 +176,7 @@ function liveView(data: StudentPortalDataset): CourseView | undefined {
       ['Khai giảng', formatFullDateVi(c.startDate)],
     ],
     dashboard: [
-      ['Điểm đầu vào và lộ trình', `${entry}/${goal}`, `Đầu vào ${entry}, mục tiêu ${goal}`],
+      ['Điểm đầu vào và lộ trình', `${entry || '—'}/${goal}`, `Đầu vào ${entry || 'chưa có'}, mục tiêu ${goal}`],
       [
         'Hoàn thành bài tập',
         `${totals[1]}/${totals[0]}`,

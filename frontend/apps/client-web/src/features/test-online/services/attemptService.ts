@@ -238,22 +238,6 @@ function seedReviewTestHistoryOnce(): void {
     submittedAt: string
   }> = [
     {
-      attemptId: 'ATT-REV-GUEST-01',
-      studentId: 'guest',
-      testIndex: 0,
-      correctModulo: 5,
-      startedAt: '2026-11-25T13:00:00.000Z',
-      submittedAt: '2026-11-25T14:40:00.000Z',
-    },
-    {
-      attemptId: 'ATT-REV-GUEST-02',
-      studentId: 'guest',
-      testIndex: 1,
-      correctModulo: 4,
-      startedAt: '2026-11-19T08:00:00.000Z',
-      submittedAt: '2026-11-19T09:35:00.000Z',
-    },
-    {
       attemptId: 'ATT-REV-2026-001',
       studentId: 'stu-hv-001',
       testIndex: 0,
@@ -396,6 +380,8 @@ function buildInitialAudioStates(
 
 export const attemptStorageService = {
   getAllAttemptsMap(): Record<string, TestAttempt> {
+    const studentId = authSessionStore.getCurrentUser()?.id
+    if (!studentId) return {}
     purgeLegacySeededHistoryOnce()
     seedReviewTestHistoryOnce()
     const rawMap = safeReadAttemptsMap()
@@ -411,28 +397,35 @@ export const attemptStorageService = {
     if (cleaned) {
       safeWriteAttemptsMap(rawMap)
     }
-    return rawMap
+    return Object.fromEntries(Object.entries(rawMap).filter(([, attempt]) => attempt.studentId === studentId))
   },
 
   getAllResultsMap(): Record<string, TestAttemptResult> {
-    purgeLegacySeededHistoryOnce()
-    return safeReadResultsMap()
+    const attempts = this.getAllAttemptsMap()
+    return Object.fromEntries(Object.entries(safeReadResultsMap()).filter(([id]) => Object.hasOwn(attempts, id)))
   },
 
   getAttemptById(attemptId: string): TestAttempt | null {
     const map = this.getAllAttemptsMap()
-    return map[attemptId] ?? null
+    return Object.hasOwn(map, attemptId) ? map[attemptId] : null
   },
 
   saveAttempt(attempt: TestAttempt): TestAttempt {
-    const map = this.getAllAttemptsMap()
+    const studentId = authSessionStore.requireStudentId()
+    // Ghi vào toàn bộ kho để không xóa lượt thi của các tài khoản khác trên cùng trình duyệt.
+    const map = safeReadAttemptsMap()
+    if (attempt.studentId !== studentId || (map[attempt.id] && map[attempt.id].studentId !== studentId)) {
+      throw new Error('Không tìm thấy lượt thi.')
+    }
     map[attempt.id] = attempt
     safeWriteAttemptsMap(map)
     return attempt
   },
 
   createNewAttempt(test: Test, payload: StartAttemptPayload): TestAttempt {
+    const studentId = authSessionStore.requireStudentId()
     purgeLegacySeededHistoryOnce()
+    seedReviewTestHistoryOnce()
     const sortedParts = [...payload.selectedParts].sort((a, b) => a - b)
     const firstPart = sortedParts[0] ?? 1
     const hasListening = sortedParts.some((p) => p <= 4)
@@ -441,14 +434,9 @@ export const attemptStorageService = {
     const startedAt = now.toISOString()
     const deadlineAt = new Date(now.getTime() + payload.selectedDuration * 60 * 1000).toISOString()
 
-    const randomSuffix = Math.floor(100 + Math.random() * 900)
-    const dateStamp = startedAt.slice(0, 10).replace(/-/g, '')
-    const attemptId = `ATT-${dateStamp}-${randomSuffix}`
-
-    const currentUser = authSessionStore.getCurrentUser()
     const attempt: TestAttempt = {
-      id: attemptId,
-      studentId: currentUser?.id ?? 'guest',
+      id: `ATT-${crypto.randomUUID()}`,
+      studentId,
       testId: test.id,
       testSlug: test.slug,
       testCode: test.code,
@@ -528,13 +516,12 @@ export const attemptStorageService = {
     finalStatus: 'submitted' | 'expired',
     answerKeys: Record<string, ServerTestAnswerKey> = getMockTestAnswerKeys(),
   ): TestAttemptResult {
-    const map = this.getAllAttemptsMap()
-    const attempt = map[attemptId]
+    const attempt = this.getAttemptById(attemptId)
     if (!attempt) {
       throw new Error('Không tìm thấy lượt thi để chấm điểm.')
     }
 
-    const existingResults = this.getAllResultsMap()
+    const existingResults = safeReadResultsMap()
     if (attempt.status !== 'in_progress' && existingResults[attemptId]) {
       return existingResults[attemptId]
     }
@@ -551,8 +538,7 @@ export const attemptStorageService = {
       submittedAt: submittedAtIso,
       audioStates: lockedAudioStates,
     }
-    map[attemptId] = finalizedAttempt
-    safeWriteAttemptsMap(map)
+    this.saveAttempt(finalizedAttempt)
 
     const result = gradeTestAttempt(
       test,
@@ -568,7 +554,7 @@ export const attemptStorageService = {
   },
 
   getResultByAttemptId(attemptId: string): TestAttemptResult | null {
-    const results = this.getAllResultsMap()
-    return results[attemptId] ?? null
+    if (!this.getAttemptById(attemptId)) return null
+    return safeReadResultsMap()[attemptId] ?? null
   },
 }

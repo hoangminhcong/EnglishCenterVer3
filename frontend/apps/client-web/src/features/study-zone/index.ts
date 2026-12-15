@@ -1,5 +1,0 @@
-export * from './types'
-export * from './api/studyZoneApi'
-export * from './hooks/useStudyZone'
-export { default as StudyZoneCategoryPage } from './pages/StudyZoneCategoryPage'
-export { default as StudyExercisePage } from './pages/StudyExercisePage'

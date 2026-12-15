@@ -56,51 +56,9 @@ export const ACADEMIC_REQUEST_STATUS_META: Record<
   Completed: { label: 'Đã hoàn tất xử lý', tone: 'success' },
 }
 
-export type SalesRegistrationReviewDecision =
-  | 'Reviewing'
-  | 'Approved'
-  | 'NeedAdditionalInfo'
-  | 'Rejected'
-
-export interface PendingSalesRegistrationItem {
-  id: string
-  registrationCode: string
-  status: 'Submitted' | 'Reviewing' | 'NeedAdditionalInfo'
-  leadId: string
-  leadFullName: string
-  leadPhone: string
-  leadEmail?: string
-  saleOwnerId?: string
-  saleOwnerName: string
-  courseId: string
-  courseName: string
-  branchId: string
-  branchName: string
-  classId: string
-  classCode: string
-  classStartDate: string
-  classScheduleSummary?: string
-  entryScoreTotal: number
-  targetScoreTotal: number
-  listedTuitionVnd: number
-  discountAmountVnd: number
-  netEstimatedTuitionVnd: number
-  tuitionPolicyId?: string
-  tuitionPolicyCode?: string
-  discountReason?: string
-  advisedOutcomeLabel: string
-  commitmentConditionsText: string
-  consultationNote?: string
-  reviewerNote?: string
-  submittedAt: string
-  updatedAt: string
-}
-
 export interface PlacementQueueCandidate {
   candidateKey: string
-  sourceType: 'approved_sales_registration' | 'waiting_student'
-  registrationId?: string
-  registrationCode?: string
+  sourceType: 'waiting_student'
   studentId?: string
   studentCode?: string
   fullName: string
@@ -119,7 +77,6 @@ export interface PlacementQueueCandidate {
   targetScoreTotal: number
   agreedTuitionVnd: number
   commitmentLabel?: string
-  saleOwnerName?: string
   statusLabel: string
   notes?: string
   latestContactLog?: PlacementContactLogDto
@@ -137,7 +94,6 @@ export interface AcademicDashboardData {
     droppedStudentsCount: number
     droppedOrCompletedCount: number
     pendingRequestsCount: number
-    pendingSalesRegistrationsCount: number
     upcomingClassesCount: number
   }
   waitingPlacementItems: PlacementQueueCandidate[]
@@ -149,7 +105,6 @@ export interface AcademicDashboardData {
   })[]
   pendingRequests: StudentAcademicRequestDto[]
   pendingTeachingRequestsCount: number
-  pendingSalesRegistrationsCount: number
   recentActivities: {
     id: string
     occurredAt: string

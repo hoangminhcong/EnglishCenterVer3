@@ -3,10 +3,12 @@ import { Link, useNavigate } from 'react-router-dom'
 import { ChevronDown, GraduationCap, History, Lock, LogOut, User, UserPlus } from 'lucide-react'
 import { TEST_HISTORY_PATH } from '@/config/center-info'
 import { useAuth } from '@/features/auth/hooks/useAuth'
+import { useStudentCourseAccess } from '@/features/student-portal/hooks/useStudentPortal'
 import { USER_ROLE_LABELS } from '@/features/auth/types/auth.types'
 
 export default function UserAccountDropdown() {
-  const { user, isAuthenticated, isStudent, logout } = useAuth()
+  const { isAuthenticated, logout } = useAuth()
+  const { user, hasEnrollment } = useStudentCourseAccess()
   const navigate = useNavigate()
   const [menuOpen, setMenuOpen] = useState(false)
   const [loggingOut, setLoggingOut] = useState(false)
@@ -102,18 +104,6 @@ export default function UserAccountDropdown() {
                   <UserPlus className="h-[18px] w-[18px] text-[#2878B8]" />
                   <span>Đăng ký</span>
                 </Link>
-
-                <div className="my-1 h-px bg-[#DCEAF3]" />
-
-                <Link
-                  to={TEST_HISTORY_PATH}
-                  role="menuitem"
-                  onClick={() => setMenuOpen(false)}
-                  className="flex w-full items-center gap-2.5 rounded-[9px] px-3 py-2.5 text-[14px] font-medium text-[#243B53] transition hover:bg-[#EAF6FD] hover:text-[#2878B8]"
-                >
-                  <History className="h-[18px] w-[18px] text-[#2878B8]" />
-                  <span>Lịch sử bài làm</span>
-                </Link>
               </>
             ) : (
               <>
@@ -139,7 +129,7 @@ export default function UserAccountDropdown() {
                 </Link>
 
                 {/* 2. Khóa học của tôi (Dẫn vào Cổng học viên English Center Student Portal) */}
-                {isStudent && (
+                {hasEnrollment && (
                   <Link
                     to="/student/dashboard"
                     role="menuitem"

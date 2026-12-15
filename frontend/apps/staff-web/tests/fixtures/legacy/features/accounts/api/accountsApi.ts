@@ -61,8 +61,8 @@ function mapStaffEntitiesToManagedRecord(
   effectivePermissions: readonly PermissionCode[],
 ): ManagedAccountRecord {
   const roles = assignments.map((a) => a.roleId)
-  const primaryRole: StaffRole =
-    roles[0] ?? (profile.profileType === 'TEACHER' ? 'TEACHER' : 'SALES')
+  const primaryRole = roles[0]
+  if (!primaryRole) throw new Error('Tài khoản chưa được phân quyền.')
   const primaryScopeType = assignments[0]?.scopeType ?? 'OWN'
   const primaryScopeIds = assignments[0]?.scopeIds
   const legacyScope = mapScopeTypeToLegacyDataScope(primaryScopeType, primaryRole === 'TEACHER')
@@ -204,10 +204,10 @@ export function getProfileCodeForAccount(record: ManagedAccountRecord): string {
 }
 
 export const accountsApi = {
-  async listStaffOptions(kind: 'sales' | 'teachers'): Promise<{
+  async listStaffOptions(kind: 'teachers'): Promise<{
     id: string; fullName: string; employeeCode: string; branchName: string
   }[]> {
-    const role = kind === 'sales' ? 'SALES' : 'TEACHER'
+    const role = 'TEACHER'
     return buildAllManagedAccountsFromStore()
       .filter(account => account.status === 'active' && (account.roles.includes(role) ||
         (kind === 'teachers' && account.category === 'TEACHER')))

@@ -11,7 +11,7 @@ interface ExitExamConfirmModalProps {
 }
 
 /**
- * Hộp thoại xác nhận khi học viên đang làm bài trắc nghiệm dở (Test Online hoặc Bài tập Study Zone)
+ * Hộp thoại xác nhận khi học viên đang làm bài trắc nghiệm dở (Test Online)
  * mà bấm nút Quay lại / Thoát khỏi phòng làm bài.
  */
 export default function ExitExamConfirmModal({

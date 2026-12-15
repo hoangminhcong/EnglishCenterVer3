@@ -8,7 +8,7 @@
     "build": "tsc -b && vite build --mode client",
     "lint": "oxlint -c ../../.oxlintrc.json src tests",
     "typecheck": "tsc -b",
-    "test": "node --import ./tests/register-hooks.mjs --test ./tests/clientWebCleanup.test.ts ./tests/authForms.test.mjs ./tests/articlesCache.test.mjs ./tests/studyAttempt.test.mjs ./tests/testOnlineAudio.test.mjs ./tests/httpIntegration.test.mjs",
+    "test": "node --import ./tests/register-hooks.mjs --test ./tests/clientWebCleanup.test.ts ./tests/authForms.test.mjs ./tests/articlesCache.test.mjs ./tests/testOnlineAudio.test.mjs ./tests/httpIntegration.test.mjs ./tests/vocabulary.test.mjs",
     "preview": "vite preview --mode client"
   },
   "dependencies": {
@@ -21,7 +21,9 @@
     "lucide-react": "^1.73.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router-dom": "^7.18.5"
+    "react-router-dom": "^7.18.5",
+    "tesseract.js": "6.0.1",
+    "tesseract.js-core": "6.1.2"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",

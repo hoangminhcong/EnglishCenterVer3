@@ -12,13 +12,7 @@ export function useAuth() {
     await authService.logout()
   }, [])
 
-  // Xác nhận phiên hợp lệ của học viên đang hoạt động trên Cổng Học viên
-  const isStudent = Boolean(
-    user &&
-      user.accountType === 'STUDENT' &&
-      user.portal === 'CLIENT' &&
-      user.accountStatus === 'ACTIVE',
-  )
+  const isStudent = Boolean(user)
 
   return {
     user,

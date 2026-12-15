@@ -1,10 +1,5 @@
 import type { StudentTuitionOverviewDto } from '@english-center/contracts'
 import type {
-  QuestionAnswerKey,
-  StudyExercise,
-  StudyTopic,
-} from '@/features/study-zone/types'
-import type {
   ServerTestAnswerKey,
   Test,
   TestAttempt,
@@ -444,28 +439,6 @@ export function buildRealUserHistoryFixture(attemptId = 'ATT-USER-REAL-001'): {
   return { attempt, result }
 }
 
-export const fixtureStudyTopic: StudyTopic = {
-  id: 'fx-sz-topic-1',
-  slug: 'noun-phrases-toeic',
-  category: 'grammar',
-  orderNumber: 1,
-  title: 'Cụm danh từ trong TOEIC',
-  shortDescription: 'Cách nhận diện cụm danh từ trong Part 5 & Part 6.',
-  thumbnail: 'https://cdn.example.test/images/grammar-1.jpg',
-  level: 'Trung cấp (450–600+)',
-  isPublished: true,
-  exercises: [
-    {
-      id: 'fx-sz-ex-1',
-      title: 'TEST 1',
-      subtitle: 'Part 5 – Noun Phrases',
-      questionCount: 4,
-      durationMinutes: 10,
-      level: 'Trung cấp (450–600+)',
-    },
-  ],
-}
-
 export const fixtureStudentTuitionOverview: StudentTuitionOverviewDto = {
   studentId: 'stu-tuition-01',
   studentCode: 'HV-2026-001',
@@ -504,90 +477,4 @@ export const fixtureStudentTuitionOverview: StudentTuitionOverviewDto = {
       ],
     },
   ],
-}
-
-export const fixtureStudyExercise: StudyExercise = {
-  id: 'fx-sz-ex-1',
-  topicSlug: 'noun-phrases-toeic',
-  category: 'grammar',
-  title: 'TEST 1',
-  subtitle: 'Part 5 – Noun Phrases',
-  description: 'Bài luyện tập cụm danh từ TOEIC.',
-  level: 'Trung cấp (450–600+)',
-  durationMinutes: 10,
-  instructions: 'Chọn đáp án đúng nhất cho mỗi câu.',
-  displayOrder: 1,
-  questions: [
-    {
-      id: 'sz-q1',
-      questionText: 'The new _____ policy takes effect next Monday.',
-      questionType: 'single_choice',
-      displayOrder: 1,
-      options: [
-        { id: 'sz-q1-a', label: 'A', text: 'attend' },
-        { id: 'sz-q1-b', label: 'B', text: 'attendance' },
-        { id: 'sz-q1-c', label: 'C', text: 'attending' },
-        { id: 'sz-q1-d', label: 'D', text: 'attended' },
-      ],
-    },
-    {
-      id: 'sz-q2',
-      questionText: 'Please review the _____ before signing.',
-      questionType: 'single_choice',
-      displayOrder: 2,
-      options: [
-        { id: 'sz-q2-a', label: 'A', text: 'agreement' },
-        { id: 'sz-q2-b', label: 'B', text: 'agree' },
-        { id: 'sz-q2-c', label: 'C', text: 'agreeable' },
-        { id: 'sz-q2-d', label: 'D', text: 'agreed' },
-      ],
-    },
-    {
-      id: 'sz-q3',
-      questionText: 'Ms. Lan received high _____ for her presentation.',
-      questionType: 'single_choice',
-      displayOrder: 3,
-      options: [
-        { id: 'sz-q3-a', label: 'A', text: 'praised' },
-        { id: 'sz-q3-b', label: 'B', text: 'praising' },
-        { id: 'sz-q3-c', label: 'C', text: 'praise' },
-        { id: 'sz-q3-d', label: 'D', text: 'praises' },
-      ],
-    },
-    {
-      id: 'sz-q4',
-      questionText: 'Safety _____ must be worn inside the plant.',
-      questionType: 'single_choice',
-      displayOrder: 4,
-      options: [
-        { id: 'sz-q4-a', label: 'A', text: 'equip' },
-        { id: 'sz-q4-b', label: 'B', text: 'equipped' },
-        { id: 'sz-q4-c', label: 'C', text: 'equipping' },
-        { id: 'sz-q4-d', label: 'D', text: 'equipment' },
-      ],
-    },
-  ],
-}
-
-export const fixtureStudyAnswerKeys: Record<string, QuestionAnswerKey> = {
-  'sz-q1': {
-    questionId: 'sz-q1',
-    correctOptionId: 'sz-q1-b',
-    explanation: 'Danh từ ghép attendance policy.',
-  },
-  'sz-q2': {
-    questionId: 'sz-q2',
-    correctOptionId: 'sz-q2-a',
-    explanation: 'Sau mạo từ the cần danh từ agreement.',
-  },
-  'sz-q3': {
-    questionId: 'sz-q3',
-    correctOptionId: 'sz-q3-c',
-    explanation: 'Sau tính từ high cần danh từ không đếm được praise.',
-  },
-  'sz-q4': {
-    questionId: 'sz-q4',
-    correctOptionId: 'sz-q4-d',
-    explanation: 'Cụm danh từ safety equipment.',
-  },
 }

@@ -20,13 +20,17 @@ test('Part 1 directions autoplay with hidden controls and pause before starting 
     this.dispatchEvent(new browser.Event('playing'))
   }
   browser.HTMLMediaElement.prototype.pause = () => events.push('pause')
-  const part = { partNumber: 1, section: 'listening', instructions: [], importantNotes: [] }
+  const part = {
+    partNumber: 1, section: 'listening', instructions: [], importantNotes: [],
+    introductionBlocks: [{ type: 'image', url: '/old-photo.png' }],
+  }
   const renderIntro = (key) => root.render(createElement(PartIntroduction, { key, part, onStartPart: () => events.push('start') }))
   const findButton = (label) => Array.from(document.querySelectorAll('button')).find((button) => button.textContent === label)
 
   try {
     await act(async () => renderIntro('allowed'))
     const audio = document.querySelector('audio')
+    assert.equal(document.querySelector('img').getAttribute('src'), '/images/tests/listening-part-1-intro.png')
     assert.ok(audio?.hidden)
     assert.equal(audio.controls, false)
     assert.deepEqual(events, ['play'])

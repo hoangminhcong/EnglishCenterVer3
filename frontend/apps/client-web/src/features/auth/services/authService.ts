@@ -6,12 +6,11 @@ import type {
   ResetPasswordPayload, ChangePasswordPayload,
 } from '../types/auth.types'
 
-const sessionKey = 'ec_client_local_session_v1'
+export const sessionKey = 'ec_client_local_session_v1'
 const resetKey = 'ec_client_local_reset_v1'
 const demoUser: AuthUser = {
   ...demoStudentIdentity, role: 'student',
   accountType: 'STUDENT', portal: 'CLIENT', accountStatus: 'ACTIVE',
-  defaultLandingRoute: '/student/dashboard',
 }
 
 interface LocalAccount { user: AuthUser; verifier: string }
@@ -40,12 +39,18 @@ async function verifier(id: string, password: string) {
 let currentUser: AuthUser | null = null
 const listeners = new Set<() => void>()
 function setUser(user: AuthUser | null) {
+  if (user && (!user.id || user.id === 'guest' || user.accountType !== 'STUDENT' ||
+      user.portal !== 'CLIENT' || user.accountStatus !== 'ACTIVE')) user = null
   if (currentUser?.id !== user?.id) queryClient.clear()
   currentUser = user
   for (const listener of listeners) listener()
 }
 export const authSessionStore = {
   getCurrentUser: () => currentUser,
+  requireStudentId() {
+    if (!currentUser) throw new Error('Vui lòng đăng nhập tài khoản học viên để tiếp tục.')
+    return currentUser.id
+  },
   subscribe(listener: () => void) {
     listeners.add(listener)
     return () => { listeners.delete(listener) }
@@ -100,7 +105,7 @@ export const authService = {
 
   async login({ identifier, password, rememberMe }: LoginPayload) {
     const login = identifier.trim().toLowerCase()
-    if (['admin', 'sale', 'giaovu', 'giangvien'].some(name => login === name + '@ec.test')) {
+    if (['admin', 'giaovu', 'giangvien'].some(name => login === name + '@ec.test')) {
       return { outcome: 'PORTAL_REDIRECT_REQUIRED', message: 'Mở cổng nhân sự để tiếp tục.' }
     }
     const account = accounts().find(({ user }) =>
@@ -108,7 +113,9 @@ export const authService = {
     if (!account || account.verifier !== await verifier(account.user.id, password)) {
       throw new Error('Tên đăng nhập hoặc mật khẩu chưa đúng.')
     }
-    if (isSuspended(account.user.id)) throw new Error('Tài khoản học viên đang bị khóa.')
+    if (isSuspended(account.user.id) || account.user.accountStatus !== 'ACTIVE') {
+      throw new Error('Tài khoản học viên đang bị khóa.')
+    }
     localStorage.removeItem(sessionKey)
     sessionStorage.removeItem(sessionKey)
     const storage = rememberMe ? localStorage : sessionStorage

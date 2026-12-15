@@ -1,5 +1,5 @@
 import { CheckCircle2, XCircle } from 'lucide-react'
-import ImageViewer from '@/features/study-zone/components/ImageViewer'
+import ImageViewer from './ImageViewer'
 import { normalizeOptionMedia } from '@/features/test-online/utils/questionMedia'
 import type { TestOption } from '@/features/test-online/types/test.types'
 

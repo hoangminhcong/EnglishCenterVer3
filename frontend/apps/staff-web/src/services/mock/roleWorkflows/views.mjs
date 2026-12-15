@@ -76,7 +76,7 @@ export function classView(db, c) {
   }
 }
 export function enrollmentView(db, e) {
-  const l = find(db.leads, e.leadId),
+  const l = find(db.students ?? db.leads, e.studentId ?? e.leadId),
     c = classView(db, find(db.classes, e.classId))
   return {
     ...e,
