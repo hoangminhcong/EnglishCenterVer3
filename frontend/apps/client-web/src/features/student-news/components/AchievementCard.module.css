@@ -1,0 +1,30 @@
+.thumbnail {
+  aspect-ratio: 1.82;
+}
+
+.score {
+  color: var(--ec-accent-hover);
+  font-size: 2.25rem;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.zoom {
+  position: absolute;
+  right: 0.5rem;
+  bottom: 0.5rem;
+  color: var(--ec-accent-hover);
+}
+
+.preview {
+  margin: auto;
+  max-width: 95vw;
+}
+
+.preview::backdrop {
+  background: rgb(15 23 42 / 60%);
+}
+
+.preview img {
+  max-height: 75vh;
+}

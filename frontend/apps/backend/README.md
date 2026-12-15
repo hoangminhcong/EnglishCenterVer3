@@ -19,7 +19,7 @@
 
 1. `auth` — Đăng nhập, làm mới phiên, đổi/đặt lại mật khẩu cho Học viên & Nhân sự.
 2. `users` — Quản lý tài khoản gốc (`UserAccount`).
-3. `roles-permissions` — Quản lý vai trò (`ADMIN`, `ACCOUNTANT`, `TEACHER`, `ACADEMIC`, `HR`) và quyền chi tiết (`Permission`).
+3. `roles-permissions` — Quản lý vai trò (`ADMIN`, `ACCOUNTANT`, `TEACHER`, `ACADEMIC`, `SALES`, `HR`) và quyền chi tiết (`Permission`).
 4. `students` — Hồ sơ học viên (`StudentProfile`), điểm đầu vào và mục tiêu đầu ra.
 5. `employees` & `teachers` — Hồ sơ nhân sự nội bộ và hồ sơ giảng viên/trợ giảng.
 6. `courses` — Danh mục chương trình đào tạo (`CourseCatalog`).

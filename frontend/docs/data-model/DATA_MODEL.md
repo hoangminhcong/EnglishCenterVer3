@@ -69,10 +69,9 @@ erDiagram
 
 ### 2.4. Training (Đào tạo trên lớp)
 - Bao gồm `ScheduleSession` (buổi học), `AttendanceRecord` (điểm danh chỉ đọc với học viên), `ClassAssignment` (BTVN/Demo Test do Giảng viên giao cho lớp), `AssignmentSubmission` (bài nộp chờ Giảng viên duyệt `'passed' | 'failed'`) và `OfficialExamGrade` (`Mid-test` / `Final-test`).
-- **Quy tắc tách biệt:** Bài tập Giảng viên giao (`ClassAssignment`) hoàn toàn tách rời khỏi kho bài tự luyện mở (`StudyZoneExercise`).
 
 ### 2.5. Learning Content & TOEIC Exam
-- Phân tách rõ `LearningMaterial` (tài liệu PDF/Audio/Video), `StudyZoneExercise` (bài tự luyện ngắn có nghe lại tự do) và hệ thống thi chuẩn `TestDefinition` -> `TestVersion` -> `QuestionGroup` -> `Question` -> `QuestionOption`.
+- Phân tách rõ `LearningMaterial` (tài liệu PDF/Audio/Video) và hệ thống thi chuẩn `TestDefinition` -> `TestVersion` -> `QuestionGroup` -> `Question` -> `QuestionOption`.
 - **Bảo mật đáp án & Bảo toàn phiên bản:**
   - Trong thời gian làm bài (`status = 'in_progress'`), API không bao giờ trả `correctOptionId` hoặc `explanation` xuống Frontend.
   - Khi Admin cập nhật nội dung câu hỏi hoặc bảng quy đổi điểm của một đề đã có người làm, hệ thống sinh `TestVersion` mới; mọi `TestAttempt` và `TestResult` cũ vẫn gắn cố định với `testVersionId` và `scoreScaleVersionId` tại thời điểm thi.

@@ -6,13 +6,13 @@
 
 Backend thực tế nằm tại `backend/`. Entry point `src/server.ts` chạy Express 5, middleware request ID, CORS, JSON, route, xử lý 404 và lỗi tập trung. Route chuẩn nằm dưới `/api/v1`, backend còn nhận prefix `/api`. Có 38 thư mục module, bao gồm cả service nội bộ. Router kiểm tra phiên, permission và DTO Zod trước khi controller chuyển sang service. Repository dùng SQL tham số hóa qua `pg`. Một số nghiệp vụ đọc từ view hoặc dùng chung service của module khác. [Entry point](../../../backend/src/server.ts) · [Router](../../../backend/src/routes/index.ts) · [Middleware](../../../backend/src/shared/middlewares)
 
-Đã kiểm tra cấu trúc trên một database thử nghiệm mới sau 18 migration. Catalog có 69 bảng nghiệp vụ và một bảng theo dõi migration. Phụ lục ghi khóa chính, khóa ngoại, unique, chỉ mục unique có điều kiện, số CHECK và bảng liên quan từng module. Bộ kiểm thử tạo dữ liệu cô lập cho các quan hệ, quyền và chuyển trạng thái. Dữ liệu thực tế tại môi trường vận hành chưa được khảo sát. [Catalog PostgreSQL](../api-contract/FULLSTACK_DATABASE.md) · [Migration](../../../backend/src/db/migrations)
+Đã kiểm tra cấu trúc trên một database thử nghiệm mới sau 18 migration. Danh mục trong phạm vi tài liệu gồm 62 bảng nghiệp vụ và một bảng theo dõi migration. Phụ lục ghi khóa chính, khóa ngoại, unique, chỉ mục unique có điều kiện, số CHECK và bảng liên quan từng module. Bộ kiểm thử tạo dữ liệu cô lập cho các quan hệ, quyền và chuyển trạng thái. Dữ liệu thực tế tại môi trường vận hành chưa được khảo sát. [Catalog PostgreSQL](../api-contract/FULLSTACK_DATABASE.md) · [Migration](../../../backend/src/db/migrations)
 
 Cấu hình backend xác định database, host/port, danh sách origin, cookie và SMTP. Database lưu hash token và thời hạn phiên. Seed phát triển tạo dữ liệu nhận diện và tài khoản mẫu. Phần quan trọng khi triển khai được ghi ở mục 8. [Cấu hình](../../../backend/src/config/env.ts) · [Auth](../../../backend/src/modules/auth)
 
 ## 2. API mapping
 
-[Bảng 190 phương thức và endpoint](../api-contract/FULLSTACK_MAPPING.md) đối chiếu route, adapter hiện tại, request, response, query, quyền, schema validation, mã HTTP và bảng/view được truy vấn. 188 endpoint có phản hồi thành công trong bộ kiểm thử backend. Hai danh sách còn lại, tuyển dụng nội bộ và đăng ký khóa học của Sales, trả dữ liệu qua đúng trang và đúng vai trò trong Chrome. Thao tác đọc danh sách ở đây chỉ xác minh phần đọc.
+[Bảng 178 phương thức và endpoint](../api-contract/FULLSTACK_MAPPING.md) đối chiếu route, adapter hiện tại, request, response, query, quyền, schema validation, mã HTTP và bảng/view được truy vấn. 176 endpoint có phản hồi thành công trong bộ kiểm thử backend. Hai danh sách còn lại, tuyển dụng nội bộ và đăng ký khóa học của Sales, trả dữ liệu qua đúng trang và đúng vai trò trong Chrome. Thao tác đọc danh sách ở đây chỉ xác minh phần đọc.
 
 Thứ tự tích hợp theo phụ thuộc là API client và auth → tài khoản, cơ sở và khóa học → CRM, lớp, thu chi và giảng dạy → luyện thi, học liệu và CMS. Các adapter đã có nhánh HTTP khớp contract được dùng lại. Các thay đổi cần phối hợp với backend nằm ở mục 5 và 8.
 
@@ -25,7 +25,7 @@ Thứ tự tích hợp theo phụ thuộc là API client và auth → tài kho�
 | Xếp lớp, ghi danh, hồ sơ học viên | Staff thao tác, Client xem của mình | enrollments, student_profiles, class_transfer_history |
 | Phải thu, giao dịch, biên nhận, hoàn tiền | Accounting, Client xem tổng quan học phí | receivables, payment_transactions, payment_receipts, refund_records |
 | Điểm danh, bài tập, bài nộp, sổ điểm | Giảng viên và học viên theo phạm vi | attendance_records, class_assignments, assignment_submissions, official_exam_grades |
-| Study Zone, Test Online, lượt thi, kết quả | Cả hai | study_zone_exercises, test_versions, test_attempts, student_answers, test_results |
+| Test Online, lượt thi, kết quả | Cả hai | test_versions, test_attempts, student_answers, test_results |
 | Học liệu, tin tức, tuyển dụng, vinh danh, thông tin trung tâm | Staff biên tập, Client đọc bản công khai hoặc được phép | learning_materials, news_posts, job_posts, student_achievements, center_info |
 | Dashboard và báo cáo | Staff | Tổng hợp từ ghi danh, giao dịch, điểm danh và lượt thi theo scope |
 
@@ -46,7 +46,7 @@ Thứ tự tích hợp theo phụ thuộc là API client và auth → tài kho�
 | Academic, ghi danh | Xếp lớp, lịch, hồ sơ, học vụ | Bộ test cạnh tranh ghế cuối, ghi danh trùng, chuyển lớp và giữ liên kết công nợ | Mở dashboard Giáo vụ, trang lớp Staff, lịch và hồ sơ Student |
 | Accounting | Phải thu, thanh toán, hóa đơn và hoàn tiền theo API có sẵn | Retry thanh toán, cấp biên nhận, đối chiếu, hủy, hoàn, scope chi nhánh. Kiểm tổng thu thực và khoản phải thu riêng | Mở dashboard kế toán và học phí học viên |
 | Teacher, Student Portal | Bài tập, nộp bài, điểm danh, chấm điểm, gradebook | Kiểm lớp được phân công, roster, bài nộp và lịch sử thay đổi điểm | Mở dashboard giáo viên và danh sách bài tập học viên |
-| Study Zone, TOEIC | Đề, nhóm câu, audio, tiến trình, nộp, chấm, lịch sử | Bộ test kiểm phiên bản đề, phạm vi lượt thi, bảo vệ đáp án, tiến trình audio, kết quả và lịch sử. Frontend giữ bộ điều khiển Parts 1–7 | Mở thư viện đề, Study Zone, Test Online và lịch sử. Chưa thi đủ bảy phần trên Chrome |
+| TOEIC | Đề, nhóm câu, audio, tiến trình, nộp, chấm, lịch sử | Bộ test kiểm phiên bản đề, phạm vi lượt thi, bảo vệ đáp án, tiến trình audio, kết quả và lịch sử. Frontend giữ bộ điều khiển Parts 1–7 | Mở thư viện đề, Test Online và lịch sử. Chưa thi đủ bảy phần trên Chrome |
 | CMS, học liệu, báo cáo | Center info, chi nhánh, tin, việc làm, thành tích, materials, dashboard và reports | Kiểm vòng đời xuất bản, đồng ý công khai, trạng thái tài liệu, lọc và tổng hợp theo scope | Lưu bằng form CMS Staff và hộp xác nhận, Client render giá trị mới. Đã mở Jobs, trang học viên, học liệu và báo cáo |
 
 Backend test bao phủ cả lệnh ghi, chuyển trạng thái, validation và từ chối truy cập. Mỗi màn hình mở trong Chrome chỉ chứng minh thao tác và endpoint thực sự được gọi ở màn đó. [Bộ test nghiệp vụ](../../../backend/tests/modules) · [Bằng chứng từng endpoint](../api-contract/FULLSTACK_MAPPING.md)
@@ -99,7 +99,7 @@ Các đề xuất backend dưới đây cần được chủ sở hữu backend 
 
 | Tiêu chí | Điểm/10 | Căn cứ |
 |---|---:|---|
-| Backend Compatibility | 9 | Hai ứng dụng dùng chung 190 route đã đối chiếu, còn thiếu một số capability |
+| Backend Compatibility | 9 | Hai ứng dụng dùng chung 178 route đã đối chiếu, còn thiếu một số capability |
 | Client Integration | 9 | Form, portal, học liệu và CMS chạy qua HTTP, chưa UAT toàn bộ đề thi |
 | Staff Integration | 8 | Năm vai trò và các dashboard hoạt động, còn thiếu lookup phòng ban |
 | Authentication | 8 | Đã kiểm cookie, restore, logout và sai cổng. JSON login vẫn có token |

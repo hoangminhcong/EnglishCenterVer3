@@ -14,6 +14,10 @@ import { COURSES_MOCK_KEY } from './legacy/features/courses/api/coursesApi.ts'
 import type { ManagedCourseRecord } from '@/features/courses/types/courses.types'
 import { TOEIC_TESTS_MOCK_KEY } from './legacy/features/learning/api/testAuthoringApi.ts'
 import type { ManagedToeicTestRecord } from '@/features/learning/types/testAuthoring.types'
+import {
+  SALES_CRM_MOCK_KEY,
+  type SalesMockStoreState,
+} from './legacy/features/sales/services/salesApi.ts'
 import { CENTER_CLASSES_MOCK_KEY } from './legacy/features/training/api/trainingApi.ts'
 import { writeMockCollection } from './legacy/services/mock/mockStorage.ts'
 import {
@@ -43,9 +47,10 @@ export async function seedStaffTestWorkspace(): Promise<void> {
   const nextQuarterEnd = shiftIsoYmd(today, 95)
   const createdAtIso = `${threeDaysAgo}T08:00:00.000Z`
 
-  const [adminDigest, accountantDigest, academicDigest, teacherDigest] =
+  const [adminDigest, saleDigest, accountantDigest, academicDigest, teacherDigest] =
     await Promise.all([
       hashMockCredential('acc-stf-001', 'Fixture#Pass2026'),
+      hashMockCredential('acc-stf-002', 'Fixture#Pass2026'),
       hashMockCredential('acc-stf-003', 'Fixture#Pass2026'),
       hashMockCredential('acc-stf-004', 'Fixture#Pass2026'),
       hashMockCredential('acc-stf-007', 'Fixture#Pass2026'),
@@ -57,6 +62,17 @@ export async function seedStaffTestWorkspace(): Promise<void> {
         id: 'acc-stf-001',
         username: 'nam.nguyen',
         email: 'nam.nguyen@englishcenter.edu.vn',
+        accountType: 'STAFF',
+        status: 'ACTIVE',
+        provisioningMethod: 'INVITE_LINK',
+        mustChangePassword: false,
+        createdAt: createdAtIso,
+        updatedAt: createdAtIso,
+      },
+      {
+        id: 'acc-stf-002',
+        username: 'thao.le',
+        email: 'thao.le@englishcenter.edu.vn',
         accountType: 'STAFF',
         status: 'ACTIVE',
         provisioningMethod: 'INVITE_LINK',
@@ -115,6 +131,21 @@ export async function seedStaffTestWorkspace(): Promise<void> {
         status: 'ACTIVE',
       },
       {
+        id: 'emp-stf-002',
+        userId: 'acc-stf-002',
+        employeeCode: 'NV-SAL-01',
+        fullName: 'Lê Thanh Thảo',
+        phone: '0901234502',
+        email: 'thao.le@englishcenter.edu.vn',
+        profileType: 'EMPLOYEE',
+        branchId: 'cs-ha-dong',
+        branchName: 'Cơ sở 1 – Hà Đông',
+        departmentId: 'dept-sales',
+        departmentName: 'Phòng Tư vấn Tuyển sinh',
+        jobTitle: 'Chuyên viên Tư vấn',
+        status: 'ACTIVE',
+      },
+      {
         id: 'emp-stf-003',
         userId: 'acc-stf-003',
         employeeCode: 'NV-ACC-01',
@@ -165,6 +196,7 @@ export async function seedStaffTestWorkspace(): Promise<void> {
     ],
     roleAssignments: [
       { userId: 'acc-stf-001', roleId: 'ADMIN', scopeType: 'ALL', assignedAt: createdAtIso },
+      { userId: 'acc-stf-002', roleId: 'SALES', scopeType: 'OWN', assignedAt: createdAtIso },
       { userId: 'acc-stf-003', roleId: 'ACCOUNTANT', scopeType: 'ALL', assignedAt: createdAtIso },
       { userId: 'acc-stf-004', roleId: 'ACADEMIC', scopeType: 'ALL', assignedAt: createdAtIso },
       { userId: 'acc-stf-007', roleId: 'TEACHER', scopeType: 'OWN', assignedAt: createdAtIso },
@@ -174,6 +206,7 @@ export async function seedStaffTestWorkspace(): Promise<void> {
 
   const credentialDigests: Record<string, string> = {
     'acc-stf-001': adminDigest,
+    'acc-stf-002': saleDigest,
     'acc-stf-003': accountantDigest,
     'acc-stf-004': academicDigest,
     'acc-stf-007': teacherDigest,
@@ -295,6 +328,78 @@ export async function seedStaffTestWorkspace(): Promise<void> {
       isPublishedOnWeb: false,
     },
   ]
+
+  const salesStore: SalesMockStoreState = {
+    leads: [
+      {
+        id: 'lead-fix-01',
+        fullName: 'Ngô Tuấn Kiệt',
+        phone: '0911222333',
+        email: 'tuankiet@example.com',
+        learningNeed: 'Cần học lớp Foundation tối 2-4-6 tại Hà Đông.',
+        interestedCourseIds: ['foundation-toeic'],
+        preferredBranchId: 'cs-ha-dong',
+        interestedClassId: 'sch-hd-01',
+        source: 'website-consultation',
+        consentSummary: 'Khách đăng ký tư vấn trên Website.',
+        assignedSaleId: 'acc-stf-002',
+        status: 'Registered',
+        createdAt: createdAtIso,
+        updatedAt: `${yesterday}T10:00:00.000Z`,
+      },
+    ],
+    consultations: [],
+    followUps: [],
+    leadStatusHistory: [],
+    registrations: [
+      {
+        id: 'reg-fix-01',
+        registrationCode: `REG-${currentYear}-0001`,
+        leadId: 'lead-fix-01',
+        courseId: 'foundation-toeic',
+        branchId: 'cs-ha-dong',
+        classId: 'sch-hd-01',
+        saleId: 'acc-stf-002',
+        scoreGoal: {
+          skillCategory: 'listening_reading',
+          currentScore: 220,
+          targetScore: 450,
+          scaleVersionCode: 'ETS-LR-V1',
+        },
+        commitment: {
+          advisedOutcomeLabel: '450+ TOEIC',
+          attendanceAndHomeworkConditions: 'Tham gia tối thiểu 90% số buổi học.',
+          customerConfirmedInfo: true,
+        },
+        estimatedTuition: {
+          hasPricingData: true,
+          listedTuitionVnd: 2_800_000,
+          discountAmountVnd: 0,
+          netEstimatedTuitionVnd: 2_800_000,
+        },
+        snapshot: {
+          capturedAt: `${yesterday}T10:00:00.000Z`,
+          courseCode: 'FOUNDATION',
+          courseName: 'FOUNDATION TOEIC (Xây nền)',
+          targetOutcomeLabel: 'Xây dựng nền tảng',
+          branchName: 'Cơ sở 1 – Hà Đông',
+          classCode: 'TOEIC-FD01',
+          className: 'Foundation Xây nền – Tối 2-4-6',
+          classScheduleSummary: 'Thứ 2 - Thứ 4 - Thứ 6 (18:00 – 20:00)',
+          classStartDate: nextMonthStart,
+          listedTuitionVnd: 2_800_000,
+          discountAmountVnd: 0,
+          netEstimatedTuitionVnd: 2_800_000,
+          scaleVersionCode: 'ETS-LR-V1',
+        },
+        status: 'Submitted',
+        createdAt: `${yesterday}T09:50:00.000Z`,
+        submittedAt: `${yesterday}T10:00:00.000Z`,
+        updatedAt: `${yesterday}T10:00:00.000Z`,
+      },
+    ],
+    registrationStatusHistory: [],
+  }
 
   const academicStore: AcademicOpsMockState = {
     students: [
@@ -653,6 +758,7 @@ export async function seedStaffTestWorkspace(): Promise<void> {
   writeMockCollection(BRANCHES_FIXTURE_KEY, branches)
   writeMockCollection(CENTER_CLASSES_FIXTURE_KEY, centerClasses)
   writeMockCollection(TOEIC_TESTS_FIXTURE_KEY, toeicTests)
+  writeMockCollection(SALES_CRM_MOCK_KEY, salesStore)
   writeMockCollection(ACADEMIC_OPS_MOCK_KEY, academicStore)
   writeMockCollection(ACCOUNTING_OPS_MOCK_KEY, accountingStore)
   writeMockCollection(TEACHER_OPS_MOCK_KEY, teacherStore)

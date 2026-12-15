@@ -42,7 +42,6 @@ Nguồn cấu hình chuẩn: [`navigation.config.ts`](../../apps/staff-web/src/s
 | `/content/jobs` | Có | Nội dung Website (CMS) | `jobs.view` | Hiển thị `403 – Forbidden` |
 | `/content/achievements` | Có | Nội dung Website (CMS) | `achievements.view` | Hiển thị `403 – Forbidden` |
 | `/learning/materials` | Có | Học liệu & Kho đề TOEIC | `materials.view` | Hiển thị `403 – Forbidden` |
-| `/learning/study-zone` & `/:exerciseId` | Có (trang danh sách) | Học liệu & Kho đề TOEIC | `study_zone.view` | Hiển thị `403 – Forbidden` |
 | `/learning/tests` & `/:testId` | Có (trang danh sách) | Học liệu & Kho đề TOEIC | `tests.view` | Hiển thị `403 – Forbidden` |
 | `/config/toeic` | Có | Cấu hình hệ thống | `toeic_config.view` | Hiển thị `403 – Forbidden` |
 

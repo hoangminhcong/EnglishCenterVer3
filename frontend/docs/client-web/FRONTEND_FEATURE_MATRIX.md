@@ -42,16 +42,14 @@ Bảng dưới đây ghi nhận chính xác trạng thái thực tế của từ
 | Kết quả thi Mid & Final | `/student/exam-results` | Hoàn thành (Mock-Backed & API-Ready) | 100% | Phân tích chi tiết từng Part Listening/Reading và biểu đồ tiến bộ điểm tổng trên thang 990. |
 | Gửi Yêu cầu Hỗ trợ sau khóa học | `/student/exam-results` (Modal) | Hoàn thành (Mock-Backed & API-Ready) | 100% | 4 loại yêu cầu (*Học lại*, *Bảo lưu*, *Bảo lưu quay lại học*, *Chuyển lớp*), ghi nhận trạng thái `Chờ tiếp nhận`. |
 | Thời khóa biểu Lớp học | `/student/schedule` | Hoàn thành (Mock-Backed & API-Ready) | 100% | Lịch 7 ngày theo tuần hoặc toàn khóa, hiển thị cả buổi học, kỳ thi và hạn nộp BTVN 23:00. |
-| Trạng thái Học viên chưa xếp lớp | `/student/*` | Hoàn thành (Mock-Backed & API-Ready) | 100% | Hiển thị `NoEnrollmentCard` hướng dẫn đăng ký khóa học hoặc tự luyện tại Study Zone. |
+| Trạng thái Học viên chưa xếp lớp | `/student/*` | Hoàn thành (Mock-Backed & API-Ready) | 100% | Hiển thị `NoEnrollmentCard` hướng dẫn đăng ký khóa học hoặc thi thử tại Test Online. |
 
 ---
 
-## 3. Khu vực C: Study Zone & Test Online
+## 3. Khu vực C: Test Online
 
 | Chức năng | Route | Trạng thái | Mức hoàn thiện | Ghi chú & Việc cần làm khi có Backend |
 |---|---|---|---|---|
-| Danh mục & Chi tiết bài học Study Zone | `/study-zone/:category`, `/:slug` | Hoàn thành (Mock-Backed & API-Ready) | 100% | 3 phân mục (`Grammar`, `Vocabulary`, `Listening`) kèm lý thuyết, bảng từ vựng và danh sách bài tập. |
-| Phòng luyện tập Study Zone toàn màn hình | `/study-zone/practice/:exerciseId` | Hoàn thành (Mock-Backed & API-Ready) | 100% | Độc lập không Header/Footer, chuyển từng câu 1, có xác nhận thoát 1 chạm và xác nhận nộp bài. |
 | Danh sách & Cấu hình Đề thi TOEIC | `/test-online`, `/test-online/:slug` | Hoàn thành (Mock-Backed & API-Ready) | 100% | Hỗ trợ thi Full Test 200 câu (120 phút) hoặc chọn từng Part và thời lượng tùy chỉnh. |
 | Phòng thi TOEIC trực tuyến | `/test-online/attempt/:attemptId` | Hoàn thành (Mock-Backed & API-Ready) | 100% | Có màn hình giới thiệu từng Part (tạm dừng đồng hồ), Audio Listening phát 1 lần, khóa Reading khi chưa xong Listening, tự động nộp khi hết giờ. |
 | Kết quả & Giải thích chi tiết sau thi | `/test-online/result/:attemptId` | Hoàn thành (Mock-Backed & API-Ready) | 100% | Hỗ trợ 2 kiểu xem: *Theo câu* và *Danh sách*, hiển thị transcript, bản dịch và giải thích từng câu. |

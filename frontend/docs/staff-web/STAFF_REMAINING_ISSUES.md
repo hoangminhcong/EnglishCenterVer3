@@ -7,7 +7,7 @@ Tài liệu này ghi nhận trung thực các giới hạn tự nhiên của gia
 ## 1. HIỆN TRẠNG 5 PHÂN HỆ TRÊN `apps/staff-web`
 
 Hiện tại cả **5 khu vực nghiệp vụ cốt lõi** trên `apps/staff-web` đã được triển khai hoàn chỉnh ở tầng Frontend + Session Mock Store liên thông:
-1. **Admin Portal (`ADMIN`)**: Quản trị tài khoản, phân quyền RBAC, danh mục khóa học Website, chính sách học phí, giám sát đào tạo, CMS, học liệu/Study Zone/Test Online, cấu hình TOEIC và báo cáo tổng hợp.
+1. **Admin Portal (`ADMIN`)**: Quản trị tài khoản, phân quyền RBAC, danh mục khóa học Website, chính sách học phí, giám sát đào tạo, CMS, học liệu/Test Online, cấu hình TOEIC và báo cáo tổng hợp.
 2. **Sales CRM (`SALES`)**: Quản lý Lead theo phạm vi `own`, tư vấn bất biến, lịch hẹn Follow-up, tra cứu lớp mở toàn trung tâm và nộp hồ sơ đăng ký khóa học kèm Snapshot.
 3. **Accounting Portal (`ACCOUNTANT`)**: Khoản phải thu theo `Enrollment`, thu học phí tiền mặt & chuyển khoản thủ công từng đợt, sổ cái bất biến (`Void`), phiếu thu in trình duyệt, hoàn tiền theo trần giao dịch gốc và báo cáo tài chính tách bạch.
 4. **Academic Portal (`ACADEMIC` / `HR_ACADEMIC`)**: Quản lý học viên giữ nguyên lịch sử lớp cũ, điều phối lớp học dùng chung, xếp lớp theo tháng từ hồ sơ Sale đã duyệt (`Approved` → `Converted`), duyệt nguyện vọng dạy lớp của Giảng viên, đơn Bảo lưu / Chuyển lớp / Học lại và phiên bản nội dung khóa học (`Syllabus Versioning`).

@@ -11,16 +11,8 @@ export const LEAD_SOURCES = [
 export type LeadSource = (typeof LEAD_SOURCES)[number]
 
 /* ============================================================================
- * 1. SHARED LEVEL, DIFFICULTY & EMPLOYMENT TAXONOMIES (CLIENT <-> STAFF)
+ * 1. SHARED DIFFICULTY & EMPLOYMENT TAXONOMIES (CLIENT <-> STAFF)
  * ============================================================================ */
-
-export const STUDY_LEVELS = [
-  'Cơ bản (350+)',
-  'Trung cấp (450–600+)',
-  'Nâng cao (700+)',
-  'Chuyên sâu (800+)',
-] as const
-export type StudyLevel = (typeof STUDY_LEVELS)[number]
 
 export const TEST_DIFFICULTIES = [
   'Cơ bản (350+)',

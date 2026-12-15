@@ -5,7 +5,7 @@ Tài liệu này ghi lại theo trình tự thời gian toàn bộ các thay đ�
 ---
 
 ## 1. GIAI ĐOẠN TIỀN MIGRATION – DỌN DẸP & ĐỒNG BỘ SINGLE-APP
-- Xóa bỏ 5 component legacy mồ côi không còn tham chiếu (`StudyTopicCard`, `DurationSelector`, `PartSelector`, `TestInfo`, `TestSummary`).
+- Xóa bỏ 4 component legacy mồ côi không còn tham chiếu (`DurationSelector`, `PartSelector`, `TestInfo`, `TestSummary`).
 - Chuẩn hóa thương hiệu thống nhất **`English Center`** / **`ENGLISH CENTER`** và bảng màu xanh dương nhạt `#75BDEB` trên toàn bộ giao diện và dữ liệu mẫu.
 - Đồng bộ Single Source of Truth cho Cơ sở (`branches.ts`), Khóa học (`courses/mocks.ts`), Lịch khai giảng (`scheduleMockData.ts`), Cổng học viên (`studentPortalMockData.ts`) và cấp mã câu hỏi riêng `t01..t12` cho 12 đề TOEIC.
 - Vá lỗ hổng đọc chéo lượt làm bài (`IDOR`) theo `studentId`/`ownerId` tại `attemptService.ts`, `attemptApi.ts`, `historyApi.ts`.
@@ -17,7 +17,7 @@ Tài liệu này ghi lại theo trình tự thời gian toàn bộ các thay đ�
 ## 3. GIAI ĐOẠN 2 – DI CHUYỂN `apps/client-web`
 - Khởi tạo npm Workspaces tại `package.json` gốc và cấu hình kế thừa `tsconfig.base.json`.
 - Di chuyển nguyên vẹn `public/`, `src/` (toàn bộ 11 features), `index.html`, `vite.config.ts` (cấu hình `port: 5173`, `strictPort: true`, `server.fs.allow`), `tsconfig.*.json` và `.env.example` vào `apps/client-web/`.
-- Bảo toàn 100% toàn bộ 39 route URL, giao diện và dữ liệu Mock.
+- Bảo toàn 100% toàn bộ route URL, giao diện và dữ liệu Mock.
 
 ## 4. GIAI ĐOẠN 3 – KHỞI TẠO `apps/staff-web` & `apps/backend/README.md`
 - Xây dựng ứng dụng độc lập `apps/staff-web/` (`port: 5174`, `strictPort: true`) phục vụ 6 vai trò nội bộ (`ADMIN`, `ACCOUNTANT`, `TEACHER`, `ACADEMIC`, `SALES`, `HR`).

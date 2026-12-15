@@ -52,6 +52,26 @@ export const ToeicConfigPage = lazyWithRetry(() =>
 export const ReportsPage = lazyWithRetry(() =>
   import('@/features/reports/pages/ReportsPage').then((m) => ({ default: m.ReportsPage })),
 )
+export const SalesDashboardPage = lazyWithRetry(() =>
+  import('@/features/sales/pages/SalesDashboardPage').then((m) => ({
+    default: m.SalesDashboardPage,
+  })),
+)
+export const SalesCoursesPage = lazyWithRetry(() =>
+  import('@/features/sales/pages/SalesCoursesPage').then((m) => ({
+    default: m.SalesCoursesPage,
+  })),
+)
+export const SalesNewRegistrationPage = lazyWithRetry(() =>
+  import('@/features/sales/pages/SalesNewRegistrationPage').then((m) => ({
+    default: m.SalesNewRegistrationPage,
+  })),
+)
+export const SalesRegistrationsListPage = lazyWithRetry(() =>
+  import('@/features/sales/pages/SalesRegistrationsListPage').then((m) => ({
+    default: m.SalesRegistrationsListPage,
+  })),
+)
 export const AcademicStudentsPage = lazyWithRetry(() =>
   import('@/features/academic/pages/AcademicStudentsPage').then((m) => ({
     default: m.AcademicStudentsPage,

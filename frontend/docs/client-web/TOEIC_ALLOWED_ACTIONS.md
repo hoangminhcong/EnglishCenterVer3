@@ -34,7 +34,7 @@
 |---|---|---|---|
 | Phát lại audio Listening đã hoàn thành | **PARTIAL** | **P1** | Trong lúc thi không có nút phát lại vì UI audio bị ẩn; tuy nhiên cần kích hoạt lại chế độ phát ngầm 1 lần gắn với `audioStates[audioGroupId] = 'LOCKED'`. |
 | Tua ngược / tua tiến audio trong khi thi | **PASS** | — | Không render thanh kéo tua audio trong chế độ `exam`. |
-| Tự ý thay đổi tốc độ phát trong khi thi | **PASS** | — | Menu đổi tốc độ (`0.75x..1.5x`) chỉ tồn tại ở `AudioPlayer` của Study Zone và chế độ `review` sau khi nộp bài. |
+| Tự ý thay đổi tốc độ phát trong khi thi | **PASS** | — | Menu đổi tốc độ (`0.75x..1.5x`) chỉ có trong `ReviewAudioPlayer` ở chế độ `review` sau khi nộp bài. |
 | Tải file audio đề thi xuống nếu không có quyền | **PARTIAL** | **P2** | Không có nút Download trên giao diện, nhưng ở chế độ `review` trình duyệt vẫn có thể đọc `src` trong DOM. Khi lên Production cần dùng Signed URL ngắn hạn / HLS stream từ Backend. |
 | Làm mất giới hạn phát 1 lần bằng F5 tải lại trang hoặc mở nhiều tab | **PARTIAL** | **P1** | `audioStates` được lưu vào `localStorage` để giữ trạng thái qua F5, nhưng hiện đang bị gán cứng `'LOCKED'` ngay khi khởi tạo và người dùng có kinh nghiệm vẫn có thể xóa `localStorage` nếu chưa có Backend xác thực trạng thái phiên thi. |
 

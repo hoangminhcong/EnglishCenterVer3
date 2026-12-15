@@ -18,7 +18,7 @@
 | **Khóa học & Học phí** | `courses.view`, `courses.create`, `courses.update`, `courses.publish` | `ALL` | — | — | — | — |
 | | `tuition.view`, `tuition.create`, `tuition.update` | `ALL` | — | — | — | — |
 | **Content CMS** | `center_info.*`, `branches.*`, `news.*`, `jobs.*`, `achievements.*` | `ALL` | — | — | — | — |
-| **Học liệu & TOEIC** | `materials.*`, `study_zone.*`, `tests.*`, `toeic_config.*` | `ALL` | — | — | — | — |
+| **Học liệu & TOEIC** | `materials.*`, `tests.*`, `toeic_config.*` | `ALL` | — | — | — | — |
 | **Sales CRM** | `sales.dashboard.view`, `sales.leads.view/create/update/reopen` | — | `OWN` | — | — | — |
 | | `sales.consultations.view/create`, `sales.followups.view/create/update` | — | `OWN` | — | — | — |
 | | `sales.courses.view`, `sales.classes.view` | — | `ALL` | — | — | — |

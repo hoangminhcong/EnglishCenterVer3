@@ -376,7 +376,7 @@ export function AcademicStudentDetailPage() {
               </p>
               {student.commitmentSummary.sourceRegistrationCode && (
                 <p className="text-[#2878B8]">
-                  Hồ sơ gốc: {student.commitmentSummary.sourceRegistrationCode}
+                  Hồ sơ gốc Sales: {student.commitmentSummary.sourceRegistrationCode}
                 </p>
               )}
             </div>

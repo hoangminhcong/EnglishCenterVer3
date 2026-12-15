@@ -111,6 +111,11 @@ export function StaffHeader({
           (r) => String(r.status).toLowerCase() === 'draft',
         )
       }
+      if (session.role === 'SALES' && hasPermission(session, 'sales.dashboard.view')) {
+        await reminder('/staff/sales/leads', '/sales/dashboard', 'khách hàng từ web chờ tư vấn', {
+          bucket: 'WEB_UNASSIGNED',
+        })
+      }
       if (session.role === 'ACADEMIC' && hasPermission(session, 'students.view')) {
         await reminder('/staff/academic/placement-queue', '/academic/students', 'hồ sơ chờ xếp lớp')
       }

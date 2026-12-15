@@ -56,7 +56,7 @@ apps/staff-web/src/
 │   ├── tuition/            # TuitionPoliciesPage (/tuition) có lịch sử phiên bản bất biến
 │   ├── training/           # TrainingSupervisionPage (/training) tách Lớp thực tế & Lịch Website
 │   ├── content/            # CenterInfo, Branches, News, Jobs, Achievements (kiểm soát Consent)
-│   ├── learning/           # Materials, StudyZone (List + Editor), Tests (List + Authoring + Preview)
+│   ├── learning/           # Materials, Tests (List + Authoring + Preview)
 │   ├── toeic-config/       # ToeicConfigPage (/config/toeic – Scales, Conversions, Milestones)
 │   └── reports/            # ReportsPage (/reports – 4 phân hệ báo cáo minh họa)
 ├── hooks/                  # useDocumentTitle.ts

@@ -6,19 +6,18 @@ Tài liệu này liệt kê đầy đủ và chính xác các file đã **xóa**
 
 ---
 
-## 1. CÁC FILE MÃ NGUỒN ĐÃ XÓA (`5 FILES`)
+## 1. CÁC FILE MÃ NGUỒN ĐÃ XÓA (`4 FILES`)
 
 | STT | Đường dẫn file đã xóa | Lý do xóa |
 | --- | --- | --- |
-| 1 | `src/features/study-zone/components/StudyTopicCard.tsx` | Component cũ không còn bất kỳ nơi nào import (đã thay bằng `StudyTimelineAccordion.tsx`). |
-| 2 | `src/features/test-online/components/DurationSelector.tsx` | Component chọn giờ rời thế hệ cũ không còn sử dụng (đã tích hợp vào `TestDetailPage.tsx`). |
-| 3 | `src/features/test-online/components/PartSelector.tsx` | Component chọn Part cũ không còn sử dụng (đã tích hợp bảng Part vào `TestDetailPage.tsx`). |
-| 4 | `src/features/test-online/components/TestInfo.tsx` | Component mô tả đề thi cũ không còn sử dụng. |
-| 5 | `src/features/test-online/components/TestSummary.tsx` | Component tóm tắt kết quả sơ khai cũ (đã thay bằng `TestResultSummary.tsx`). |
+| 1 | `src/features/test-online/components/DurationSelector.tsx` | Component chọn giờ rời thế hệ cũ không còn sử dụng (đã tích hợp vào `TestDetailPage.tsx`). |
+| 2 | `src/features/test-online/components/PartSelector.tsx` | Component chọn Part cũ không còn sử dụng (đã tích hợp bảng Part vào `TestDetailPage.tsx`). |
+| 3 | `src/features/test-online/components/TestInfo.tsx` | Component mô tả đề thi cũ không còn sử dụng. |
+| 4 | `src/features/test-online/components/TestSummary.tsx` | Component tóm tắt kết quả sơ khai cũ (đã thay bằng `TestResultSummary.tsx`). |
 
 ---
 
-## 2. CÁC FILE MÃ NGUỒN ĐÃ CHỈNH SỬA & CHUẨN HÓA (`22 FILES`)
+## 2. CÁC FILE MÃ NGUỒN ĐÃ CHỈNH SỬA & CHUẨN HÓA (`21 FILES`)
 
 ### Nhóm Định tuyến & Khung Bố cục (`Router & Layouts`)
 1. [router.tsx](../../apps/client-web/src/app/router/index.tsx): Kết nối lazy-import qua các barrel `index.ts` của feature; hợp nhất `/student/history` và `/student/history/:attemptId` thành `<Navigate replace />` về `/test-history` và `/test-history/:attemptId`.
@@ -45,10 +44,9 @@ Tài liệu này liệt kê đầy đủ và chính xác các file đã **xóa**
 18. [studentPortalMockData.ts](../../apps/client-web/src/features/student-portal/mocks/studentPortalMockData.ts): Tham chiếu tên khóa học và tên cơ sở trực tiếp từ `courses` & `branches`, đổi mã lớp sang `EC-S01`, nâng cấp khóa lưu trữ `ec_portal_*_v2_*`.
 19. [StudentLearningPlanPage.tsx](../../apps/client-web/src/features/student-portal/pages/StudentLearningPlanPage.tsx): Bổ sung `min-w-[640px]` cho bảng tổng hợp kế hoạch học tập trên màn hình nhỏ.
 
-### Nhóm Tự luyện `Study Zone` & Thi trực tuyến `Test Online`
-20. [StudyExercisePage.tsx](../../apps/client-web/src/features/study-zone/pages/StudyExercisePage.tsx): Đồng bộ thương hiệu `ENGLISH CENTER` và tối ưu padding thanh công cụ trên Mobile.
-21. [testMockData.ts](../../apps/client-web/src/features/test-online/mocks/testMockData.ts): Cấp tiền tố câu hỏi & đáp án độc lập `'t01'`..`'t12'` cho toàn bộ 12 đề TOEIC; đổi mã đề `HMC-2025-T01/T02` sang `EC-2025-T01/T02`.
-22. [attemptService.ts](../../apps/client-web/src/features/test-online/services/attemptService.ts), [attemptApi.ts](../../apps/client-web/src/features/test-online/api/attemptApi.ts), [historyApi.ts](../../apps/client-web/src/features/test-online/api/historyApi.ts), [TestDetailPage.tsx](../../apps/client-web/src/features/test-online/pages/TestDetailPage.tsx), [TestListPage.tsx](../../apps/client-web/src/features/test-online/pages/TestListPage.tsx), [TestResultSummary.tsx](../../apps/client-web/src/features/test-online/components/TestResultSummary.tsx), [TestSubmitModal.tsx](../../apps/client-web/src/features/test-online/components/TestSubmitModal.tsx), [QuestionNavigator.tsx](../../apps/client-web/src/features/test-online/components/QuestionNavigator.tsx): Vá triệt để lỗi IDOR (`ownerId`), thực thi cờ `allowStandaloneSelection`, bổ sung `aria-label` trạng thái câu hỏi, tối ưu bảng Part trên màn `320px` và đồng bộ thương hiệu `English Center`.
+### Nhóm Thi trực tuyến `Test Online`
+20. [testMockData.ts](../../apps/client-web/src/features/test-online/mocks/testMockData.ts): Cấp tiền tố câu hỏi & đáp án độc lập `'t01'`..`'t12'` cho toàn bộ 12 đề TOEIC; đổi mã đề `HMC-2025-T01/T02` sang `EC-2025-T01/T02`.
+21. [attemptService.ts](../../apps/client-web/src/features/test-online/services/attemptService.ts), [attemptApi.ts](../../apps/client-web/src/features/test-online/api/attemptApi.ts), [historyApi.ts](../../apps/client-web/src/features/test-online/api/historyApi.ts), [TestDetailPage.tsx](../../apps/client-web/src/features/test-online/pages/TestDetailPage.tsx), [TestListPage.tsx](../../apps/client-web/src/features/test-online/pages/TestListPage.tsx), [TestResultSummary.tsx](../../apps/client-web/src/features/test-online/components/TestResultSummary.tsx), [TestSubmitModal.tsx](../../apps/client-web/src/features/test-online/components/TestSubmitModal.tsx), [QuestionNavigator.tsx](../../apps/client-web/src/features/test-online/components/QuestionNavigator.tsx): Vá triệt để lỗi IDOR (`ownerId`), thực thi cờ `allowStandaloneSelection`, bổ sung `aria-label` trạng thái câu hỏi, tối ưu bảng Part trên màn `320px` và đồng bộ thương hiệu `English Center`.
 
 ---
 

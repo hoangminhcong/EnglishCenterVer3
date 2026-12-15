@@ -4,23 +4,20 @@ Tài liệu này ghi nhận chi tiết toàn bộ các file legacy không còn s
 
 ---
 
-## 1. DANH SÁCH 5 FILE LEGACY / ORPHAN ĐÃ XÓA KHỎI DỰ ÁN
+## 1. DANH SÁCH 4 FILE LEGACY / ORPHAN ĐÃ XÓA KHỎI DỰ ÁN
 
-Trước khi xóa, cả 5 file dưới đây đã được kiểm tra bằng công cụ quét đồ thị phụ thuộc (`audit.mjs`) và xác nhận **0 lượt import tĩnh hoặc động** trên toàn bộ `src/`:
+Trước khi xóa, cả 4 file dưới đây đã được kiểm tra bằng công cụ quét đồ thị phụ thuộc (`audit.mjs`) và xác nhận **0 lượt import tĩnh hoặc động** trên toàn bộ `src/`:
 
-1. **`src/features/study-zone/components/StudyTopicCard.tsx`**
-   - *Nguồn gốc:* Thẻ hiển thị chủ đề dạng card lưới ở phiên bản đầu của Study Zone.
-   - *Component thay thế hiện tại:* `src/features/study-zone/components/StudyTimelineAccordion.tsx` (hiển thị danh sách chuyên đề theo từng chặng có đóng/mở các bài Test 1..5).
-2. **`src/features/test-online/components/DurationSelector.tsx`**
+1. **`src/features/test-online/components/DurationSelector.tsx`**
    - *Nguồn gốc:* Bộ chọn thời gian rời ở bản phác thảo đầu tiên của Test Online.
    - *Component thay thế hiện tại:* Khối chọn thời gian tích hợp trực tiếp trong `src/features/test-online/pages/TestDetailPage.tsx`.
-3. **`src/features/test-online/components/PartSelector.tsx`**
+2. **`src/features/test-online/components/PartSelector.tsx`**
    - *Nguồn gốc:* Bộ chọn Part dạng thẻ cũ.
    - *Component thay thế hiện tại:* Bảng cấu trúc `LISTENING (Part 1–4)` & `READING (Part 5–7)` tích hợp checkbox `"Chọn từng phần"` trong `src/features/test-online/pages/TestDetailPage.tsx`.
-4. **`src/features/test-online/components/TestInfo.tsx`**
+3. **`src/features/test-online/components/TestInfo.tsx`**
    - *Nguồn gốc:* Khối mô tả đề thi cũ mang tông màu xanh đậm cũ.
    - *Component thay thế hiện tại:* Khung thông tin đề thi chuẩn hóa trong `src/features/test-online/pages/TestDetailPage.tsx`.
-5. **`src/features/test-online/components/TestSummary.tsx`**
+4. **`src/features/test-online/components/TestSummary.tsx`**
    - *Nguồn gốc:* Bản tóm tắt kết quả sơ khai chưa có phân tách LC/RC 495 điểm.
    - *Component thay thế hiện tại:* `src/features/test-online/components/TestResultSummary.tsx`.
 
@@ -28,9 +25,9 @@ Trước khi xóa, cả 5 file dưới đây đã được kiểm tra bằng cô
 
 ## 2. CÁC FILE BARREL (`index.ts`) ĐÃ ĐƯỢC KẾT NỐI LẠI VÀO HỆ THỐNG
 
-Trước khi kiểm toán, 4 file barrel `index.ts` tại `courses`, `schedules`, `study-zone` và `test-online` bị bỏ quên do `router.tsx` import sâu vào đường dẫn con. Hiện tại:
-- `src/app/router.tsx` đã chuyển sang lazy-import qua các barrel chính thức (`@/features/courses`, `@/features/schedules`, `@/features/study-zone`, `@/features/test-online`, `@/features/student-portal`).
-- Toàn bộ 5 barrel module đều hoạt động đúng vai trò cổng xuất (Public API) của từng feature mà vẫn bảo toàn khả năng tách gói `React.lazy()` của Vite.
+Trước khi kiểm toán, 3 file barrel `index.ts` tại `courses`, `schedules` và `test-online` bị bỏ quên do `router.tsx` import sâu vào đường dẫn con. Hiện tại:
+- `src/app/router.tsx` đã chuyển sang lazy-import qua các barrel chính thức (`@/features/courses`, `@/features/schedules`, `@/features/test-online`, `@/features/student-portal`).
+- Toàn bộ 4 barrel module đều hoạt động đúng vai trò cổng xuất (Public API) của từng feature mà vẫn bảo toàn khả năng tách gói `React.lazy()` của Vite.
 
 ---
 
@@ -42,7 +39,6 @@ Trước khi kiểm toán, 4 file barrel `index.ts` tại `courses`, `schedules`
 | --- | --- | --- |
 | `/documents/listening-reading` | `/learning-materials/listening-reading` | Đường dẫn tài liệu phiên bản cũ |
 | `/documents/exam-overview` | `/learning-materials/exam-review` | Đường dẫn tổng hợp đề thi cũ |
-| `/study-zone` | `/study-zone/grammar` | Mặc định mở tab Ngữ pháp đầu tiên |
 | `/student/my-courses` | `/student` | Đồng bộ về trang Tổng quan khóa học của tôi |
 | `/student/history` | `/test-history` | Hợp nhất trang Lịch sử làm bài |
 | `/student/history/:attemptId` | `/test-history/:attemptId` | Hợp nhất chi tiết Lịch sử làm bài (`LegacyStudentHistoryDetailRedirect`) |

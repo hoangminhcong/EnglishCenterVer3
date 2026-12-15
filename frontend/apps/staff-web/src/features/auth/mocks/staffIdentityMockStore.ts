@@ -150,15 +150,21 @@ export function writeStudentSupervisionAccounts(next: StudentSupervisionSeedReco
 /** Mật khẩu chung cho toàn bộ tài khoản nhân sự: Staff@2026 */
 const SEED_CREDENTIAL_SHA256_DIGESTS: Readonly<Record<string, string>> = {
   'acc-stf-001': '0ab24dd1908d857ba62b8cf84203e01eba826f200eaff3ec26d45862708b8376',
+  'acc-stf-002': 'ef8f0850e1fba3eecdd078e4f11f5389fc4bd0d3db586554b54de06f09462c05',
   'acc-stf-004': 'dc3088e48eeb7e24f4aadf927bdea29c3a99428b08a32160930ea3802182987e',
+  'acc-stf-005': 'bdd5abad17a888dc63f39997af5ba4a1c585129c8528bbed6034860384e0043e',
   'acc-stf-006': 'a85c4c52a24bf23abc7f9a50f2e9b9a4892306541cc077af2d20004612b98515',
   'acc-stf-007': 'a843891e4b71535d621c7120241acdd604bad6023a809b518ce0098534217773',
+  'acc-stf-008': '532a13726bc681a0465d2f2c7b388b7a4fa9f608f8f3ab0463b50a30862a5ccd',
 }
 const SEED_CREDENTIAL_FALLBACK_DIGESTS: Readonly<Record<string, string>> = {
   'acc-stf-001': 'ffce6eb20e7e9752',
+  'acc-stf-002': 'e40a5123b6528c59',
   'acc-stf-004': '2ec04fd40e235f00',
+  'acc-stf-005': 'c736d6c5831ec967',
   'acc-stf-006': 'd1cf35bff6a48d18',
   'acc-stf-007': 'a0fd6e997e8bd216',
+  'acc-stf-008': 'e64eabf0ffe11aff',
 }
 
 export interface MockStudentAccountIdentity {
@@ -202,6 +208,18 @@ function buildSeedIdentityStore(): StaffIdentityMockStoreState {
         updatedAt: '2026-11-27T08:05:00.000Z',
       },
       {
+        id: 'acc-stf-002',
+        username: 'tuvan',
+        email: 'tuvan@englishcenter.edu.vn',
+        accountType: 'STAFF',
+        status: 'ACTIVE',
+        provisioningMethod: 'INVITE_LINK',
+        mustChangePassword: false,
+        lastLoginAt: '2026-11-27T08:15:00.000Z',
+        createdAt: '2026-09-05T08:00:00.000Z',
+        updatedAt: '2026-11-27T08:15:00.000Z',
+      },
+      {
         id: 'acc-stf-004',
         username: 'hocvu',
         email: 'hocvu@englishcenter.edu.vn',
@@ -212,6 +230,18 @@ function buildSeedIdentityStore(): StaffIdentityMockStoreState {
         lastLoginAt: '2026-11-27T08:25:00.000Z',
         createdAt: '2026-09-05T08:00:00.000Z',
         updatedAt: '2026-11-27T08:25:00.000Z',
+      },
+      {
+        id: 'acc-stf-005',
+        username: 'tuvan2',
+        email: 'tuvan2@englishcenter.edu.vn',
+        accountType: 'STAFF',
+        status: 'ACTIVE',
+        provisioningMethod: 'INVITE_LINK',
+        mustChangePassword: false,
+        lastLoginAt: '2026-11-26T17:45:00.000Z',
+        createdAt: '2026-09-12T08:00:00.000Z',
+        updatedAt: '2026-11-26T17:45:00.000Z',
       },
       {
         id: 'acc-stf-006',
@@ -237,6 +267,18 @@ function buildSeedIdentityStore(): StaffIdentityMockStoreState {
         createdAt: '2026-09-10T08:00:00.000Z',
         updatedAt: '2026-11-27T07:55:00.000Z',
       },
+      {
+        id: 'acc-stf-008',
+        username: 'nhanvien.tamkhoa',
+        email: 'dang.vu@englishcenter.edu.vn',
+        accountType: 'STAFF',
+        status: 'LOCKED',
+        provisioningMethod: 'TEMPORARY_PASSWORD',
+        mustChangePassword: false,
+        lastLoginAt: '2026-11-02T10:00:00.000Z',
+        createdAt: '2026-09-20T08:00:00.000Z',
+        updatedAt: '2026-11-15T09:00:00.000Z',
+      },
     ],
     employeeProfiles: [
       {
@@ -255,6 +297,21 @@ function buildSeedIdentityStore(): StaffIdentityMockStoreState {
         status: 'ACTIVE',
       },
       {
+        id: 'emp-stf-002',
+        userId: 'acc-stf-002',
+        employeeCode: 'NV-SAL-01',
+        fullName: 'Lê Thanh Thảo',
+        phone: '0989688002',
+        email: 'tuvan@englishcenter.edu.vn',
+        profileType: 'EMPLOYEE',
+        branchId: 'cs-ha-dong',
+        branchName: 'Cơ sở 1 – Hà Đông',
+        departmentId: 'dept-sales',
+        departmentName: 'Phòng Tư vấn Tuyển sinh',
+        jobTitle: 'Trưởng nhóm Tư vấn Tuyển sinh',
+        status: 'ACTIVE',
+      },
+      {
         id: 'emp-stf-004',
         userId: 'acc-stf-004',
         employeeCode: 'NV-ACA-01',
@@ -267,6 +324,21 @@ function buildSeedIdentityStore(): StaffIdentityMockStoreState {
         departmentId: 'dept-academic',
         departmentName: 'Phòng Giáo vụ Đào tạo',
         jobTitle: 'Chuyên viên Quản lý Giáo vụ',
+        status: 'ACTIVE',
+      },
+      {
+        id: 'emp-stf-005',
+        userId: 'acc-stf-005',
+        employeeCode: 'NV-SAL-02',
+        fullName: 'Phạm Quốc Bảo',
+        phone: '0989688005',
+        email: 'tuvan2@englishcenter.edu.vn',
+        profileType: 'EMPLOYEE',
+        branchId: 'cs-nam-tu-liem',
+        branchName: 'Cơ sở 2 – Nam Từ Liêm',
+        departmentId: 'dept-sales',
+        departmentName: 'Phòng Tư vấn Tuyển sinh',
+        jobTitle: 'Chuyên viên Tư vấn Tuyển sinh',
         status: 'ACTIVE',
       },
       {
@@ -305,12 +377,30 @@ function buildSeedIdentityStore(): StaffIdentityMockStoreState {
         specializations: ['TOEIC Listening & Reading 700+', 'Luyện giải đề ETS chuyên sâu'],
         assignedClassCodes: ['EC-S01', 'EC-CB02'],
       },
+      {
+        id: 'emp-stf-008',
+        userId: 'acc-stf-008',
+        employeeCode: 'NV-SAL-03',
+        fullName: 'Vũ Hải Đăng',
+        phone: '0989688008',
+        email: 'dang.vu@englishcenter.edu.vn',
+        profileType: 'EMPLOYEE',
+        branchId: 'cs-tay-son',
+        branchName: 'Cơ sở 4 – Tây Sơn',
+        departmentId: 'dept-sales',
+        departmentName: 'Phòng Tư vấn Tuyển sinh',
+        jobTitle: 'Cộng tác viên Tư vấn',
+        status: 'INACTIVE',
+      },
     ],
     roleAssignments: [
       { userId: 'acc-stf-001', roleId: 'ADMIN', scopeType: 'ALL', assignedAt: '2026-09-01T08:00:00.000Z' },
+      { userId: 'acc-stf-002', roleId: 'SALES', scopeType: 'ALL', assignedAt: '2026-09-05T08:00:00.000Z' },
       { userId: 'acc-stf-004', roleId: 'ACADEMIC', scopeType: 'ALL', assignedAt: '2026-09-05T08:00:00.000Z' },
+      { userId: 'acc-stf-005', roleId: 'SALES', scopeType: 'OWN', assignedAt: '2026-09-12T08:00:00.000Z' },
       { userId: 'acc-stf-006', roleId: 'TEACHER', scopeType: 'OWN', assignedAt: '2026-09-15T08:00:00.000Z' },
       { userId: 'acc-stf-007', roleId: 'TEACHER', scopeType: 'OWN', assignedAt: '2026-09-10T08:00:00.000Z' },
+      { userId: 'acc-stf-008', roleId: 'SALES', scopeType: 'OWN', assignedAt: '2026-09-20T08:00:00.000Z' },
     ],
     auditLogs: [
       {
@@ -325,20 +415,62 @@ function buildSeedIdentityStore(): StaffIdentityMockStoreState {
         nextSummary: 'Cấp tài khoản Giảng viên Chính TOEIC (Phạm vi: Lớp được phân công)',
         reason: 'Tiếp nhận nhân sự giảng dạy học kỳ Thu – Đông 2026',
       },
+      {
+        id: 'aud-002',
+        targetUserId: 'acc-stf-008',
+        targetUsername: 'nhanvien.tamkhoa',
+        targetFullName: 'Vũ Hải Đăng',
+        actionType: 'ACCOUNT_LOCKED',
+        actorUserId: 'acc-stf-001',
+        actorName: 'Nguyễn Hoàng Nam',
+        occurredAt: '2026-11-15T09:00:00.000Z',
+        previousSummary: 'Trạng thái: ACTIVE',
+        nextSummary: 'Trạng thái: LOCKED',
+        reason: 'Tạm nghỉ phép cá nhân dài hạn theo đơn đã duyệt',
+      },
+      {
+        id: 'aud-003',
+        targetUserId: 'acc-stf-002',
+        targetUsername: 'tuvan',
+        targetFullName: 'Lê Thanh Thảo',
+        actionType: 'PROFILE_UPDATED',
+        actorUserId: 'acc-stf-001',
+        actorName: 'Nguyễn Hoàng Nam',
+        occurredAt: '2026-11-22T14:20:00.000Z',
+        previousSummary: 'Chức danh: Chuyên viên Tư vấn Tuyển sinh',
+        nextSummary: 'Chức danh: Trưởng nhóm Tư vấn Tuyển sinh (Phạm vi: ALL)',
+        reason: 'Bổ nhiệm phụ trách điều phối đội ngũ tư vấn toàn hệ thống',
+      },
     ],
   }
 }
 
 export function readStaffIdentityStore(): StaffIdentityMockStoreState {
-  const stored = readMockCollection(STAFF_IDENTITY_STORE_KEY, buildSeedIdentityStore)
+  const seed = buildSeedIdentityStore()
+  const stored = readMockCollection(STAFF_IDENTITY_STORE_KEY, () => seed)
+  if (stored === seed) return stored
+
+  // Bản v6 từng xóa tài khoản Sale khỏi bộ nhớ trình duyệt. Giữ nguyên các tài khoản đã có.
+  const salesIds = new Set(seed.roleAssignments.filter(r => r.roleId === 'SALES').map(r => r.userId))
+  const missing = seed.userAccounts.filter(account =>
+    salesIds.has(account.id) && !stored.userAccounts.some(existing =>
+      existing.id === account.id ||
+      existing.username.toLowerCase() === account.username ||
+      existing.email.toLowerCase() === account.email,
+    ),
+  )
   const remaining = stored.roleAssignments.filter(role => Object.hasOwn(FIXED_ROLE_PERMISSIONS, role.roleId))
-  if (remaining.length === stored.roleAssignments.length) return stored
+  if (!missing.length && remaining.length === stored.roleAssignments.length) return stored
   const assigned = new Set(remaining.map(role => role.userId))
   const removed = new Set(stored.roleAssignments.filter(role => !assigned.has(role.userId)).map(role => role.userId))
   const migrated = { ...stored, roleAssignments: remaining,
     userAccounts: stored.userAccounts.filter(account => !removed.has(account.id)),
     employeeProfiles: stored.employeeProfiles.filter(profile => !removed.has(profile.userId)),
   }
+  const restoredIds = new Set(missing.map(account => account.id))
+  migrated.userAccounts.push(...missing)
+  migrated.employeeProfiles.push(...seed.employeeProfiles.filter(p => restoredIds.has(p.userId)))
+  migrated.roleAssignments.push(...seed.roleAssignments.filter(r => restoredIds.has(r.userId)))
   writeStaffIdentityStore(migrated)
   return migrated
 }

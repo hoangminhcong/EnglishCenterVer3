@@ -19,7 +19,7 @@ Tài liệu này tổng hợp kết quả rà soát và tối ưu bố cục Res
 ### 2.1. Header, Topbar, Dropdown Tài khoản & Footer (`PublicLayout`)
 - **Thanh công cụ xanh dương (`Header.tsx`):**
   - Topbar đặt `relative z-[60]` và `<header>` chính đặt `sticky top-0 z-40` giúp thanh menu màu xanh `#75BDEB` luôn bám dính đầu màn hình khi cuộn xuống, đồng thời menu thả xuống của tài khoản (`UserAccountDropdown`) không bao giờ bị che khuất bởi thanh Header bên dưới.
-  - Ở màn hình `< 1024px` (`320px–820px`), hệ thống chuyển gọn sang nút Hamburger (`aria-expanded`, `aria-label`) kèm accordion con cho `Về chúng tôi`, `Tài liệu TOEIC`, `Study Zone`.
+  - Ở màn hình `< 1024px` (`320px–820px`), hệ thống chuyển gọn sang nút Hamburger (`aria-expanded`, `aria-label`) kèm accordion con cho `Về chúng tôi`, `Tài liệu TOEIC`.
 - **Nút liên hệ nổi (`FloatingContact.tsx`) & Nút lên đầu trang (`BackToTop.tsx`):**
   - Được ẩn tự động khi vào Phòng thi trực tuyến (`TestTakingPage` không dùng `PublicLayout`), tránh che khuất phương án D hoặc nút nộp bài trên điện thoại.
 
@@ -34,15 +34,15 @@ Tài liệu này tổng hợp kết quả rà soát và tối ưu bố cục Res
 - Trên Mobile & Tablet dọc (`< 900px`), Sidebar tự động chuyển sang hàng nút điều hướng linh hoạt ở đầu trang; Thời khóa biểu 7 ngày (`StudentSchedulePage.tsx`) tự động xếp 1 cột dọc rõ ràng thay vì ép 7 cột hẹp.
 - Tích hợp sẵn quy tắc `@media print` trong `src/index.css` ẩn toàn bộ thanh điều hướng (`.no-print`) khi học viên nhấn **"In kế hoạch"**.
 
-### 2.4. Phòng thi Test Online & Luyện tập Study Zone
-- **Header phòng thi (`TestTakingPage.tsx`, `StudyExercisePage.tsx`):**
+### 2.4. Phòng thi Test Online
+- **Header phòng thi (`TestTakingPage.tsx`):**
   - Tối ưu khoảng cách `px-3 sm:px-6`, rút gọn chữ phụ trên màn hình `< 640px` để đảm bảo nút `NỘP BÀI`, đồng hồ đếm ngược `tabular-nums` và nút mở bảng câu hỏi `QuestionNavigator` luôn nằm gọn trên 1 hàng kể cả ở `320px`.
 - **Khung câu hỏi 2 cột (`TestQuestionRenderer.tsx`, `QuestionRenderer.tsx`):**
   - Trên Desktop (`lg:grid-cols-12`): Cột trái (hình ảnh / đoạn văn / câu hỏi / audio khi chữa bài) và cột phải (các phương án A, B, C, D và hộp `Giải thích:`) cuộn độc lập trong vùng nhìn, có thanh nhấn dọc `#75BDEB` đặc trưng.
   - Trên Mobile/Tablet dọc: Tự động xếp cột ngữ liệu lên trên, phương án trả lời xuống dưới; khi chọn đáp án ở cụm câu hỏi kép (Part 3, 4, 6, 7), vị trí cuộn được giữ nguyên, tuyệt đối không bị nhảy lên đầu trang.
 - **Xử lý ảnh & âm thanh:**
   - Hình ảnh câu hỏi dùng `max-h-[420px] w-auto max-w-full object-contain`, xử lý mượt cả ảnh ngang lẫn ảnh dọc mà không méo tỷ lệ và có fallback thông báo lịch sự nếu URL ảnh lỗi.
-  - Trình phát âm thanh viên thuốc (`Study Zone` & `Xem lại đáp án`) dùng `w-full max-w-[460px]` co giãn linh hoạt tới tận màn `320px`.
+  - Trình phát âm thanh viên thuốc (`Xem lại đáp án`) dùng `w-full max-w-[460px]` co giãn linh hoạt tới tận màn `320px`.
 
 ### 2.5. Hộp thoại (Modals) & Khả năng truy cập (Accessibility)
 - Tất cả hộp thoại (`ConsultationModal`, `ExitExamConfirmModal`, `TestSubmitModal`, `SubmissionModal`, Modal tiếp tục bài thi) đều sử dụng `fixed inset-0 z-50 flex items-center justify-center p-4`, có `role="dialog"`, `aria-modal="true"`, khóa cuộn nền hoặc bắt phím `Escape` an toàn.

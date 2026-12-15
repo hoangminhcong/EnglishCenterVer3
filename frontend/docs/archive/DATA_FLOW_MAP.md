@@ -2,7 +2,7 @@
 
 # SƠ ĐỒ LUỒNG DỮ LIỆU HỆ THỐNG (DATA FLOW MAP) – ENGLISH CENTER
 
-Tài liệu này mô tả chi tiết luồng đi của dữ liệu giữa các tác nhân nghiệp vụ (**Admin, Giáo vụ, Giảng viên, Kế toán, Tư vấn tuyển sinh, Học viên, Khách truy cập**) và các phân khu Frontend (**Public Website, Student Portal, Study Zone, Test Online**), phục vụ trực tiếp cho việc xây dựng Backend Node.js & Database.
+Tài liệu này mô tả chi tiết luồng đi của dữ liệu giữa các tác nhân nghiệp vụ (**Admin, Giáo vụ, Giảng viên, Kế toán, Tư vấn tuyển sinh, Học viên, Khách truy cập**) và các phân khu Frontend (**Public Website, Student Portal, Test Online**), phục vụ trực tiếp cho việc xây dựng Backend Node.js & Database.
 
 ---
 
@@ -25,14 +25,12 @@ flowchart TD
         CLS["Classes, Schedules & Enrollments"]
         LMS["Learning Plans, Materials & Assignments"]
         ATT["Attendance & Official Exam Results"]
-        SZ["Study Zone Practice Bank"]
         EXM["TOEIC Tests, Answer Keys & Attempts"]
     end
 
     subgraph FrontendApp["Ứng dụng Frontend Hiện tại (English Center)"]
         PUB["Public Website"]
         PORTAL["Student Portal (/student/*)"]
-        STUDY["Study Zone (/study-zone/*)"]
         TEST["Test Online (/test-online/* & /test-history)"]
     end
 
@@ -64,7 +62,6 @@ flowchart TD
 
     LMS --> PORTAL
     ATT --> PORTAL
-    SZ --> STUDY
     EXM --> TEST
 ```
 

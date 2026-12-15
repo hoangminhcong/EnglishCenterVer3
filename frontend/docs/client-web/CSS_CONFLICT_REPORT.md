@@ -38,7 +38,7 @@ Một lỗi giao diện điển hình đã xảy ra trước đây là menu th�
 | --- | --- | --- | --- |
 | Tầng 1 – Nội dung nền | Các section, thẻ câu hỏi, bảng dữ liệu | `z-0` / `z-10` | Hiển thị nội dung trang tiêu chuẩn |
 | Tầng 2 – Nút nổi góc màn hình | `FloatingContact.tsx`, `BackToTop.tsx` | `z-30` | Nổi trên nội dung nhưng nằm dưới Header & Drawer |
-| Tầng 3 – Thanh điều hướng dính | `<header>` chính màu xanh (`Header.tsx`), Thanh công cụ phòng thi (`TestTakingPage.tsx`, `StudyExercisePage.tsx`) | `sticky top-0 z-40` | Luôn bám dính trên đỉnh màn hình khi cuộn trang |
+| Tầng 3 – Thanh điều hướng dính | `<header>` chính màu xanh (`Header.tsx`), Thanh công cụ phòng thi (`TestTakingPage.tsx`) | `sticky top-0 z-40` | Luôn bám dính trên đỉnh màn hình khi cuộn trang |
 | Tầng 4 – Hộp thoại & Ngăn kéo câu hỏi | `QuestionNavigator` Drawer, `ConsultationModal`, `TestSubmitModal`, `ExitExamConfirmModal`, `SearchModal` | `fixed inset-0 z-50` | Phủ toàn màn hình khi mở modal/drawer |
 | Tầng 5 – Topbar & Dropdown Tài khoản | Khối Topbar chứa `UserAccountDropdown` (`Header.tsx`) | `relative z-[60]` | Đảm bảo menu thả xuống của người dùng luôn nổi đè lên trên thanh `<header>` `z-40` ngay bên dưới |
 

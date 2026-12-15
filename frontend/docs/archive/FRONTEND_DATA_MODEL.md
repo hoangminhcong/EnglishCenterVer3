@@ -49,12 +49,10 @@ erDiagram
    - `agreedTuitionVnd`: Học phí chốt tại thời điểm đăng ký (Snapshot bất biến kể cả khi `Course.tuition` tăng/giảm về sau).
    - `entryScore`: `{ lc: number, rc: number, total: number }`, `goalScore`: `{ lc: number, rc: number, total: number }`.
 
-### 2.2. Phân biệt `Assignment` (Bài tập Giảng viên giao) vs `StudyExercise` (Study Zone)
+### 2.2. Bài tập Giảng viên giao (`Assignment`)
 - **`Assignment` & `AssignmentSubmission` (`src/features/student-portal/model/studentPortal.types.ts`):**
   - Thuộc về một buổi học cụ thể (`lessonId`, `sessionNumber`) của lớp mà học viên đang theo học.
   - Có `assignedDate` (chỉ mở khóa khi tới ngày học), `dueDate` (ISO-8601), `driveLink` bài làm, điểm từng kỹ năng và trạng thái xác nhận của Giảng viên: `'todo' | 'submitted' | 'passed' | 'failed'`.
-- **`StudyExercise` (`src/features/study-zone/types.ts`):**
-  - Thuộc ngân hàng tự luyện công khai theo chuyên đề (`grammar | vocabulary | listening`), cho phép làm lại không giới hạn, nghe lại âm thanh nhiều lần và không ảnh hưởng tới điều kiện chuyên cần/qua môn của lớp học.
 
 ### 2.3. Mô hình Đề thi TOEIC, Khung Câu hỏi Chuẩn hóa & Lượt làm bài (`src/features/test-online/types/test.types.ts`)
 1. **`Test` & Phiên bản đề (`TestVersion`):**

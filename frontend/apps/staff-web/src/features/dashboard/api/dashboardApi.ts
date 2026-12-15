@@ -7,6 +7,7 @@ import {
 } from '@/services/mock/operationsMockStore'
 import { accountsApi } from '@/features/accounts/api/accountsApi'
 import { coursesApi } from '@/features/courses/api/coursesApi'
+import { readSalesMockStore } from '@/features/sales/services/salesApi'
 import { readCenterClassesStore } from '@/features/training/api/trainingApi'
 import { buildRecentYearMonths, toVietnamYmd } from '@/shared/utils/staffFormatters'
 import type { DashboardPeriod, StaffDashboardOverview } from '@/features/dashboard/types/dashboard.types'
@@ -29,6 +30,7 @@ export const dashboardApi = {
     const centerClasses = readCenterClassesStore()
     const academicStore = readAcademicOpsStore()
     const accountingStore = readAccountingOpsStore()
+    const salesStore = readSalesMockStore()
 
     const teacherAccounts = accounts.filter((a) => a.category === 'TEACHER')
     const activeTeachers = teacherAccounts.filter((a) => a.accountStatus === 'ACTIVE').length
@@ -52,6 +54,13 @@ export const dashboardApi = {
     const activeEnrollmentsInPeriod = academicStore.enrollments.filter(
       (e) => e.status !== 'dropped' && periodMonths.has(toVietnamYmd(e.enrolledAt).slice(0, 7)),
     )
+    const approvedOrConvertedRegs = salesStore.registrations.filter(
+      (r) => r.status === 'Approved' || r.status === 'Converted',
+    ).length
+    const pendingRegs = salesStore.registrations.filter(
+      (r) =>
+        r.status === 'Submitted' || r.status === 'Reviewing' || r.status === 'NeedAdditionalInfo',
+    ).length
 
     const confirmedTxs = accountingStore.transactions.filter((t) => t.status === 'Confirmed')
     const pendingTxs = accountingStore.transactions.filter(
@@ -160,7 +169,7 @@ export const dashboardApi = {
           value: activeStaff,
           suffix: `/${staffAccounts.length}`,
           accentColor: 'sky',
-          subLabel: 'Admin, Giảng viên & Giáo vụ đang ACTIVE',
+          subLabel: 'Admin, Sale, Giảng viên & Giáo vụ đang ACTIVE',
           targetPath: '/accounts',
           requiredPermission: 'accounts.view',
         },
@@ -190,7 +199,7 @@ export const dashboardApi = {
           value: activeEnrollmentsInPeriod.length,
           suffix: ' lượt',
           accentColor: 'indigo',
-          subLabel: 'Số lượt ghi danh trong kỳ',
+          subLabel: `${approvedOrConvertedRegs} hồ sơ Sale duyệt • ${pendingRegs} chờ duyệt`,
           targetPath: '/reports?tab=admissions',
           requiredPermission: 'reports.view',
         },

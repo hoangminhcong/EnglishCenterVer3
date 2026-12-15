@@ -15,8 +15,8 @@ Hệ thống hỗ trợ linh hoạt cả mô hình tách riêng **Nhân sự (`H
 | `ACCOUNTANT` | Kế toán & Học phí | `all` (Đối soát toàn trung tâm) | Đã chuẩn bị RBAC & Scope; xem chính sách học phí, khóa học và báo cáo tài chính |
 | `HR_ACADEMIC` | Nhân sự – Giáo vụ (Kết hợp) | `branch` (Theo cơ sở công tác) | Đã chuẩn bị RBAC & Scope; truy cập tin tuyển dụng, học liệu, giám sát đào tạo theo quyền được cấp |
 | `HR` | Nhân sự & Tuyển dụng | `own_department` | Đã chuẩn bị RBAC & Scope; quản lý tin tuyển dụng Website và xem cơ sở |
-| `ACADEMIC` | Giáo vụ đào tạo | `branch` | Đã chuẩn bị RBAC & Scope; biên tập học liệu, Study Zone, đề thi nháp (không có quyền `tests.publish` trừ khi Admin cấp thêm) |
-| `TEACHER` | Giảng viên TOEIC | `assigned_classes_only` (Chỉ lớp được phân công) | Đã chuẩn bị RBAC & Scope; tra cứu giám sát lớp, học liệu, Study Zone và ngân hàng đề ở chế độ đọc |
+| `ACADEMIC` | Giáo vụ đào tạo | `branch` | Đã chuẩn bị RBAC & Scope; biên tập học liệu, đề thi nháp (không có quyền `tests.publish` trừ khi Admin cấp thêm) |
+| `TEACHER` | Giảng viên TOEIC | `assigned_classes_only` (Chỉ lớp được phân công) | Đã chuẩn bị RBAC & Scope; tra cứu giám sát lớp, học liệu và ngân hàng đề ở chế độ đọc |
 
 ---
 

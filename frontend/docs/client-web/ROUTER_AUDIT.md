@@ -26,10 +26,6 @@ Tài liệu này kiểm tra toàn bộ cây định tuyến tại [router.tsx](.
 | `/learning-materials/exam-review/:slug` | `ExamReviewDetailPage` | `ExamReviewDetailPage` | `PublicLayout` | Public | **Chuẩn (Active)** |
 | `/documents/listening-reading` | `<Navigate to="/learning-materials/listening-reading" replace />` | Redirect tương thích ngược | `PublicLayout` | Public | **Redirect sạch** |
 | `/documents/exam-overview` | `<Navigate to="/learning-materials/exam-review" replace />` | Redirect tương thích ngược | `PublicLayout` | Public | **Redirect sạch** |
-| `/study-zone` | `<Navigate to="/study-zone/grammar" replace />` | Redirect mặc định vào Ngữ pháp | `PublicLayout` | Public | **Redirect sạch** |
-| `/study-zone/:category` | `StudyZoneCategoryPage` | `StudyZoneCategoryPage` | `PublicLayout` | Public | **Chuẩn (Active)** |
-| `/study-zone/:category/:topicSlug` | `StudyTopicDetailPage` | `StudyTopicDetailPage` | `PublicLayout` | Public | **Chuẩn (Active)** |
-| `/study-zone/practice/:exerciseId` | `StudyExercisePage` | `StudyExercisePage` | Standalone Exam Bar | Public | **Chuẩn (Active)** |
 | `/test-online` | `TestListPage` | `TestListPage` | `PublicLayout` | Public | **Chuẩn (Active)** |
 | `/test-online/:slug` | `TestDetailPage` | `TestDetailPage` | Standalone Exam Bar | Public | **Chuẩn (Active)** |
 | `/test-online/attempt/:attemptId` | `TestTakingPage` | `TestTakingPage` | Standalone Exam Bar | Owner Guard (`ownerId`) | **Chuẩn (Active)** |

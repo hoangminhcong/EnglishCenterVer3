@@ -20,7 +20,6 @@ Mọi route bên dưới đều nằm sau `<AuthGuard>` (`accountType === 'STAFF
 | `/content/jobs` | Content CMS | `jobs.view` | `ADMIN` | Hiển thị `403` |
 | `/content/achievements` | Content CMS | `achievements.view` | `ADMIN` | Hiển thị `403` |
 | `/learning/materials` | Học liệu & TOEIC | `materials.view` | `ADMIN` | Hiển thị `403` |
-| `/learning/study-zone` & `/:exerciseId` | Học liệu & TOEIC | `study_zone.view` | `ADMIN` | Hiển thị `403` |
 | `/learning/tests` & `/:testId` | Học liệu & TOEIC | `tests.view` | `ADMIN` | Hiển thị `403` |
 | `/config/toeic` | Cấu hình hệ thống | `toeic_config.view` | `ADMIN` | Hiển thị `403` |
 | `/reports` | Báo cáo | `reports.view` | `ADMIN` | Hiển thị `403` |
@@ -56,6 +55,6 @@ Mọi route bên dưới đều nằm sau `<AuthGuard>` (`accountType === 'STAFF
 
 | Đường dẫn (`Path`) | Khu vực | Điều kiện truy cập |
 | :--- | :--- | :--- |
-| `/`, `/courses/*`, `/schedule`, `/hoc-vien/*`, `/tai-lieu/*`, `/study-zone/*`, `/test-online/*`, `/about/*`, `/contact` | Website công khai | Công khai |
+| `/`, `/courses/*`, `/schedule`, `/hoc-vien/*`, `/tai-lieu/*`, `/test-online/*`, `/about/*`, `/contact` | Website công khai | Công khai |
 | `/login`, `/register`, `/forgot-password`, `/reset-password` | Xác thực Học viên | Công khai; nếu tài khoản `STAFF` đăng nhập sẽ kích hoạt `PortalResolver` chuyển sang `STAFF_APP_URL` |
 | `/student/dashboard`, `/student/learning-plan`, `/student/assignments`, `/student/exam-results`, `/student/schedule`, `/change-password` | Student Portal | Bắt buộc phiên `accountType === 'STUDENT' && portal === 'CLIENT' && accountStatus === 'ACTIVE'`; nếu chưa đăng nhập chuyển về `/login` |

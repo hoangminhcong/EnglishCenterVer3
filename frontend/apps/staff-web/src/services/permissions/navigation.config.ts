@@ -91,6 +91,34 @@ export const staffPages = [
     permission: 'reports.view',
   },
   {
+    role: 'SALES',
+    path: '/sales/dashboard',
+    icon: 'sales_dashboard',
+    title: 'Khách hàng',
+    permission: 'sales.dashboard.view',
+  },
+  {
+    role: 'SALES',
+    path: '/sales/courses',
+    icon: 'sales_courses',
+    title: 'Lớp đang mở',
+    permission: 'sales.courses.view',
+  },
+  {
+    role: 'SALES',
+    path: '/sales/registrations/new',
+    icon: 'sales_new_reg',
+    title: 'Đăng ký khóa học',
+    permission: 'sales.registrations.create',
+  },
+  {
+    role: 'SALES',
+    path: '/sales/registrations',
+    icon: 'sales_registrations',
+    title: 'Danh sách đăng ký',
+    permission: 'sales.registrations.view',
+  },
+  {
     role: 'TEACHER',
     path: '/teacher/dashboard',
     icon: 'tea_dashboard',
@@ -162,6 +190,7 @@ export function allowedPages(session: AuthenticatedStaffSessionDto) {
 
 export const roleGroup = {
   ADMIN: 'Quản trị hệ thống (Admin)',
+  SALES: 'Tuyển sinh (Sales CRM)',
   ACADEMIC: 'Giáo vụ & Học viên',
   TEACHER: 'Giảng viên',
 } as const

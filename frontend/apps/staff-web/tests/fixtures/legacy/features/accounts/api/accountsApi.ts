@@ -204,10 +204,10 @@ export function getProfileCodeForAccount(record: ManagedAccountRecord): string {
 }
 
 export const accountsApi = {
-  async listStaffOptions(kind: 'teachers'): Promise<{
+  async listStaffOptions(kind: 'sales' | 'teachers'): Promise<{
     id: string; fullName: string; employeeCode: string; branchName: string
   }[]> {
-    const role = 'TEACHER'
+    const role = kind === 'sales' ? 'SALES' : 'TEACHER'
     return buildAllManagedAccountsFromStore()
       .filter(account => account.status === 'active' && (account.roles.includes(role) ||
         (kind === 'teachers' && account.category === 'TEACHER')))

@@ -31,6 +31,6 @@ apps/staff-web/src/features/teacher/
 
 ## 3. Tách bạch Ranh giới Chuyên môn
 
-- **Bài tập lớp (`TeacherAssignmentRecordDto`) vs Study Zone**: Giảng viên tạo bài tập gắn với `classId` + `sessionId`; không trộn vào kho bài luyện tự do Study Zone của Admin.
+- **Bài tập lớp (`TeacherAssignmentRecordDto`)**: Giảng viên tạo bài tập gắn với `classId` + `sessionId`.
 - **Bảng điểm kiểm tra (`StudentAssessmentGradeDto`)**: Tách biệt 3 nhóm `regular` / `mid` / `final`; không trộn điểm BTVN hay điểm thi thử trực tuyến vào kết quả thi chính thức.
 - **Không tự phân công lớp mới**: Giảng viên chỉ gửi `TeachingScheduleRequestDto` (`status: 'Requested'`), Giáo vụ là bên duy nhất phê duyệt phân công.

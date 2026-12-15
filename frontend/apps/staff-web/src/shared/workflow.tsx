@@ -291,6 +291,7 @@ export const accountStates: Option[] = [
 ]
 export const staffRoles: Option[] = [
   ['ADMIN', 'Admin'],
+  ['SALES', 'Sale'],
   ['ACADEMIC', 'Giáo vụ'],
   ['TEACHER', 'Giảng viên'],
 ]

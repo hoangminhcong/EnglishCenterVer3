@@ -131,6 +131,8 @@ export const router = createBrowserRouter([
       { path: '/staff/*', element: <StaffPortalRedirectPage /> },
       { path: '/admin', element: <StaffPortalRedirectPage /> },
       { path: '/admin/*', element: <StaffPortalRedirectPage /> },
+      { path: '/sales', element: <StaffPortalRedirectPage /> },
+      { path: '/sales/*', element: <StaffPortalRedirectPage /> },
       { path: '/accounting', element: <StaffPortalRedirectPage /> },
       { path: '/accounting/*', element: <StaffPortalRedirectPage /> },
       { path: '/academic', element: <StaffPortalRedirectPage /> },

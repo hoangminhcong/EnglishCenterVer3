@@ -44,10 +44,10 @@ Khi `VITE_DATA_SOURCE=api`:
 
 ---
 
-## 4. Đồng bộ Quy tắc Phòng thi TOEIC (`Test Online`) và `Study Zone`
+## 4. Đồng bộ Quy tắc Phòng thi TOEIC (`Test Online`)
 
 - [ ] **Không trả đáp án đúng khi đang làm bài:**
-  - `GET /public/tests/:slug` và `GET /public/study-zone/exercises/:id` chỉ trả về nội dung câu hỏi và các phương án `A, B, C, D`.
+  - `GET /public/tests/:slug` chỉ trả về nội dung câu hỏi và các phương án `A, B, C, D`.
   - Chỉ trả về `correctOptionId`, `explanation`, `transcript`, `translation` sau khi lượt thi đã nộp (`status === 'submitted' | 'expired'`).
 - [ ] **Quản lý thời gian thi trên Server:**
   - Khi gọi `POST /public/test-attempts/start`, Backend tính toán `startedAt` và `deadlineAt` theo đồng hồ máy chủ.

@@ -15,7 +15,7 @@ Khi đăng nhập tại `/login`:
    - Đã được xếp vào lớp **HMC-S01** – Khóa **Submarine 700+** (Giảng viên: Cô Lan Hương, Cơ sở 1 – Cầu Giấy, 24 buổi / 8 tuần).
    - Có đầy đủ tiến độ 24 buổi học, BTVN, Demo Test, Lịch sử điểm danh, Kết quả Middle Test (635/990) và Thời khóa biểu.
 2. **Tài khoản mới tự đăng ký tại `/register`**:
-   - Chưa được giáo vụ xếp lớp chính thức (`hasEnrollment: false`), hệ thống hiển thị màn hình hướng dẫn tham khảo khóa học hoặc tự luyện tại Study Zone / Test Online.
+   - Chưa được giáo vụ xếp lớp chính thức (`hasEnrollment: false`), hệ thống hiển thị màn hình hướng dẫn tham khảo khóa học hoặc thi thử tại Test Online.
 
 ## 3. Lưu trữ tương tác trong chế độ Mock
 

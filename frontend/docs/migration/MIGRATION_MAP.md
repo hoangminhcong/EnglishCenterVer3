@@ -76,7 +76,7 @@
 | `src/main.tsx`, `src/vite-env.d.ts` | `apps/client-web/src/main.tsx`, `apps/client-web/src/vite-env.d.ts` | GĐ 2 | **Di chuyển nguyên trạng** | Entry khởi tạo React 19 của Client Web. | Thấp. | `npm run build:client`. |
 | `src/App.tsx` | `apps/client-web/src/App.tsx` (+ tách gọn `app/providers/AppProviders.tsx` nếu cần nhưng giữ nguyên hành vi) | GĐ 2 | **Di chuyển (bảo toàn `QueryClientProvider` + `RouterProvider`)** | Mỗi ứng dụng (`client-web` và `staff-web`) bắt buộc sở hữu `QueryClient` và `Router` độc lập, tuyệt đối không chia sẻ qua Shared Package. | Thấp. | Kiểm tra điều hướng và cache TanStack Query. |
 | `src/index.css` | `apps/client-web/src/index.css` | GĐ 2 (và bổ sung `@source` ở GĐ 4) | **Di chuyển nguyên trạng ở GĐ 2; thêm `@source "../../../packages/ui/src";` ở GĐ 4** | Chứa `@import "tailwindcss";`, bộ biến `--ec-*`, font `Montserrat` cho Public Website, `.ec-reading-font` cho phòng thi TOEIC và `@media print` cho Student Portal. Không ép Staff Web dùng chung file CSS này để tránh xung đột font `body`. | Nếu quên `@source` ở GĐ 4, Tailwind v4 sẽ không sinh utility class cho component nằm trong `packages/ui`. | So sánh file CSS build ra và kiểm tra giao diện thực tế. |
-| `src/app/router.tsx` | `apps/client-web/src/app/router/index.tsx` (hoặc giữ re-export tương thích tại `app/router.tsx`) | GĐ 2 & GĐ 7 | **Di chuyển nguyên trạng ở GĐ 2; chuẩn hóa thư mục `app/router/` + tách file redirect ở GĐ 7** | Bảo toàn **100% toàn bộ 39 route & URL hiện có** (`/`, `/hoc-vien`, `/tai-lieu/*`, `/study-zone/*`, `/test-online/*`, `/test-history*`, `/student/*`, `/about/*`, `/login`...). | Đổi URL sẽ làm hỏng link nội bộ và bookmark. | Kiểm tra toàn bộ danh mục 39 route sau khi di chuyển. |
+| `src/app/router.tsx` | `apps/client-web/src/app/router/index.tsx` (hoặc giữ re-export tương thích tại `app/router.tsx`) | GĐ 2 & GĐ 7 | **Di chuyển nguyên trạng ở GĐ 2; chuẩn hóa thư mục `app/router/` + tách file redirect ở GĐ 7** | Bảo toàn **100% toàn bộ route & URL hiện có** (`/`, `/hoc-vien`, `/tai-lieu/*`, `/test-online/*`, `/test-history*`, `/student/*`, `/about/*`, `/login`...). | Đổi URL sẽ làm hỏng link nội bộ và bookmark. | Kiểm tra toàn bộ danh mục route sau khi di chuyển. |
 | `src/config/center-info.ts` | `apps/client-web/src/config/center-info.ts` | GĐ 2 | **Di chuyển vào Client Web** | Chứa cấu hình hiển thị thương hiệu, hotline, địa chỉ và tùy chọn form tư vấn của Client Web. | Thấp (`18+` file import qua `@/config/center-info`). | `tsc -b` xác nhận alias `@/config/center-info`. |
 | `src/layouts/*` (`10` files: `PublicLayout.tsx`, `StudentLayout.tsx`, `components/Header.tsx`, `Footer*.tsx`, `FloatingContact.tsx`, `BackToTop.tsx`, `ScrollToTop.tsx`) | `apps/client-web/src/layouts/*` | GĐ 2 | **Di chuyển vào Client Web** | Toàn bộ Layout công khai và Layout Cổng học viên thuộc riêng Client Web; Staff Web sẽ có `StaffLayout` độc lập. | Thấp. | Kiểm tra Header sticky, Dropdown tài khoản, Footer và 5 tab Cổng học viên. |
 | `src/pages/*` (`4` files: `HomePage.tsx`, `ContactPage.tsx`, `NotFoundPage.tsx`, `RouteErrorPage.tsx`) | `apps/client-web/src/pages/*` | GĐ 2 | **Di chuyển vào Client Web** | Các trang cấp cao của Website công khai. | Thấp. | Mở `/`, `/contact` và đường dẫn không tồn tại `/404-check`. |
@@ -96,7 +96,7 @@ Qua đọc chi tiết từng dòng code của cả 7 file trong `src/components/
 | `src/components/ui/FilterBar.tsx` | `apps/client-web/src/components/ui/FilterBar.tsx` | **GIỮ LẠI `apps/client-web`** | Thanh tìm kiếm marketing nền `#75BDEB` + nút cam `#F26522` đặc thù của trang Khóa học/Tin tức công khai. | `lucide-react` |
 | `src/components/ui/ImageBox.tsx` | `apps/client-web/src/components/ui/ImageBox.tsx` | **GIỮ LẠI `apps/client-web`** | Khung ảnh bài viết/khóa học với nền gradient thương hiệu Website. | `lucide-react` |
 | `src/components/ui/SocialIcons.tsx` | `apps/client-web/src/components/ui/SocialIcons.tsx` | **GIỮ LẠI `apps/client-web`** | Icon mạng xã hội (`Facebook`, `Instagram`, `Zalo`) cho Footer và nút nổi tư vấn của Website công khai. | `react` |
-| `src/components/ui/SubmissionConfirmModal.tsx` | `apps/client-web/src/components/ui/SubmissionConfirmModal.tsx` | **GIỮ LẠI `apps/client-web`** | Hộp thoại xác nhận nộp bài thi/bài luyện TOEIC (`variant: 'study' \| 'exam'`, đếm số câu đã làm/đánh dấu), thuộc miền nghiệp vụ làm bài của học viên. | `lucide-react` |
+| `src/components/ui/SubmissionConfirmModal.tsx` | `apps/client-web/src/components/ui/SubmissionConfirmModal.tsx` | **GIỮ LẠI `apps/client-web`** | Hộp thoại xác nhận nộp bài thi TOEIC (đếm số câu đã làm/đánh dấu), thuộc miền nghiệp vụ làm bài của học viên. | `lucide-react` |
 
 ---
 
@@ -115,9 +115,9 @@ Qua đọc chi tiết từng dòng code của cả 7 file trong `src/components/
 
 ---
 
-### 2.5. Toàn Bộ 11 Feature Nghiệp Vụ Hiện Tại (`src/features/*` -> `apps/client-web/src/features/*`)
+### 2.5. Toàn Bộ 10 Feature Nghiệp Vụ Hiện Tại (`src/features/*` -> `apps/client-web/src/features/*`)
 
-Tất cả **11 feature (`142` files)** hiện có đều thuộc phạm vi **Public Website + Student Portal + Study Zone + Test Online**, được **di chuyển nguyên vẹn 100%** sang `apps/client-web/src/features/`:
+Tất cả **10 feature (`125` files)** hiện có đều thuộc phạm vi **Public Website + Student Portal + Test Online**, được **di chuyển nguyên vẹn 100%** sang `apps/client-web/src/features/`:
 
 | Nguồn hiện tại | Số file | Vị trí mới (`Giai đoạn 2`) | Hành động | Kiểm tra phụ thuộc Mock Data hiện tại | Rủi ro & Cách kiểm tra |
 | --- | --- | --- | --- | --- | --- |
@@ -130,7 +130,6 @@ Tất cả **11 feature (`142` files)** hiện có đều thuộc phạm vi **Pu
 | `src/features/schedules` | `12` | `apps/client-web/src/features/schedules` | **Di chuyển nguyên trạng** | Chỉ `api/scheduleApi.ts` import động `scheduleMockData.ts`. | Kiểm tra lọc cơ sở/tháng và mở Modal tư vấn tại `/schedule`. |
 | `src/features/student-news` | `2` | `apps/client-web/src/features/student-news` | **Di chuyển nguyên trạng** | Gọi qua `articles` hooks/api. | Kiểm tra `/hoc-vien` và `/hoc-vien/:slug`. |
 | `src/features/student-portal` | `16` | `apps/client-web/src/features/student-portal` | **Di chuyển nguyên trạng** | Chỉ `repositories/studentPortal.repository.ts` import `studentPortalMockData.ts`; các trang dùng `useStudentPortalData` (TanStack Query). *(Xác nhận: hiện có 5 trang `dashboard`, `learning-plan`, `assignments`, `exam-results`, `schedule`; chưa có trang `StudentProfile` hay `MyCourses` riêng).* | Kiểm tra toàn bộ 5 tab `/student/*` với tài khoản có lớp (`stu-001`) và chưa xếp lớp (`stu-003`). |
-| `src/features/study-zone` | `17` | `apps/client-web/src/features/study-zone` | **Di chuyển nguyên trạng** | Chỉ `api/studyZoneApi.ts` import động `studyZoneMockData.ts`. | Kiểm tra 3 danh mục Ngữ pháp/Từ vựng/Luyện nghe, trình phát audio viên thuốc và nộp bài. |
 | `src/features/test-online` | `29` | `apps/client-web/src/features/test-online` | **Di chuyển nguyên trạng** | Chỉ `api/*` và `services/*` import `testMockData.ts`. **0 Page/Component import trực tiếp mock.** | Kiểm tra `/test-online`, chọn Part, làm bài Listening (audio ẩn 1 lần tự chuyển) & Reading (chuyển tự do), chấm điểm, `/test-online/result/:attemptId` và `/test-history`. |
 
 ---

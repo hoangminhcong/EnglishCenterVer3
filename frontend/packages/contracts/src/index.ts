@@ -80,6 +80,33 @@ export {
 export { LEAD_SOURCES, type LeadSource } from './public/clientSync.types'
 
 export {
+  CONSULTATION_CHANNELS,
+  COURSE_REGISTRATION_STATUSES,
+  FOLLOW_UP_ALLOWED_TRANSITIONS,
+  FOLLOW_UP_STATUSES,
+  LEAD_ALLOWED_MANUAL_TRANSITIONS,
+  LEAD_STATUSES,
+  REVIEWER_REGISTRATION_TRANSITIONS,
+  SALE_REGISTRATION_TRANSITIONS,
+  getAllowedManualLeadTransitions,
+  isLeadReopenTransition,
+  type ConsultationChannel,
+  type CourseRegistrationDto,
+  type CourseRegistrationStatus,
+  type FollowUpStatus,
+  type LeadStatus,
+  type LeadStatusHistoryDto,
+  type RegistrationCommitmentDto,
+  type RegistrationEstimatedTuitionDto,
+  type RegistrationScoreGoalDto,
+  type RegistrationSnapshotDto,
+  type RegistrationStatusHistoryDto,
+  type SalesConsultationDto,
+  type SalesFollowUpDto,
+  type SalesLeadDto,
+} from './sales/sales.types'
+
+export {
   ACADEMIC_REQUEST_STATUSES,
   ACADEMIC_REQUEST_TYPES,
   ACCOUNTING_RECEIVABLE_STATUSES,
@@ -140,7 +167,6 @@ export {
 
 export {
   JOB_EMPLOYMENT_TYPES,
-  STUDY_LEVELS,
   TEST_DIFFICULTIES,
   type JobEmploymentType,
   type PublicAchievementDto,
@@ -157,7 +183,6 @@ export {
   type StudentReceiptViewDto,
   type StudentTuitionItemDto,
   type StudentTuitionOverviewDto,
-  type StudyLevel,
   type TestDifficulty,
 } from './public/clientSync.types'
 

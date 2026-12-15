@@ -80,14 +80,7 @@ Tài liệu này định nghĩa chuẩn giao tiếp RESTful API giữa Frontend 
 | `/student-portal/assignments/:assignmentId/submissions` | `POST` | `student` | `{ driveLink?: string, partScores?: { lc: number, rc: number }, demoScores?: { lc: number, rc: number } }` | `AssignmentSubmission` | Kiểm tra HV thuộc lớp được giao bài và `assignedDate <= today` |
 | `/student-portal/support-requests` | `POST` | `student` | `{ type: 'leave' \| 'transfer' \| 'retake' \| 'other', reason: string, desiredBranchId?: string }` | `SupportRequestRecord` | Lưu yêu cầu học vụ gửi Giáo vụ xử lý |
 
-### 2.4. Phân hệ Tự luyện `Study Zone`
-| Endpoint | Method | Auth | Query / Params | Response `data` | Ghi chú |
-| --- | --- | --- | --- | --- | --- |
-| `/study-zone/categories/:category` | `GET` | Public | `grammar \| vocabulary \| listening` | `StudyStageGroup[]` | Danh sách chuyên đề & bài luyện tập |
-| `/study-zone/exercises/:exerciseId` | `GET` | Public | — | `StudyExercise` | Trả câu hỏi tự luyện kèm audio nghe lại tự do |
-| `/study-zone/exercises/:exerciseId/submit` | `POST` | Public / Optional Auth | `{ answers: Record<string, string> }` | `StudySubmissionResult` | Chấm điểm & trả giải thích chi tiết |
-
-### 2.5. Phân hệ Thi trực tuyến `Test Online TOEIC`
+### 2.4. Phân hệ Thi trực tuyến `Test Online TOEIC`
 | Endpoint | Method | Auth / Bảo mật | Request Payload | Response `data` | Quy tắc bảo mật bắt buộc trên Backend |
 | --- | --- | --- | --- | --- | --- |
 | `/tests` | `GET` | Public | `?skillCategory=listening_reading` | `TestSummaryItem[]` | Chỉ trả đề `status = 'published'` |

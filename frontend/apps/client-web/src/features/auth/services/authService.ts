@@ -105,7 +105,7 @@ export const authService = {
 
   async login({ identifier, password, rememberMe }: LoginPayload) {
     const login = identifier.trim().toLowerCase()
-    if (['admin', 'giaovu', 'giangvien'].some(name => login === name + '@ec.test')) {
+    if (['admin', 'sale', 'giaovu', 'giangvien'].some(name => login === name + '@ec.test')) {
       return { outcome: 'PORTAL_REDIRECT_REQUIRED', message: 'Mở cổng nhân sự để tiếp tục.' }
     }
     const account = accounts().find(({ user }) =>

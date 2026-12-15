@@ -18,6 +18,12 @@ export const DEPARTMENT_CATALOG: readonly DepartmentCatalogItem[] = [
     applicableProfileTypes: ['EMPLOYEE'],
   },
   {
+    id: 'dept-sales',
+    code: 'SAL',
+    name: 'Phòng Tư vấn Tuyển sinh',
+    applicableProfileTypes: ['EMPLOYEE'],
+  },
+  {
     id: 'dept-accounting',
     code: 'ACC',
     name: 'Phòng Kế toán – Học phí',

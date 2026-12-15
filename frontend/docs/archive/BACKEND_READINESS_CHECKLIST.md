@@ -9,7 +9,7 @@ Tài liệu này xác nhận mức độ sẵn sàng của Frontend **English Ce
 ## 1. HẠNG MỤC ĐÃ HOÀN TẤT TRÊN FRONTEND (`READY`)
 
 - [x] **Tách biệt hoàn toàn tầng giao tiếp dữ liệu khỏi UI Components:**
-  - Mọi trang và component gọi qua `api/*`, `services/*`, `repositories/*` và custom hooks (`useAuth`, `useStudentPortalData`, `useTests`, `useAttemptSession`, `useSchedules`, `useStudyZone`).
+  - Mọi trang và component gọi qua `api/*`, `services/*`, `repositories/*` và custom hooks (`useAuth`, `useStudentPortalData`, `useTests`, `useAttemptSession`, `useSchedules`).
 - [x] **Cờ chuyển đổi môi trường linh hoạt (`src/services/api/apiConfig.ts`):**
   - Hỗ trợ biến môi trường `VITE_API_BASE_URL` và `VITE_USE_MOCK_API` (`true` / `false`). Khi chuyển `VITE_USE_MOCK_API=false`, ứng dụng tự động gọi API thật qua `httpClient` (`axios`).
 - [x] **Cấu hình sẵn HTTP Client & Global Query Client:**
@@ -54,4 +54,4 @@ Tài liệu này xác nhận mức độ sẵn sàng của Frontend **English Ce
    VITE_USE_MOCK_API=false
    ```
 2. Cập nhật `withCredentials: true` trong `src/services/api/httpClient.ts` nếu Backend sử dụng `HttpOnly Refresh Cookie`.
-3. Kiểm thử tích hợp lần lượt theo thứ tự: `Auth` -> `Public Catalog (Courses/Schedules/Branches)` -> `Consultations` -> `Student Portal` -> `Study Zone` -> `Test Online`.
+3. Kiểm thử tích hợp lần lượt theo thứ tự: `Auth` -> `Public Catalog (Courses/Schedules/Branches)` -> `Consultations` -> `Student Portal` -> `Test Online`.

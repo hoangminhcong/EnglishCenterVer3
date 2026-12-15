@@ -14,7 +14,7 @@ Tài liệu này ghi nhận kết quả thực thi thực tế của toàn bộ 
 | **Lint Staff Web** | `npm run lint:staff` | **PASS** | `Found 0 warnings and 0 errors` (`34` files). |
 | **Lint Tổng hợp** | `npm run lint` | **PASS** | **0 warnings, 0 errors** trên tổng cộng `235` files mã nguồn. |
 | **TypeScript 4 Packages + 2 Apps** | `npm run typecheck` & `npx tsc -b` | **PASS** | Tất cả 6 workspaces biên dịch kiểu nghiêm ngặt thành công (`Exit code 0`). |
-| **Build Production Client Web** | `npm run build:client` | **PASS** | `2329 modules transformed`, tách sạch các async chunk (`branches`, `jobs`, `news`, `mocks`, `scheduleMockData`, `studentPortalMockData`, `studyZoneMockData`, `vendor`), **0 cảnh báo Vite**. |
+| **Build Production Client Web** | `npm run build:client` | **PASS** | `2329 modules transformed`, tách sạch các async chunk (`branches`, `jobs`, `news`, `mocks`, `scheduleMockData`, `studentPortalMockData`, `vendor`), **0 cảnh báo Vite**. |
 | **Build Production Staff Web** | `npm run build:staff` | **PASS** | `2185 modules transformed`, đóng gói CSS/JS sạch sẽ, **0 cảnh báo Vite**. |
 | **Build Tổng hợp Monorepo** | `npm run build` | **PASS** | Chạy nối tiếp `build:client && build:staff` thành công (`Exit code 0`). |
 | **Kiểm tra không có vòng lặp phụ thuộc** | Phân tích đồ thị import workspace | **PASS** | `utils` (0) / `contracts` (0) / `ui` (0) / `api-client -> contracts` / `apps -> packages` (`0` chu trình vòng). |

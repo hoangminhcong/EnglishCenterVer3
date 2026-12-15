@@ -6,7 +6,7 @@
 @import './controls.css';
 @source "../../../../packages/ui/src";
 
-.portal-frame:is([data-role='ACADEMIC'], [data-role='TEACHER']) .portal-page > .wf > h1 {
+.portal-frame:is([data-role='SALES'], [data-role='ACADEMIC'], [data-role='TEACHER']) .portal-page > .wf > h1 {
   @apply sr-only;
   margin: 0;
 }

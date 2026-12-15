@@ -9,6 +9,7 @@ export type StudentRole = (typeof STUDENT_ROLES)[number]
 
 export const STAFF_ROLES = [
   'ADMIN',
+  'SALES',
   'ACADEMIC',
   'TEACHER',
 ] as const
@@ -66,6 +67,23 @@ export const PERMISSION_CODES = [
   'toeic_config.activate',
   'reports.view',
 
+  // Sales CRM permissions
+  'sales.dashboard.view',
+  'sales.leads.view',
+  'sales.leads.create',
+  'sales.leads.update',
+  'sales.leads.reopen',
+  'sales.consultations.view',
+  'sales.consultations.create',
+  'sales.followups.view',
+  'sales.followups.create',
+  'sales.followups.update',
+  'sales.courses.view',
+  'sales.classes.view',
+  'sales.registrations.view',
+  'sales.registrations.create',
+  'sales.registrations.update',
+  'sales.registrations.review',
 
   // Accounting Portal permissions
   'finance.dashboard.view',

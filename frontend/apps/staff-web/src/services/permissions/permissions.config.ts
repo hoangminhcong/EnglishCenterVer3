@@ -10,6 +10,7 @@ import {
 
 export const STAFF_ROLE_LABELS: Record<StaffRole, string> = {
   ADMIN: 'Quản trị hệ thống (Admin)',
+  SALES: 'Tư vấn tuyển sinh (Sale)',
   ACADEMIC: 'Giáo vụ đào tạo',
   TEACHER: 'Giảng viên TOEIC',
 }
@@ -51,6 +52,16 @@ export const ROLE_DEFINITIONS: readonly RoleDefinitionMeta[] = [
       'Quản trị tài khoản nhân sự, danh mục khóa học, nội dung Website, kho đề TOEIC và báo cáo tổng hợp.',
   },
   {
+    role: 'SALES',
+    label: STAFF_ROLE_LABELS.SALES,
+    shortBadge: 'Sale',
+    defaultScopeType: 'OWN',
+    scope: 'own',
+    defaultLandingRoute: '/sales/dashboard',
+    description:
+      'Quản lý khách hàng tiềm năng được phân công, lịch sử tư vấn, lịch liên hệ lại và lập hồ sơ đăng ký khóa học.',
+  },
+  {
     role: 'ACADEMIC',
     label: STAFF_ROLE_LABELS.ACADEMIC,
     shortBadge: 'Giáo vụ',
@@ -58,7 +69,7 @@ export const ROLE_DEFINITIONS: readonly RoleDefinitionMeta[] = [
     scope: 'all',
     defaultLandingRoute: '/academic/students',
     description:
-      'Quản lý học viên, điều phối lớp học, xếp lớp hàng tháng và xử lý yêu cầu học vụ.',
+      'Quản lý học viên, điều phối lớp học, xếp lớp hàng tháng, duyệt hồ sơ đăng ký và xử lý yêu cầu học vụ.',
   },
   {
     role: 'TEACHER',
@@ -76,6 +87,7 @@ type PermissionModuleGroup =
   | 'Dashboard'
   | 'Accounts & Fixed Roles'
   | 'Courses'
+  | 'Sales'
   | 'Academic'
   | 'Teacher'
   | 'Content CMS'
@@ -109,6 +121,23 @@ export const PERMISSION_CATALOG: readonly PermissionMetaItem[] = [
   { code: 'courses.update', group: 'Courses', label: 'Chỉnh sửa thông tin khóa học' },
   { code: 'courses.publish', group: 'Courses', label: 'Xuất bản / Tạm dừng khóa học trên Website' },
 
+  // 4. Sales
+  { code: 'sales.dashboard.view', group: 'Sales', label: 'Xem Sales Dashboard' },
+  { code: 'sales.leads.view', group: 'Sales', label: 'Xem khách hàng tiềm năng (Lead) theo phạm vi' },
+  { code: 'sales.leads.create', group: 'Sales', label: 'Tạo mới khách hàng tiềm năng' },
+  { code: 'sales.leads.update', group: 'Sales', label: 'Cập nhật & chuyển trạng thái Lead' },
+  { code: 'sales.leads.reopen', group: 'Sales', label: 'Mở lại chăm sóc Lead kèm lý do bắt buộc' },
+  { code: 'sales.consultations.view', group: 'Sales', label: 'Xem lịch sử các lần tư vấn' },
+  { code: 'sales.consultations.create', group: 'Sales', label: 'Ghi nhận lần tư vấn mới' },
+  { code: 'sales.followups.view', group: 'Sales', label: 'Xem lịch liên hệ lại' },
+  { code: 'sales.followups.create', group: 'Sales', label: 'Tạo lịch liên hệ lại' },
+  { code: 'sales.followups.update', group: 'Sales', label: 'Cập nhật trạng thái lịch liên hệ' },
+  { code: 'sales.courses.view', group: 'Sales', label: 'Xem danh mục khóa học để tư vấn' },
+  { code: 'sales.classes.view', group: 'Sales', label: 'Xem các lớp đang mở tuyển sinh toàn hệ thống' },
+  { code: 'sales.registrations.view', group: 'Sales', label: 'Xem danh sách đăng ký khóa học' },
+  { code: 'sales.registrations.create', group: 'Sales', label: 'Lập hồ sơ đăng ký khóa học' },
+  { code: 'sales.registrations.update', group: 'Sales', label: 'Cập nhật hồ sơ đăng ký khóa học' },
+  { code: 'sales.registrations.review', group: 'Sales', label: 'Xét duyệt hồ sơ đăng ký chuyển sang Xếp lớp (Giáo vụ)' },
 
   // 5. Accounting
 
@@ -239,6 +268,23 @@ export const FIXED_ROLE_PERMISSIONS: Readonly<Record<StaffRole, readonly Permiss
     'toeic_config.update',
     'toeic_config.activate',
   ],
+  SALES: [
+    'sales.dashboard.view',
+    'sales.leads.view',
+    'sales.leads.create',
+    'sales.leads.update',
+    'sales.leads.reopen',
+    'sales.consultations.view',
+    'sales.consultations.create',
+    'sales.followups.view',
+    'sales.followups.create',
+    'sales.followups.update',
+    'sales.courses.view',
+    'sales.classes.view',
+    'sales.registrations.view',
+    'sales.registrations.create',
+    'sales.registrations.update',
+  ],
   ACADEMIC: [
     'academic.dashboard.view',
     'students.view',
@@ -255,6 +301,7 @@ export const FIXED_ROLE_PERMISSIONS: Readonly<Record<StaffRole, readonly Permiss
     'student-status.manage',
     'course-content.view',
     'course-content.update',
+    'sales.registrations.review',
   ],
   TEACHER: [
     'teacher.dashboard.view',
@@ -332,11 +379,14 @@ const LANDING_ROUTE_CANDIDATES: readonly {
   requiredPermissions: readonly PermissionCode[]
 }[] = [
   { path: '/dashboard', requiredPermissions: ['dashboard.view'] },
+  { path: '/sales/dashboard', requiredPermissions: ['sales.dashboard.view'] },
   { path: '/teacher/dashboard', requiredPermissions: ['teacher.dashboard.view'] },
   { path: '/accounts', requiredPermissions: ['accounts.view'] },
   { path: '/accounts/roles', requiredPermissions: ['roles.view'] },
   { path: '/courses', requiredPermissions: ['courses.view'] },
   { path: '/training', requiredPermissions: ['training.view'] },
+  { path: '/sales/courses', requiredPermissions: ['sales.courses.view'] },
+  { path: '/sales/registrations', requiredPermissions: ['sales.registrations.view'] },
   { path: '/academic/students', requiredPermissions: ['students.view'] },
   { path: '/academic/classes', requiredPermissions: ['classes.view'] },
   { path: '/academic/placement', requiredPermissions: ['class-placement.view'] },
@@ -385,9 +435,17 @@ const VALID_DYNAMIC_STAFF_ROUTE_RULES: readonly {
   { pattern: /^\/academic\/students\/[^/]+$/, anyPermissions: ['students.view'] },
   { pattern: /^\/academic\/classes\/[^/]+$/, anyPermissions: ['classes.view'] },
   { pattern: /^\/teacher\/classes\/[^/]+$/, anyPermissions: ['teacher.classes.view'] },
+  { pattern: /^\/sales\/leads\/[^/]+$/, anyPermissions: ['sales.leads.view'] },
+  { pattern: /^\/sales\/courses\/[^/]+$/, anyPermissions: ['sales.courses.view'] },
+  { pattern: /^\/sales\/registrations\/new$/, anyPermissions: ['sales.registrations.create'] },
+  {
+    pattern: /^\/sales\/registrations\/[^/]+$/,
+    anyPermissions: ['sales.registrations.view', 'sales.registrations.review'],
+  },
   { pattern: /^\/learning\/tests\/[^/]+$/, anyPermissions: ['tests.view'] },
   { pattern: /^\/roles$/, anyPermissions: ['roles.view'] },
   { pattern: /^\/admin(\/dashboard)?$/, anyPermissions: ['dashboard.view'] },
+  { pattern: /^\/sales$/, anyPermissions: ['sales.dashboard.view'] },
   { pattern: /^\/academic$/, anyPermissions: ['academic.dashboard.view'] },
   { pattern: /^\/teacher$/, anyPermissions: ['teacher.dashboard.view'] },
   { pattern: /^\/content$/, anyPermissions: ['center_info.view'] },
