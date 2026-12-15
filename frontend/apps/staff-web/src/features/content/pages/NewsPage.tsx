@@ -371,9 +371,6 @@ export function NewsPage() {
                     <DataTableRow key={item.id}>
                       <DataTableCell>
                         <p className="section-emphasis font-bold">{item.title}</p>
-                        <p className="text-xs text-[#64748B]">
-                          {item.blocks.length} khối nội dung
-                        </p>
                       </DataTableCell>
                       <DataTableCell className="section-support-text text-xs font-medium whitespace-nowrap">
                         {item.publishedDate}

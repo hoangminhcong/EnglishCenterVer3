@@ -76,10 +76,9 @@ export function TestAuthoringPage() {
     queryFn: () => testAuthoringApi.listTests(),
   })
 
-  const { data: scales = [] } = useQuery({
-    queryKey: ['staff', 'toeic-config', 'lookup'],
-    queryFn: () => toeicConfigApi.lookup(),
-    select: (lookup) => lookup.scales,
+  const { data: conversionTables = [] } = useQuery({
+    queryKey: ['staff', 'toeic-conversions'],
+    queryFn: () => toeicConfigApi.listConversionTables(),
   })
 
   const [editedDraft, setEditedDraft] = useState<ManagedToeicTestRecord | null>(null)
@@ -209,14 +208,14 @@ export function TestAuthoringPage() {
   const selectedPart =
     draft.parts.find((p) => p.partNumber === selectedPartNum) ?? draft.parts[0]!
 
-  const scaleOptions = (() => {
+  const conversionOptions = (() => {
     const opts =
-      scales.length > 0
-        ? scales.map((sc) => ({
-            value: sc.versionCode,
-            label: `${sc.versionCode} – ${sc.name}${sc.status === 'active' ? ' (Đang áp dụng)' : ''}`,
+      conversionTables.length > 0
+        ? conversionTables.map((cv) => ({
+            value: cv.versionCode,
+            label: `${cv.title}${cv.status === 'active' ? ' (Đang áp dụng)' : ''}`,
           }))
-        : [{ value: '', label: 'Chưa có thang điểm đang áp dụng' }]
+        : [{ value: '', label: 'Chưa có bảng quy đổi điểm nào' }]
     if (
       draft.scoreScaleVersionCode &&
       !opts.some((o) => o.value === draft.scoreScaleVersionCode)
@@ -228,6 +227,10 @@ export function TestAuthoringPage() {
     }
     return opts
   })()
+
+  const activeConversionTitle =
+    conversionTables.find((cv) => cv.versionCode === draft.scoreScaleVersionCode)?.title ??
+    draft.scoreScaleVersionCode
 
   const rejectFailedMedia = (mediaStatus?: string): boolean => {
     if (mediaStatus === 'failed') {
@@ -322,11 +325,11 @@ export function TestAuthoringPage() {
     const nextParts = draft.parts.map((p) =>
       p.partNumber === partNumber
         ? {
-            ...p,
-            groups: p.groups.map((g) =>
-              g.id === groupId ? { ...g, questions: [...g.questions, newQ] } : g,
-            ),
-          }
+          ...p,
+          groups: p.groups.map((g) =>
+            g.id === groupId ? { ...g, questions: [...g.questions, newQ] } : g,
+          ),
+        }
         : p,
     )
     updatePartsAndKeys(nextParts, {
@@ -581,50 +584,15 @@ export function TestAuthoringPage() {
               />
               <div className="sm:col-span-2">
                 <SelectField
-                  label="Khung thang điểm TOEIC gắn kèm"
+                  label="Bảng quy đổi điểm TOEIC gắn kèm"
                   disabled={!canUpdate}
                   value={draft.scoreScaleVersionCode}
                   onChange={(e) =>
                     setDraft({ ...draft, scoreScaleVersionCode: e.target.value })
                   }
-                  options={scaleOptions}
+                  options={conversionOptions}
                 />
               </div>
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-bold uppercase text-[#243B53]">
-                Mô tả giới thiệu đề thi
-              </label>
-              <textarea
-                rows={2}
-                disabled={!canUpdate}
-                value={draft.description}
-                onChange={(e) => setDraft({ ...draft, description: e.target.value })}
-                aria-label="Mô tả đề thi"
-                className="w-full rounded-xl border border-[#DCEAF3] p-3 text-xs outline-none focus:border-[#75BDEB]"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-bold uppercase text-[#243B53]">
-                Hướng dẫn làm bài chung (Mỗi dòng 1 quy định)
-              </label>
-              <textarea
-                rows={3}
-                disabled={!canUpdate}
-                value={draft.generalInstructions.join('\n')}
-                onChange={(e) =>
-                  setDraft({
-                    ...draft,
-                    generalInstructions: e.target.value
-                      .split('\n')
-                      .map((s) => s.trim())
-                      .filter(Boolean),
-                  })
-                }
-                className="w-full rounded-xl border border-[#DCEAF3] p-3 text-xs outline-none focus:border-[#75BDEB]"
-              />
             </div>
 
             <div className="space-y-2.5 border-t border-[#EEF4F8] pt-3">
@@ -649,9 +617,8 @@ export function TestAuthoringPage() {
                 {draft.parts.map((part) => (
                   <label
                     key={part.partNumber}
-                    className={`flex items-center gap-2 rounded-xl border border-[#DCEAF3] p-2 text-xs font-semibold ${
-                      !draft.allowPartSelection ? 'opacity-50' : ''
-                    }`}
+                    className={`flex items-center gap-2 rounded-xl border border-[#DCEAF3] p-2 text-xs font-semibold ${!draft.allowPartSelection ? 'opacity-50' : ''
+                      }`}
                   >
                     <input
                       type="checkbox"
@@ -702,8 +669,12 @@ export function TestAuthoringPage() {
                     </div>
                     <p className="mt-1.5 font-semibold text-[#243B53]">{ver.changeNote}</p>
                     <p className="mt-1 text-[#64748B]">
-                      Số câu: <strong>{ver.totalQuestions}</strong> • Khung điểm:{' '}
-                      <code>{ver.scoreScaleVersionCode}</code> • Bởi: {ver.publishedBy}
+                      Số câu: <strong>{ver.totalQuestions}</strong> • Bảng quy đổi:{' '}
+                      <code>
+                        {conversionTables.find((cv) => cv.versionCode === ver.scoreScaleVersionCode)
+                          ?.title ?? ver.scoreScaleVersionCode}
+                      </code>{' '}
+                      • Bởi: {ver.publishedBy}
                     </p>
                   </div>
                 ))}
@@ -822,11 +793,11 @@ export function TestAuthoringPage() {
                             draft.parts.map((p) =>
                               p.partNumber === selectedPart.partNumber
                                 ? {
-                                    ...p,
-                                    groups: p.groups.map((g) =>
-                                      g.id === grp.id ? { ...g, groupTitle: title } : g,
-                                    ),
-                                  }
+                                  ...p,
+                                  groups: p.groups.map((g) =>
+                                    g.id === grp.id ? { ...g, groupTitle: title } : g,
+                                  ),
+                                }
                                 : p,
                             ),
                           )
@@ -850,21 +821,21 @@ export function TestAuthoringPage() {
                               draft.parts.map((p) =>
                                 p.partNumber === selectedPart.partNumber
                                   ? {
-                                      ...p,
-                                      groups: p.groups.map((g) => {
-                                        if (g.id !== grp.id) return g
-                                        const second = g.passages?.[1]?.trim()
-                                        const extra = g.passages?.slice(2) ?? []
-                                        const nextPassages = second
-                                          ? [passage, g.passages![1]!, ...extra]
-                                          : undefined
-                                        return {
-                                          ...g,
-                                          passageText: passage,
-                                          passages: nextPassages,
-                                        }
-                                      }),
-                                    }
+                                    ...p,
+                                    groups: p.groups.map((g) => {
+                                      if (g.id !== grp.id) return g
+                                      const second = g.passages?.[1]?.trim()
+                                      const extra = g.passages?.slice(2) ?? []
+                                      const nextPassages = second
+                                        ? [passage, g.passages![1]!, ...extra]
+                                        : undefined
+                                      return {
+                                        ...g,
+                                        passageText: passage,
+                                        passages: nextPassages,
+                                      }
+                                    }),
+                                  }
                                   : p,
                               ),
                             )
@@ -889,20 +860,20 @@ export function TestAuthoringPage() {
                                 draft.parts.map((p) =>
                                   p.partNumber === selectedPart.partNumber
                                     ? {
-                                        ...p,
-                                        groups: p.groups.map((g) => {
-                                          if (g.id !== grp.id) return g
-                                          const extra = g.passages?.slice(2) ?? []
-                                          const nextPassages =
-                                            secondPassage.trim() || extra.length > 0
-                                              ? [g.passageText, secondPassage, ...extra]
-                                              : undefined
-                                          return {
-                                            ...g,
-                                            passages: nextPassages,
-                                          }
-                                        }),
-                                      }
+                                      ...p,
+                                      groups: p.groups.map((g) => {
+                                        if (g.id !== grp.id) return g
+                                        const extra = g.passages?.slice(2) ?? []
+                                        const nextPassages =
+                                          secondPassage.trim() || extra.length > 0
+                                            ? [g.passageText, secondPassage, ...extra]
+                                            : undefined
+                                        return {
+                                          ...g,
+                                          passages: nextPassages,
+                                        }
+                                      }),
+                                    }
                                     : p,
                                 ),
                               )
@@ -922,14 +893,14 @@ export function TestAuthoringPage() {
                             value={
                               grp.audioUrl
                                 ? {
-                                    id: `gaud-${grp.id}`,
-                                    kind: 'audio',
-                                    fileName: `group-audio-${grp.id}.wav`,
-                                    mimeType: 'audio/wav',
-                                    durationSec: grp.audioDurationSeconds,
-                                    url: grp.audioUrl,
-                                    status: grp.audioUrl.startsWith('blob:') ? 'temporary' : 'ready',
-                                  }
+                                  id: `gaud-${grp.id}`,
+                                  kind: 'audio',
+                                  fileName: `group-audio-${grp.id}.wav`,
+                                  mimeType: 'audio/wav',
+                                  durationSec: grp.audioDurationSeconds,
+                                  url: grp.audioUrl,
+                                  status: grp.audioUrl.startsWith('blob:') ? 'temporary' : 'ready',
+                                }
                                 : null
                             }
                             onChange={(media) => {
@@ -938,17 +909,17 @@ export function TestAuthoringPage() {
                                 draft.parts.map((p) =>
                                   p.partNumber === selectedPart.partNumber
                                     ? {
-                                        ...p,
-                                        groups: p.groups.map((g) =>
-                                          g.id === grp.id
-                                            ? {
-                                                ...g,
-                                                audioUrl: media?.url ?? '',
-                                                audioDurationSeconds: media?.durationSec,
-                                              }
-                                            : g,
-                                        ),
-                                      }
+                                      ...p,
+                                      groups: p.groups.map((g) =>
+                                        g.id === grp.id
+                                          ? {
+                                            ...g,
+                                            audioUrl: media?.url ?? '',
+                                            audioDurationSeconds: media?.durationSec,
+                                          }
+                                          : g,
+                                      ),
+                                    }
                                     : p,
                                 ),
                               )
@@ -964,13 +935,13 @@ export function TestAuthoringPage() {
                           value={
                             grp.imageUrl
                               ? {
-                                  id: `gimg-${grp.id}`,
-                                  kind: 'image',
-                                  fileName: `group-img-${grp.id}.jpg`,
-                                  mimeType: 'image/jpeg',
-                                  url: grp.imageUrl,
-                                  status: 'ready',
-                                }
+                                id: `gimg-${grp.id}`,
+                                kind: 'image',
+                                fileName: `group-img-${grp.id}.jpg`,
+                                mimeType: 'image/jpeg',
+                                url: grp.imageUrl,
+                                status: 'ready',
+                              }
                               : null
                           }
                           onChange={(media) => {
@@ -979,13 +950,13 @@ export function TestAuthoringPage() {
                               draft.parts.map((p) =>
                                 p.partNumber === selectedPart.partNumber
                                   ? {
-                                      ...p,
-                                      groups: p.groups.map((g) =>
-                                        g.id === grp.id
-                                          ? { ...g, imageUrl: media?.url ?? '' }
-                                          : g,
-                                      ),
-                                    }
+                                    ...p,
+                                    groups: p.groups.map((g) =>
+                                      g.id === grp.id
+                                        ? { ...g, imageUrl: media?.url ?? '' }
+                                        : g,
+                                    ),
+                                  }
                                   : p,
                               ),
                             )
@@ -1053,20 +1024,20 @@ export function TestAuthoringPage() {
                                   draft.parts.map((p) =>
                                     p.partNumber === selectedPart.partNumber
                                       ? {
-                                          ...p,
-                                          groups: p.groups.map((g) =>
-                                            g.id === grp.id
-                                              ? {
-                                                  ...g,
-                                                  questions: g.questions.map((item) =>
-                                                    item.id === q.id
-                                                      ? { ...item, questionText: text }
-                                                      : item,
-                                                  ),
-                                                }
-                                              : g,
-                                          ),
-                                        }
+                                        ...p,
+                                        groups: p.groups.map((g) =>
+                                          g.id === grp.id
+                                            ? {
+                                              ...g,
+                                              questions: g.questions.map((item) =>
+                                                item.id === q.id
+                                                  ? { ...item, questionText: text }
+                                                  : item,
+                                              ),
+                                            }
+                                            : g,
+                                        ),
+                                      }
                                       : p,
                                   ),
                                 )
@@ -1084,14 +1055,14 @@ export function TestAuthoringPage() {
                                     value={
                                       q.audioUrl
                                         ? {
-                                            id: `qaud-${q.id}`,
-                                            kind: 'audio',
-                                            fileName: `q-${q.questionNumber}.wav`,
-                                            mimeType: 'audio/wav',
-                                            durationSec: q.audioDurationSeconds,
-                                            url: q.audioUrl,
-                                            status: q.audioUrl.startsWith('blob:') ? 'temporary' : 'ready',
-                                          }
+                                          id: `qaud-${q.id}`,
+                                          kind: 'audio',
+                                          fileName: `q-${q.questionNumber}.wav`,
+                                          mimeType: 'audio/wav',
+                                          durationSec: q.audioDurationSeconds,
+                                          url: q.audioUrl,
+                                          status: q.audioUrl.startsWith('blob:') ? 'temporary' : 'ready',
+                                        }
                                         : null
                                     }
                                     onChange={(media) => {
@@ -1100,25 +1071,25 @@ export function TestAuthoringPage() {
                                         draft.parts.map((p) =>
                                           p.partNumber === selectedPart.partNumber
                                             ? {
-                                                ...p,
-                                                groups: p.groups.map((g) =>
-                                                  g.id === grp.id
-                                                    ? {
-                                                        ...g,
-                                                        questions: g.questions.map((item) =>
-                                                          item.id === q.id
-                                                            ? {
-                                                                ...item,
-                                                                audioUrl: media?.url ?? '',
-                                                                audioDurationSeconds:
-                                                                  media?.durationSec,
-                                                              }
-                                                            : item,
-                                                        ),
-                                                      }
-                                                    : g,
-                                                ),
-                                              }
+                                              ...p,
+                                              groups: p.groups.map((g) =>
+                                                g.id === grp.id
+                                                  ? {
+                                                    ...g,
+                                                    questions: g.questions.map((item) =>
+                                                      item.id === q.id
+                                                        ? {
+                                                          ...item,
+                                                          audioUrl: media?.url ?? '',
+                                                          audioDurationSeconds:
+                                                            media?.durationSec,
+                                                        }
+                                                        : item,
+                                                    ),
+                                                  }
+                                                  : g,
+                                              ),
+                                            }
                                             : p,
                                         ),
                                       )
@@ -1135,13 +1106,13 @@ export function TestAuthoringPage() {
                                     value={
                                       q.imageUrl
                                         ? {
-                                            id: `qimg-${q.id}`,
-                                            kind: 'image',
-                                            fileName: `p1-q${q.questionNumber}.jpg`,
-                                            mimeType: 'image/jpeg',
-                                            url: q.imageUrl,
-                                            status: 'ready',
-                                          }
+                                          id: `qimg-${q.id}`,
+                                          kind: 'image',
+                                          fileName: `p1-q${q.questionNumber}.jpg`,
+                                          mimeType: 'image/jpeg',
+                                          url: q.imageUrl,
+                                          status: 'ready',
+                                        }
                                         : null
                                     }
                                     onChange={(media) => {
@@ -1150,23 +1121,23 @@ export function TestAuthoringPage() {
                                         draft.parts.map((p) =>
                                           p.partNumber === selectedPart.partNumber
                                             ? {
-                                                ...p,
-                                                groups: p.groups.map((g) =>
-                                                  g.id === grp.id
-                                                    ? {
-                                                        ...g,
-                                                        questions: g.questions.map((item) =>
-                                                          item.id === q.id
-                                                            ? {
-                                                                ...item,
-                                                                imageUrl: media?.url ?? '',
-                                                              }
-                                                            : item,
-                                                        ),
-                                                      }
-                                                    : g,
-                                                ),
-                                              }
+                                              ...p,
+                                              groups: p.groups.map((g) =>
+                                                g.id === grp.id
+                                                  ? {
+                                                    ...g,
+                                                    questions: g.questions.map((item) =>
+                                                      item.id === q.id
+                                                        ? {
+                                                          ...item,
+                                                          imageUrl: media?.url ?? '',
+                                                        }
+                                                        : item,
+                                                    ),
+                                                  }
+                                                  : g,
+                                              ),
+                                            }
                                             : p,
                                         ),
                                       )
@@ -1181,11 +1152,10 @@ export function TestAuthoringPage() {
                               {q.options.map((opt) => (
                                 <InputField
                                   key={opt.id}
-                                  label={`Đáp án ${opt.label}${
-                                    selectedPart.partNumber <= 2
+                                  label={`Đáp án ${opt.label}${selectedPart.partNumber <= 2
                                       ? ' (Có thể để trống nếu đọc trong băng)'
                                       : ''
-                                  }`}
+                                    }`}
                                   disabled={!canUpdate}
                                   value={opt.text}
                                   onChange={(e) => {
@@ -1194,25 +1164,25 @@ export function TestAuthoringPage() {
                                       draft.parts.map((p) =>
                                         p.partNumber === selectedPart.partNumber
                                           ? {
-                                              ...p,
-                                              groups: p.groups.map((g) =>
-                                                g.id === grp.id
-                                                  ? {
-                                                      ...g,
-                                                      questions: g.questions.map((item) =>
-                                                        item.id === q.id
-                                                          ? {
-                                                              ...item,
-                                                              options: item.options.map((o) =>
-                                                                o.id === opt.id ? { ...o, text } : o,
-                                                              ),
-                                                            }
-                                                          : item,
-                                                      ),
-                                                    }
-                                                  : g,
-                                              ),
-                                            }
+                                            ...p,
+                                            groups: p.groups.map((g) =>
+                                              g.id === grp.id
+                                                ? {
+                                                  ...g,
+                                                  questions: g.questions.map((item) =>
+                                                    item.id === q.id
+                                                      ? {
+                                                        ...item,
+                                                        options: item.options.map((o) =>
+                                                          o.id === opt.id ? { ...o, text } : o,
+                                                        ),
+                                                      }
+                                                      : item,
+                                                  ),
+                                                }
+                                                : g,
+                                            ),
+                                          }
                                           : p,
                                       ),
                                     )
@@ -1270,7 +1240,8 @@ export function TestAuthoringPage() {
                                         [q.id]: { ...key, transcript: e.target.value },
                                       },
                                     })
-                                  }
+                                  }
+
                                 />
                               </div>
                               <div className="sm:col-span-3">
@@ -1395,7 +1366,7 @@ export function TestAuthoringPage() {
           <div className="space-y-3">
             <p>
               Phiên bản <strong>{draft.code}@v{targetPublishVersion}</strong> sẽ được phát hành
-              chính thức và gắn với khung thang điểm <code>{draft.scoreScaleVersionCode}</code>.
+              chính thức và gắn với bảng quy đổi <strong>{activeConversionTitle}</strong>.
             </p>
             <InputField
               label="Ghi chú phát hành phiên bản"

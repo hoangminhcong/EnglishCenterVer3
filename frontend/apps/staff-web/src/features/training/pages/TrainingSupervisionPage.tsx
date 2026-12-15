@@ -243,8 +243,8 @@ export function TrainingSupervisionPage() {
               <DataTable>
                 <DataTableHead>
                   <tr>
-                    <DataTableHeaderCell className="min-w-[180px]">
-                      Mã lớp & Khóa học
+                    <DataTableHeaderCell className="min-w-[140px]">
+                      Mã lớp
                     </DataTableHeaderCell>
                     <DataTableHeaderCell className="min-w-[200px]">
                       Cơ sở & Phòng học
@@ -282,7 +282,6 @@ export function TrainingSupervisionPage() {
                           <p className="section-emphasis font-bold whitespace-nowrap">
                             {cls.classCode}
                           </p>
-                          <p className="text-xs text-[#64748B]">{cls.courseName}</p>
                         </DataTableCell>
                         <DataTableCell>
                           <p className="font-medium text-[#243B53]">{cls.branchName}</p>
@@ -292,7 +291,6 @@ export function TrainingSupervisionPage() {
                         </DataTableCell>
                         <DataTableCell className="whitespace-nowrap">
                           <p className="font-semibold text-[#243B53]">{cls.teacherName}</p>
-                          <p className="text-xs text-[#64748B]">{cls.teacherCode}</p>
                         </DataTableCell>
                         <DataTableCell className="whitespace-nowrap">
                           <p className="section-support-text text-xs font-bold">

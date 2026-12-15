@@ -28,7 +28,7 @@ export const initialCourses: Course[] = [
     ],
     thumbnail: '/images/courses/foundation-toeic.png',
     image: '/images/courses/foundation-toeic.png',
-    bannerImage: 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?w=1400',
+    bannerImage: '/images/courses/foundation-toeic.png',
     tuitionFee: 0,
     duration: '2 tháng (24 buổi)',
     sessionsCount: 24,

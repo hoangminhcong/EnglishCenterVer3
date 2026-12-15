@@ -19,7 +19,8 @@ function catalog(): Course[] {
   return records.map(row => {
     const seed = seedCourses.find(course => course.id === row.id)
     const target = row.targetScoreLabel || (row.passingScore ? String(row.passingScore) + '+ TOEIC' : '')
-    const thumbnail = row.thumbnail || seed?.thumbnail || ''
+    const isLegacyUnsplash = typeof row.thumbnail === 'string' && row.thumbnail.includes('images.unsplash.com')
+    const thumbnail = (!isLegacyUnsplash && row.thumbnail) ? row.thumbnail : (seed?.thumbnail || '')
     return { ...seed, ...row, target, targetScore: target, image: thumbnail, thumbnail,
       tuitionFee: row.listedTuitionVnd, createdAt: seed?.createdAt ?? row.updatedAt }
   })

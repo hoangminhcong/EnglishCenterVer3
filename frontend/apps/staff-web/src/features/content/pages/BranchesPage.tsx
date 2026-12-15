@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Clock, MapPin, Pencil, Plus } from 'lucide-react'
+import { MapPin, Pencil, Plus } from 'lucide-react'
 import {
   Badge,
   Button,
@@ -287,7 +287,7 @@ export function BranchesPage() {
                     Thứ tự & Tên cơ sở
                   </DataTableHeaderCell>
                   <DataTableHeaderCell className="section-support-heading">
-                    Địa chỉ, Tọa độ & Liên hệ
+                    Địa chỉ
                   </DataTableHeaderCell>
                   <DataTableHeaderCell className="whitespace-nowrap">
                     Hiển thị Website
@@ -308,25 +308,11 @@ export function BranchesPage() {
                         <Badge tone="neutral">#{b.displayOrder}</Badge>
                         <p className="section-emphasis font-bold">{b.name}</p>
                       </div>
-                      <p className="mt-0.5 text-xs whitespace-nowrap text-[#64748B]">
-                        ID: <code>{b.id}</code> • {b.studyMode}
-                      </p>
                     </DataTableCell>
                     <DataTableCell>
                       <p className="section-support-text inline-flex items-start gap-1 text-xs font-medium">
                         <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                         <span>{b.address}</span>
-                      </p>
-                      <p className="mt-1 text-xs text-[#64748B]">
-                        ĐT: <strong className="whitespace-nowrap">{b.phone}</strong> • Email:{' '}
-                        {b.email || '—'} • Tọa độ:{' '}
-                        <code className="whitespace-nowrap">
-                          {b.lat.toFixed(4)}, {b.lng.toFixed(4)}
-                        </code>
-                      </p>
-                      <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-[#475569]">
-                        <Clock className="h-3 w-3 text-[#2878B8]" />
-                        <span>{b.workingHours}</span>
                       </p>
                     </DataTableCell>
                     <DataTableCell className="whitespace-nowrap">
@@ -448,7 +434,8 @@ export function BranchesPage() {
               id="bf-email"
               label="Email cơ sở (Không bắt buộc)"
               value={formState.email}
-              onChange={(e) => setFormState({ ...formState, email: e.target.value })}
+              onChange={(e) => setFormState({ ...formState, email: e.target.value })}
+
             />
             <InputField
               id="bf-lat"
@@ -480,7 +467,8 @@ export function BranchesPage() {
               id="bf-hours"
               label="Giờ làm việc (Working Hours)"
               value={formState.workingHours}
-              onChange={(e) => setFormState({ ...formState, workingHours: e.target.value })}
+              onChange={(e) => setFormState({ ...formState, workingHours: e.target.value })}
+
             />
             <InputField
               id="bf-order"
@@ -515,7 +503,8 @@ export function BranchesPage() {
               id="bf-image"
               label="Ảnh đại diện cơ sở (URL tùy chọn)"
               value={formState.image ?? ''}
-              onChange={(e) => setFormState({ ...formState, image: e.target.value })}
+              onChange={(e) => setFormState({ ...formState, image: e.target.value })}
+
             />
           </div>
 

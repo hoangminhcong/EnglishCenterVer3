@@ -48,8 +48,6 @@ const STATUS_BADGE: Record<
   archived: { label: 'Lưu trữ', tone: 'neutral' },
 }
 
-type TestSortKey = 'updated_desc' | 'attempts_desc' | 'title_asc' | 'code_asc'
-
 const PAGE_SIZE = 6
 
 export function TestsListPage() {
@@ -63,7 +61,7 @@ export function TestsListPage() {
 
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<'ALL' | AuthoringTestStatus>('ALL')
-  const [sortBy, setSortBy] = useState<TestSortKey>('updated_desc')
+  const [collectionFilter, setCollectionFilter] = useState('ALL')
   const [page, setPage] = useState(1)
   const [previewTarget, setPreviewTarget] = useState<ManagedToeicTestRecord | null>(null)
   const [createOpen, setCreateOpen] = useState(false)
@@ -133,26 +131,31 @@ export function TestsListPage() {
     },
   })
 
+  const collectionOptions = useMemo(() => {
+    const groups = Array.from(
+      new Set(tests.map((t) => t.collectionGroup.trim()).filter(Boolean)),
+    ).sort((a, b) => a.localeCompare(b, 'vi'))
+    return [
+      { value: 'ALL', label: 'Tất cả bộ sưu tập' },
+      ...groups.map((g) => ({ value: g, label: g })),
+    ]
+  }, [tests])
+
   const sortedFiltered = useMemo(() => {
     const filtered = tests.filter((t) => {
       if (statusFilter !== 'ALL' && t.status !== statusFilter) return false
+      if (collectionFilter !== 'ALL' && t.collectionGroup.trim() !== collectionFilter) return false
       if (search.trim()) {
         return (
           matchText(t.title, search) ||
-          matchText(t.code, search) ||
           matchText(t.collectionGroup, search)
         )
       }
       return true
     })
 
-    return [...filtered].sort((a, b) => {
-      if (sortBy === 'attempts_desc') return b.attemptsCount - a.attemptsCount
-      if (sortBy === 'title_asc') return a.title.localeCompare(b.title, 'vi')
-      if (sortBy === 'code_asc') return a.code.localeCompare(b.code, 'vi')
-      return b.updatedAt.localeCompare(a.updatedAt)
-    })
-  }, [tests, statusFilter, search, sortBy])
+    return [...filtered].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+  }, [tests, statusFilter, collectionFilter, search])
 
   const paginated = useMemo(
     () => paginate(sortedFiltered, page, PAGE_SIZE),
@@ -198,7 +201,7 @@ export function TestsListPage() {
           <InputField
             id="tst-search"
             label="Tìm kiếm đề thi"
-            placeholder="Nhập mã đề ETS-2026-T01, tên đề hoặc bộ sưu tập..."
+            placeholder="Nhập tên đề hoặc bộ sưu tập..."
             value={search}
             onChange={(e) => {
               setSearch(e.target.value)
@@ -224,20 +227,15 @@ export function TestsListPage() {
           ]}
         />
         <SelectField
-          id="tst-sort"
+          id="tst-collection"
           className="section-support-field"
-          label="Sắp xếp"
-          value={sortBy}
+          label="Bộ sưu tập"
+          value={collectionFilter}
           onChange={(e) => {
-            setSortBy(e.target.value as TestSortKey)
+            setCollectionFilter(e.target.value)
             setPage(1)
           }}
-          options={[
-            { value: 'updated_desc', label: 'Mới cập nhật nhất' },
-            { value: 'attempts_desc', label: 'Lượt thi cao nhất' },
-            { value: 'title_asc', label: 'Tên đề A -> Z' },
-            { value: 'code_asc', label: 'Mã đề A -> Z' },
-          ]}
+          options={collectionOptions}
         />
       </div>
 
@@ -249,11 +247,8 @@ export function TestsListPage() {
             <DataTable>
               <DataTableHead>
                 <tr>
-                  <DataTableHeaderCell className="min-w-[200px]">
-                    Mã & Tên đề thi
-                  </DataTableHeaderCell>
-                  <DataTableHeaderCell className="min-w-[200px]">
-                    Loại đề & Phiên bản
+                  <DataTableHeaderCell className="min-w-[220px]">
+                    Tên đề thi & Bộ sưu tập
                   </DataTableHeaderCell>
                   <DataTableHeaderCell className="whitespace-nowrap">
                     Kiểm định câu hỏi
@@ -274,26 +269,9 @@ export function TestsListPage() {
                     <DataTableRow key={test.id}>
                       <DataTableCell>
                         <p className="section-emphasis font-bold">{test.title}</p>
-                        <p className="text-xs text-[#64748B]">
-                          Mã: <strong className="whitespace-nowrap">{test.code}</strong> • Bộ:{' '}
-                          {test.collectionGroup}
-                        </p>
-                      </DataTableCell>
-                      <DataTableCell>
-                        <div className="flex flex-col items-start gap-1">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <Badge tone="info">v{test.activeVersionNumber}</Badge>
-                            {test.workingDraft && (
-                              <Badge tone="warning">Nháp v{test.workingDraft.versionNumber}</Badge>
-                            )}
-                            <span className="text-xs font-semibold whitespace-nowrap text-[#243B53]">
-                              {test.testType}
-                            </span>
-                          </div>
-                          <p className="text-xs whitespace-nowrap text-[#64748B]">
-                            {test.durationMinutes} phút • {test.difficulty}
-                          </p>
-                        </div>
+                        {test.collectionGroup && (
+                          <p className="text-xs text-[#64748B]">Bộ: {test.collectionGroup}</p>
+                        )}
                       </DataTableCell>
                       <DataTableCell className="whitespace-nowrap">
                         <div className="flex flex-col items-start gap-1">

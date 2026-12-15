@@ -36,7 +36,7 @@ function buildSeedCourses(): ManagedCourseRecord[] {
         'Hệ thống 12 chủ điểm ngữ pháp trọng tâm',
         'Kèm sát bài tập về nhà sau từng buổi học',
       ],
-      thumbnail: 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?w=800',
+      thumbnail: '/images/courses/foundation-toeic.png',
       status: 'active',
       isFeatured: true,
       displayOrder: 1,
@@ -65,7 +65,7 @@ function buildSeedCourses(): ManagedCourseRecord[] {
         'Tích lũy 500+ từ vựng thương mại tần suất cao',
         'Thi thử Giữa khóa & Cuối khóa bấm giờ chuẩn',
       ],
-      thumbnail: 'https://images.unsplash.com/photo-1522202176988-66273c2fd55f?w=800',
+      thumbnail: '/images/courses/beginners-toeic.png',
       status: 'active',
       isFeatured: true,
       displayOrder: 2,
@@ -94,7 +94,7 @@ function buildSeedCourses(): ManagedCourseRecord[] {
         'Chữa chi tiết từng lỗi sai trong các đợt Demo Test',
         'Hỗ trợ học bù và giải đáp học thuật 1-1',
       ],
-      thumbnail: 'https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?w=800',
+      thumbnail: '/images/courses/camp-bomb-toeic.png',
       status: 'active',
       isFeatured: true,
       displayOrder: 3,
@@ -123,7 +123,7 @@ function buildSeedCourses(): ManagedCourseRecord[] {
         'Chiến thuật xử lý câu hỏi Bảng biểu & Đoạn ba (Triple Passages)',
         'Giảng viên 950+ TOEIC trực tiếp đồng hành sửa bài',
       ],
-      thumbnail: 'https://images.unsplash.com/photo-1434030216411-0b793f4b4173?w=800',
+      thumbnail: '/images/courses/submarine-toeic.png',
       status: 'active',
       isFeatured: true,
       displayOrder: 4,
@@ -140,7 +140,26 @@ export const coursesApi = {
 
   async listCourses(): Promise<ManagedCourseRecord[]> {
     await mockDelay()
-    return readMockCollection(COURSES_MOCK_KEY, buildSeedCourses)
+    const list = readMockCollection(COURSES_MOCK_KEY, buildSeedCourses)
+    const localThumbnails: Record<string, string> = {
+      'foundation-toeic': '/images/courses/foundation-toeic.png',
+      'beginners-toeic': '/images/courses/beginners-toeic.png',
+      'camp-bomb-toeic': '/images/courses/camp-bomb-toeic.png',
+      'submarine-toeic': '/images/courses/submarine-toeic.png',
+    }
+    let migrated = false
+    const next = list.map((course) => {
+      const localThumb = localThumbnails[course.id]
+      if (localThumb && course.thumbnail.includes('images.unsplash.com')) {
+        migrated = true
+        return { ...course, thumbnail: localThumb }
+      }
+      return course
+    })
+    if (migrated) {
+      writeMockCollection(COURSES_MOCK_KEY, next)
+    }
+    return next
   },
 
   async upsertCourse(input: UpsertCourseInput): Promise<ManagedCourseRecord> {

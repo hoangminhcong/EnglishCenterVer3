@@ -7,7 +7,7 @@ import { TEST_DIFFICULTIES } from '@english-center/contracts'
 import { isValidSlug, slugifyVi } from '@english-center/utils'
 import {
   getActiveConversionTableSync,
-  getActiveScaleCodeSync,
+  getConversionTableByCodeSync,
 } from '../../toeic-config/api/toeicConfigApi.ts'
 import type { VerifiedConversionRow } from '@/features/toeic-config/types/toeicConfig.types'
 import { StaffApiClientError } from '@/services/api/httpClient'
@@ -979,21 +979,17 @@ export function validateTestBeforePublish(
     })
   }
 
-  if (test.generalInstructions.length === 0) {
-    warnings.push({
-      id: 'warn-instructions',
-      severity: 'warning',
-      message: 'Chưa nhập hướng dẫn chung trước giờ làm bài.',
-    })
-  }
-
   return { errors, warnings, computedTotalQuestions }
 }
 
 function mapConversionRowsToPublicPoints(
   rows?: readonly VerifiedConversionRow[],
+  conversionCode?: string,
 ): PublicScoreConversionPointDto[] {
-  const sourceRows = rows && rows.length > 0 ? rows : (getActiveConversionTableSync()?.rows ?? [])
+  const sourceRows =
+    rows && rows.length > 0
+      ? rows
+      : (getConversionTableByCodeSync(conversionCode)?.rows ?? [])
   if (sourceRows.length > 0) {
     return sourceRows.map((row, idx) => {
       const raw = row.rawCorrectCount ?? idx
@@ -1123,7 +1119,10 @@ export function projectPublicStudentTestPayload(
       record.versionHistory[record.versionHistory.length - 1]?.publishedAt ?? record.updatedAt,
     updatedAt: record.updatedAt,
     parts: mappedParts,
-    scoreConversionTable: mapConversionRowsToPublicPoints(activeConversionRows),
+    scoreConversionTable: mapConversionRowsToPublicPoints(
+      activeConversionRows,
+      record.scoreScaleVersionCode,
+    ),
   }
 }
 
@@ -1190,7 +1189,7 @@ export const testAuthoringApi = {
       status: 'draft',
       attemptsCount: 0,
       activeVersionNumber: 1,
-      scoreScaleVersionCode: getActiveScaleCodeSync() ?? 'ETS-LR-990',
+      scoreScaleVersionCode: getActiveConversionTableSync()?.versionCode ?? 'ETS-CONV-2026',
       versionHistory: [],
       parts: buildEmptyPartsTemplate(),
       answerKeys: {},

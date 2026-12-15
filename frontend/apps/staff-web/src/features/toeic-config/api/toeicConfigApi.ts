@@ -5,18 +5,42 @@ import type {
   ScoreConversionTableVersion,
   ToeicMilestoneRecord,
   ToeicScoreScaleVersion,
+  VerifiedConversionRow,
 } from '@/features/toeic-config/types/toeicConfig.types'
 
 export const TOEIC_SCALES_MOCK_KEY = 'ec_staff_mock_toeic_scales_v6'
 export const TOEIC_CONVERSIONS_MOCK_KEY = 'ec_staff_mock_toeic_conversions_v6'
 export const TOEIC_MILESTONES_MOCK_KEY = 'ec_staff_mock_toeic_milestones_v6'
 
+export function getStandardListeningScore(rawCorrect: number): number {
+  const n = Math.min(100, Math.max(0, Math.round(rawCorrect)))
+  if (n === 0) return 5
+  if (n <= 75) return (n + 2) * 5
+  if (n <= 95) return (n + 3) * 5
+  return 495
+}
+
+export function getStandardReadingScore(rawCorrect: number): number {
+  const n = Math.min(100, Math.max(0, Math.round(rawCorrect)))
+  if (n <= 2) return 5
+  return (n - 1) * 5
+}
+
+export function buildStandardToeicConversionRows(): VerifiedConversionRow[] {
+  return Array.from({ length: 101 }, (_, raw) => ({
+    rawCorrectCount: raw,
+    correctCountLabel: `${raw} câu đúng`,
+    listeningScaledScore: getStandardListeningScore(raw),
+    readingScaledScore: getStandardReadingScore(raw),
+  }))
+}
+
 function buildSeedScales(): ToeicScoreScaleVersion[] {
   return [
     {
       id: 'scale-ets-lr-v1',
       versionCode: 'ETS-LR-990',
-      name: 'Khung thang điểm chuẩn TOEIC 4 Kỹ năng (ETS)',
+      name: 'Khung thang điểm chuẩn TOEIC Listening & Reading (10–990)',
       listeningMin: 5,
       listeningMax: 495,
       readingMin: 5,
@@ -24,13 +48,13 @@ function buildSeedScales(): ToeicScoreScaleVersion[] {
       totalMin: 10,
       totalMax: 990,
       speakingMin: 0,
-      speakingMax: 200,
+      speakingMax: 0,
       writingMin: 0,
-      writingMax: 200,
+      writingMax: 0,
       effectiveFrom: '2026-01-01',
       effectiveTo: null,
-      verifiedSource: 'ETS TOEIC Examinee Handbook – Listening & Reading / Speaking & Writing',
-      changeReason: 'Khung điểm quy chuẩn áp dụng toàn trung tâm.',
+      verifiedSource: '',
+      changeReason: '',
       status: 'active',
       updatedAt: '2026-10-01T08:00:00.000Z',
     },
@@ -42,23 +66,34 @@ function buildSeedConversionTables(): ScoreConversionTableVersion[] {
     {
       id: 'conv-ets-2026-v1',
       versionCode: 'ETS-CONV-2026',
-      title: 'Bảng quy đổi điểm chuẩn TOEIC Listening & Reading (10–990)',
+      title: 'Bảng quy đổi điểm chuẩn TOEIC Listening & Reading (0–100 câu)',
       scaleVersionId: 'scale-ets-lr-v1',
-      verifiedSourceUrlOrCitation: 'ETS Official TOEIC Score Conversion Reference Guide',
+      verifiedSourceUrlOrCitation: '',
       effectiveFrom: '2026-01-01',
       status: 'active',
-      rows: [
-        { rawCorrectCount: 0, correctCountLabel: '0–5 câu đúng', listeningScaledScore: 5, readingScaledScore: 5 },
-        { rawCorrectCount: 25, correctCountLabel: '25 câu đúng', listeningScaledScore: 110, readingScaledScore: 95 },
-        { rawCorrectCount: 40, correctCountLabel: '40 câu đúng', listeningScaledScore: 195, readingScaledScore: 175 },
-        { rawCorrectCount: 55, correctCountLabel: '55 câu đúng', listeningScaledScore: 285, readingScaledScore: 265 },
-        { rawCorrectCount: 70, correctCountLabel: '70 câu đúng', listeningScaledScore: 370, readingScaledScore: 345 },
-        { rawCorrectCount: 80, correctCountLabel: '80 câu đúng', listeningScaledScore: 425, readingScaledScore: 395 },
-        { rawCorrectCount: 90, correctCountLabel: '90 câu đúng', listeningScaledScore: 470, readingScaledScore: 450 },
-        { rawCorrectCount: 100, correctCountLabel: '97–100 câu đúng', listeningScaledScore: 495, readingScaledScore: 495 },
-      ],
+      rows: buildStandardToeicConversionRows(),
     },
   ]
+}
+
+function readConversionTables(): ScoreConversionTableVersion[] {
+  const tables = readMockCollection(TOEIC_CONVERSIONS_MOCK_KEY, buildSeedConversionTables)
+  let migrated = false
+  const next = tables.map((table) => {
+    if (table.id === 'conv-ets-2026-v1' && table.rows.length !== 101) {
+      migrated = true
+      return {
+        ...table,
+        title: 'Bảng quy đổi điểm chuẩn TOEIC Listening & Reading (0–100 câu)',
+        rows: buildStandardToeicConversionRows(),
+      }
+    }
+    return table
+  })
+  if (migrated) {
+    writeMockCollection(TOEIC_CONVERSIONS_MOCK_KEY, next)
+  }
+  return next
 }
 
 function buildSeedMilestones(): ToeicMilestoneRecord[] {
@@ -120,8 +155,61 @@ export function getActiveScaleCodeSync(): string | null {
 }
 
 export function getActiveConversionTableSync(): ScoreConversionTableVersion | null {
-  const tables = readMockCollection(TOEIC_CONVERSIONS_MOCK_KEY, buildSeedConversionTables)
+  const tables = readConversionTables()
   return tables.find((t) => t.status === 'active') ?? tables[0] ?? null
+}
+
+export function getConversionTableByCodeSync(code?: string | null): ScoreConversionTableVersion | null {
+  const tables = readConversionTables()
+  if (code) {
+    const matched = tables.find((t) => t.versionCode === code || t.id === code)
+    if (matched) return matched
+  }
+  return tables.find((t) => t.status === 'active') ?? tables[0] ?? null
+}
+
+function validateAndSanitizeConversionRows(rows: VerifiedConversionRow[]): VerifiedConversionRow[] {
+  if (rows.length === 0) {
+    throw new StaffApiClientError('Bảng quy đổi phải có ít nhất 1 dòng quy đổi điểm.', 400)
+  }
+
+  const sanitizedRows = [...rows]
+    .map((row, idx) => {
+      const raw = Math.min(100, Math.max(0, Math.round(row.rawCorrectCount ?? idx)))
+      return {
+        rawCorrectCount: raw,
+        correctCountLabel: row.correctCountLabel?.trim() || `${raw} câu đúng`,
+        listeningScaledScore: row.listeningScaledScore,
+        readingScaledScore: row.readingScaledScore,
+      }
+    })
+    .sort((a, b) => a.rawCorrectCount - b.rawCorrectCount)
+
+  const seenCounts = new Set<number>()
+  for (const row of sanitizedRows) {
+    if (seenCounts.has(row.rawCorrectCount)) {
+      throw new StaffApiClientError(
+        `Số câu đúng ${row.rawCorrectCount} bị trùng lặp trong bảng quy đổi.`,
+        400,
+      )
+    }
+    seenCounts.add(row.rawCorrectCount)
+    if (
+      row.listeningScaledScore < 5 ||
+      row.listeningScaledScore > 495 ||
+      row.listeningScaledScore % 5 !== 0 ||
+      row.readingScaledScore < 5 ||
+      row.readingScaledScore > 495 ||
+      row.readingScaledScore % 5 !== 0
+    ) {
+      throw new StaffApiClientError(
+        'Điểm quy đổi Listening và Reading ở mọi dòng phải trong khoảng 5–495 và chia hết cho 5.',
+        400,
+      )
+    }
+  }
+
+  return sanitizedRows
 }
 
 export const toeicConfigApi = {
@@ -143,20 +231,15 @@ export const toeicConfigApi = {
   async createDraftScale(
     input: Omit<ToeicScoreScaleVersion, 'id' | 'status' | 'updatedAt'>,
   ): Promise<ToeicScoreScaleVersion> {
-    if (!input.versionCode.trim() || !input.name.trim()) {
-      throw new StaffApiClientError('Vui lòng nhập Mã phiên bản và Tên phiên bản thang điểm.', 400)
+    if (!input.name.trim()) {
+      throw new StaffApiClientError('Vui lòng nhập Tên mô tả phiên bản thang điểm.', 400)
     }
-    if (!input.verifiedSource.trim()) {
-      throw new StaffApiClientError(
-        'Bắt buộc cung cấp nguồn tham chiếu đã xác minh khi tạo phiên bản thang điểm.',
-        400,
-      )
-    }
-
-    const normalizedCode = input.versionCode.trim().toUpperCase()
 
     await mockDelay()
     const current = readMockCollection(TOEIC_SCALES_MOCK_KEY, buildSeedScales)
+    const normalizedCode =
+      input.versionCode.trim().toUpperCase() ||
+      `SCALE-${Date.now().toString(36).toUpperCase()}`
     const dup = current.find((s) => s.versionCode.toUpperCase() === normalizedCode)
     if (dup) {
       throw new StaffApiClientError('Mã phiên bản thang điểm đã tồn tại.', 409)
@@ -165,6 +248,9 @@ export const toeicConfigApi = {
       ...input,
       id: createUniqueId('scale'),
       versionCode: normalizedCode,
+      name: input.name.trim(),
+      verifiedSource: input.verifiedSource?.trim() ?? '',
+      changeReason: input.changeReason?.trim() ?? '',
       status: 'draft',
       updatedAt: new Date().toISOString(),
     }
@@ -204,73 +290,96 @@ export const toeicConfigApi = {
 
   async listConversionTables(): Promise<ScoreConversionTableVersion[]> {
     await mockDelay(100)
-    return readMockCollection(TOEIC_CONVERSIONS_MOCK_KEY, buildSeedConversionTables)
+    return readConversionTables()
   },
 
   async registerVerifiedConversionTable(
     input: Omit<ScoreConversionTableVersion, 'id'>,
   ): Promise<ScoreConversionTableVersion> {
-    const normalizedCode = input.versionCode.trim().toUpperCase()
-    if (!normalizedCode || !input.title.trim()) {
-      throw new StaffApiClientError('Vui lòng nhập Mã bảng quy đổi và Tiêu đề.', 400)
+    if (!input.title.trim()) {
+      throw new StaffApiClientError('Vui lòng nhập Tên bảng quy đổi.', 400)
     }
-    if (!input.verifiedSourceUrlOrCitation.trim()) {
-      throw new StaffApiClientError(
-        'Vui lòng nhập trích dẫn tài liệu hoặc nguồn xác minh hợp lệ.',
-        400,
-      )
-    }
-    if (!input.scaleVersionId.trim()) {
-      throw new StaffApiClientError('Vui lòng chọn Khung thang điểm gốc.', 400)
-    }
-    if (input.rows.length === 0) {
-      throw new StaffApiClientError('Bảng quy đổi phải có ít nhất 1 dòng quy đổi điểm.', 400)
-    }
-
-    for (const row of input.rows) {
-      if (!row.correctCountLabel.trim()) {
-        throw new StaffApiClientError('Nhãn số câu đúng không được để trống.', 400)
-      }
-      if (
-        row.listeningScaledScore < 5 ||
-        row.listeningScaledScore > 495 ||
-        row.listeningScaledScore % 5 !== 0 ||
-        row.readingScaledScore < 5 ||
-        row.readingScaledScore > 495 ||
-        row.readingScaledScore % 5 !== 0
-      ) {
-        throw new StaffApiClientError(
-          'Điểm quy đổi Listening và Reading ở mọi dòng phải trong khoảng 5–495 và chia hết cho 5.',
-          400,
-        )
-      }
-    }
-
-    const payload = {
-      ...input,
-      versionCode: normalizedCode,
-      title: input.title.trim(),
-    }
+    const sanitizedRows = validateAndSanitizeConversionRows(input.rows)
 
     await mockDelay()
-    const current = readMockCollection(TOEIC_CONVERSIONS_MOCK_KEY, buildSeedConversionTables)
+    const current = readConversionTables()
+    const scales = readMockCollection(TOEIC_SCALES_MOCK_KEY, buildSeedScales)
+    const activeScaleId =
+      input.scaleVersionId.trim() ||
+      scales.find((s) => s.status === 'active')?.id ||
+      scales[0]?.id ||
+      'scale-ets-lr-v1'
+    const normalizedCode =
+      input.versionCode.trim().toUpperCase() ||
+      `CONV-${Date.now().toString(36).toUpperCase()}`
     if (current.some((c) => c.versionCode.toUpperCase() === normalizedCode)) {
       throw new StaffApiClientError(`Mã bảng quy đổi "${normalizedCode}" đã tồn tại.`, 409)
     }
 
     const created: ScoreConversionTableVersion = {
-      ...payload,
+      ...input,
       id: createUniqueId('conv'),
+      versionCode: normalizedCode,
+      title: input.title.trim(),
+      scaleVersionId: activeScaleId,
+      verifiedSourceUrlOrCitation: input.verifiedSourceUrlOrCitation?.trim() ?? '',
+      rows: sanitizedRows,
     }
     const next = [created, ...current]
     writeMockCollection(TOEIC_CONVERSIONS_MOCK_KEY, next)
     return created
   },
 
-  async activateConversionTable(id: string): Promise<ScoreConversionTableVersion[]> {
+  async updateConversionTable(
+    id: string,
+    input: Pick<ScoreConversionTableVersion, 'title' | 'effectiveFrom' | 'rows'>,
+  ): Promise<ScoreConversionTableVersion> {
+    if (!input.title.trim()) {
+      throw new StaffApiClientError('Vui lòng nhập Tên bảng quy đổi.', 400)
+    }
+    const sanitizedRows = validateAndSanitizeConversionRows(input.rows)
 
     await mockDelay()
-    const current = readMockCollection(TOEIC_CONVERSIONS_MOCK_KEY, buildSeedConversionTables)
+    const current = readConversionTables()
+    const idx = current.findIndex((c) => c.id === id)
+    if (idx === -1) {
+      throw new StaffApiClientError('Không tìm thấy bảng quy đổi điểm cần cập nhật.', 404)
+    }
+
+    const updated: ScoreConversionTableVersion = {
+      ...current[idx]!,
+      title: input.title.trim(),
+      effectiveFrom: input.effectiveFrom,
+      rows: sanitizedRows,
+    }
+    const next = [...current]
+    next[idx] = updated
+    writeMockCollection(TOEIC_CONVERSIONS_MOCK_KEY, next)
+    return updated
+  },
+
+  async deleteConversionTable(id: string): Promise<ScoreConversionTableVersion[]> {
+    await mockDelay()
+    const current = readConversionTables()
+    const target = current.find((c) => c.id === id)
+    if (!target) {
+      throw new StaffApiClientError('Không tìm thấy bảng quy đổi điểm cần xóa.', 404)
+    }
+    if (target.status === 'active') {
+      throw new StaffApiClientError(
+        'Không thể xóa bảng quy đổi đang áp dụng. Hãy kích hoạt bảng khác trước khi xóa.',
+        409,
+      )
+    }
+
+    const next = current.filter((c) => c.id !== id)
+    writeMockCollection(TOEIC_CONVERSIONS_MOCK_KEY, next)
+    return next
+  },
+
+  async activateConversionTable(id: string): Promise<ScoreConversionTableVersion[]> {
+    await mockDelay()
+    const current = readConversionTables()
     const target = current.find((c) => c.id === id)
     if (!target) {
       throw new StaffApiClientError('Không tìm thấy bảng quy đổi điểm cần kích hoạt.', 404)

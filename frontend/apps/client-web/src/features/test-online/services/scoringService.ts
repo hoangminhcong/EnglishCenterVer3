@@ -9,17 +9,28 @@ import type {
   ToeicPartNumber,
 } from '@/features/test-online/types/test.types'
 
-export const DEFAULT_TOEIC_SCORE_CONVERSION_TABLE: ScoreConversionPoint[] = [
-  { minRatio: 0.95, listeningScore: 495, readingScore: 495 },
-  { minRatio: 0.85, listeningScore: 450, readingScore: 430 },
-  { minRatio: 0.75, listeningScore: 400, readingScore: 380 },
-  { minRatio: 0.65, listeningScore: 350, readingScore: 330 },
-  { minRatio: 0.5, listeningScore: 310, readingScore: 290 },
-  { minRatio: 0.35, listeningScore: 220, readingScore: 200 },
-  { minRatio: 0.2, listeningScore: 130, readingScore: 110 },
-  { minRatio: 0.01, listeningScore: 50, readingScore: 40 },
-  { minRatio: 0, listeningScore: 5, readingScore: 5 },
-]
+function getStandardListeningScore(rawCorrect: number): number {
+  const n = Math.min(100, Math.max(0, Math.round(rawCorrect)))
+  if (n === 0) return 5
+  if (n <= 75) return (n + 2) * 5
+  if (n <= 95) return (n + 3) * 5
+  return 495
+}
+
+function getStandardReadingScore(rawCorrect: number): number {
+  const n = Math.min(100, Math.max(0, Math.round(rawCorrect)))
+  if (n <= 2) return 5
+  return (n - 1) * 5
+}
+
+export const DEFAULT_TOEIC_SCORE_CONVERSION_TABLE: ScoreConversionPoint[] = Array.from(
+  { length: 101 },
+  (_, raw) => ({
+    minRatio: raw / 100,
+    listeningScore: getStandardListeningScore(raw),
+    readingScore: getStandardReadingScore(raw),
+  }),
+).reverse()
 
 function lookupConvertedScores(
   table: ScoreConversionPoint[],
