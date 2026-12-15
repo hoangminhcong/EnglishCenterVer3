@@ -135,7 +135,7 @@ flowchart LR
 
 | STT | Method & Endpoint | Từ đối tượng (Quyền) | Đến đối tượng / Tác động | Chức năng cụ thể |
 | :---: | :--- | :--- | :--- | :--- |
-| 33 | `GET /students/me/portal-overview` | **Học viên** (`CLIENT`) | Chính Học viên (tổng hợp dữ liệu từ **Giáo vụ**, **Giảng viên**, **Admin**) | Lấy toàn bộ dữ liệu cổng học viên: trạng thái ghi danh (`hasEnrollment`), lớp đang học, tiến độ, điểm danh, bài tập, bảng điểm kiểm tra và các yêu cầu học vụ đã gửi. |
+| 33 | `GET /students/me/portal-overview` | **Học viên** (`CLIENT`) | Chính Học viên (tổng hợp dữ liệu từ **Giáo vụ**, **Giảng viên**, **Admin**) | Lấy dữ liệu cổng học viên (`hasEnrollment`, lớp hiện tại, tiến độ, điểm danh, bài tập, bảng điểm, yêu cầu học vụ). **Quy tắc chọn khóa:** ưu tiên khóa đang học (`active`) mới nhất → nếu không có thì lấy khóa bảo lưu (`hold`) hoặc hoàn thành (`completed`) cuối cùng (`hasEnrollment = true`); nếu chưa từng ghi danh hoặc đã ngừng học (`stopped`/`dropped`) thì trả `hasEnrollment = false`, `classInfo = null` (không hiển thị khóa học & chặn vào `/student/*`). |
 | 34 | `POST /assignments/:id/submissions` | **Học viên** (`CLIENT`, đã ghi danh) | **Giảng viên** (bài nộp chờ đánh giá) | Nộp mới hoặc sửa bài tập về nhà (link bài làm & ghi chú) hoặc điền điểm luyện tập LC/RC trên `StudentAssignmentsPage`. |
 | 35 | `POST /support-requests` | **Học viên** (`CLIENT`, đã ghi danh) | **Giáo vụ** (tạo yêu cầu học vụ) | Gửi yêu cầu học vụ từ `StudentExamResultsPage` gồm 4 loại: Học lại (`REPEAT`), Bảo lưu (`HOLD`), Bảo lưu quay lại học (`RETURN`), Học tiếp (`CONTINUE`) kèm cơ sở, ca học (`18h`/`20h`) và lịch học (`2-4-6`/`3-5-7`). |
 
