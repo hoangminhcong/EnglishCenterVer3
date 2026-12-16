@@ -1,11 +1,14 @@
 openapi: 3.1.0
 info:
   title: Phase 03 — Admin Content CMS & Media Upload
-  version: 1.0.0
+  version: 1.1.0
   description: >
     12 APIs quản trị CMS (Cơ sở, Thông tin trung tâm, Tin tức, Vinh danh học viên có Listening/Reading tự tính tổng)
     và Upload Media (#57–67, #88 trong SYSTEM_API_OVERVIEW.md).
     Bảng DB chính: branches, center_info, news_posts, student_achievements, media_assets.
+    Các thao tác với tin tức hoặc vinh danh đang xuất bản hoặc chuyển sang xuất bản
+    yêu cầu thêm news.publish hoặc achievements.publish tương ứng.
+    Khi sửa nội dung có updatedAt, có thể gửi lại mốc đã đọc để phát hiện xung đột (409).
 servers:
   - url: /api/v1
 
@@ -282,6 +285,10 @@ paths:
     post:
       tags: [StaffMedia]
       operationId: uploadStaffMedia
+      description: >
+        Tệp được tải ngay lên bucket công khai. Ảnh PNG, JPEG, WebP, GIF tối đa 5 MiB.
+        Âm thanh MP3, WAV, OGG, M4A tối đa 25 MiB cho TEST_AUDIO hoặc GENERAL.
+        Quyền phải tương ứng với nhóm nội dung, GENERAL chấp nhận một trong các quyền bên dưới.
       summary: "#88 Tải lên tệp hình ảnh / âm thanh tĩnh cho CMS, Khóa học và Đề thi TOEIC"
       security:
         - bearerAuth: []
@@ -310,6 +317,11 @@ paths:
                 $ref: '#/components/schemas/MediaAssetDto'
         '400':
           $ref: './common-schemas.yaml#/components/responses/BadRequest'
+
+        '413':
+          description: Tệp vượt giới hạn multipart.
+        '503':
+          description: Kho tệp chưa được cấu hình hoặc không truy cập được.
 
 components:
   securitySchemes:
@@ -456,6 +468,10 @@ components:
           type: string
         updatedAt:
           $ref: './common-schemas.yaml#/components/schemas/IsoDateTime'
+        updatedBy:
+          type: [string, "null"]
+          readOnly: true
+          description: Họ tên nhân sự cập nhật gần nhất.
 
     StructuredContentBlock:
       type: object
@@ -500,6 +516,7 @@ components:
         thumbnailUrl:
           type: string
         blocks:
+          minItems: 1
           type: array
           items:
             $ref: '#/components/schemas/StructuredContentBlock'
@@ -515,6 +532,7 @@ components:
 
     UpsertNewsRequest:
       type: object
+      description: Nếu không gửi slug khi tạo, server sinh slug từ tiêu đề và mã duy nhất.
       required: [title, blocks, status]
       properties:
         slug:
@@ -528,6 +546,7 @@ components:
         thumbnailUrl:
           type: string
         blocks:
+          minItems: 1
           type: array
           items:
             $ref: '#/components/schemas/StructuredContentBlock'
@@ -538,6 +557,8 @@ components:
           $ref: './common-schemas.yaml#/components/schemas/IsoDate'
         authorName:
           type: string
+        updatedAt:
+          $ref: './common-schemas.yaml#/components/schemas/IsoDateTime'
 
     AchievementRecord:
       type: object
@@ -590,6 +611,7 @@ components:
 
     UpsertAchievementRequest:
       type: object
+      description: Không cho phép published khi publicConsentGranted là false.
       required: [studentFullName, examYear, listeningScore, readingScore, status]
       properties:
         studentFullName:
@@ -628,6 +650,8 @@ components:
           enum: [draft, published, hidden, archived]
         publishedDate:
           $ref: './common-schemas.yaml#/components/schemas/IsoDate'
+        updatedAt:
+          $ref: './common-schemas.yaml#/components/schemas/IsoDateTime'
 
     MediaAssetDto:
       type: object

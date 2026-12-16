@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { useMutation } from '@tanstack/react-query'
+import { mediaUploadKey, uploadMedia, type MediaCategory } from '@/features/content/api/mediaApi'
+import { useRef, useState, type ChangeEvent } from 'react'
 import { FileText, Image as ImageIcon, Link2, Music, Trash2, Upload } from 'lucide-react'
 import { Badge, Button } from '@english-center/ui'
 import { toSafeHttpUrl } from '@english-center/utils'
@@ -14,14 +16,14 @@ export interface MediaUploadBoxProps {
   value: MediaRef | null
   onChange: (next: MediaRef | null) => void
   disabled?: boolean
-  persistImage?: boolean
+  category?: MediaCategory
   fileOnly?: boolean
   urlOnly?: boolean
 }
 
 const ACCEPT_MAP: Record<MediaKind, string> = {
   image: 'image/png,image/jpeg,image/webp,image/gif',
-  audio: 'audio/mpeg,audio/wav,audio/ogg,audio/mp4',
+  audio: 'audio/mpeg,audio/wav,audio/x-wav,audio/ogg,audio/mp4,audio/x-m4a',
   document: '.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,audio/*,video/*,image/*',
 }
 
@@ -30,80 +32,36 @@ export function MediaUploadBox({
   kind,
   value,
   onChange,
-  disabled = false,
-  persistImage = false,
+  disabled: locked = false,
+  category = 'GENERAL',
   urlOnly = false,
   fileOnly = false,
 }: MediaUploadBoxProps) {
   const inputRef = useRef<HTMLInputElement | null>(null)
   const seqRef = useRef(0)
-  const createdBlobUrlRef = useRef<string | null>(null)
   const [externalUrl, setExternalUrl] = useState('')
   const [urlError, setUrlError] = useState<string | null>(null)
+  const upload = useMutation({
+    mutationKey: mediaUploadKey,
+    gcTime: 0,
+    retry: false,
+    mutationFn: (file: File) => uploadMedia(file, category),
+  })
+  const disabled = locked || upload.isPending
 
-  const revokePreviousBlobIfNeeded = () => {
-    if (createdBlobUrlRef.current) {
-      URL.revokeObjectURL(createdBlobUrlRef.current)
-      createdBlobUrlRef.current = null
-    }
-  }
-
-  useEffect(() => {
-    return () => {
-      seqRef.current += 1
-      revokePreviousBlobIfNeeded()
-    }
-  }, [])
-
-  const handleFilePick = (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-    revokePreviousBlobIfNeeded()
-    seqRef.current += 1
-    if (persistImage && kind === 'image') {
-      e.target.value = ''
-      if (!ACCEPT_MAP.image.split(',').includes(file.type) || file.size > 700 * 1024) {
-        setUrlError('Chọn ảnh PNG, JPEG, WebP hoặc GIF tối đa 700 KiB.')
-        return
-      }
-      const picked = seqRef.current
-      const reader = new FileReader()
-      reader.onload = () => {
-        if (picked !== seqRef.current || typeof reader.result !== 'string') return
-        onChange({ id: `media-image-${picked}`, kind, fileName: file.name, mimeType: file.type,
-          sizeBytes: file.size, url: reader.result, status: 'ready' })
-        setUrlError(null)
-      }
-      reader.onerror = () => { if (picked === seqRef.current) setUrlError('Không đọc được tệp ảnh.') }
-      reader.readAsDataURL(file)
+  const handleFilePick = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file || disabled || urlOnly) return
+    if (kind === 'document' || !ACCEPT_MAP[kind].split(',').includes(file.type)) {
+      setUrlError('Định dạng tệp không được hỗ trợ.')
       return
     }
-    const objectUrl = URL.createObjectURL(file)
-    createdBlobUrlRef.current = objectUrl
-    const baseRef: MediaRef = {
-      id: `media-local-${seqRef.current}`,
-      kind,
-      fileName: file.name,
-      mimeType: file.type || 'application/octet-stream',
-      sizeBytes: file.size,
-      url: objectUrl,
-      status: 'temporary',
-    }
-
-    if (kind === 'audio') {
-      const probe = new Audio(objectUrl)
-      probe.onloadedmetadata = () => {
-        const dur = Number.isFinite(probe.duration) ? Math.round(probe.duration) : undefined
-        onChange({ ...baseRef, durationSec: dur })
-      }
-      probe.onerror = () => {
-        onChange({ ...baseRef, status: 'failed' })
-      }
-    }
-
-    onChange(baseRef)
     setUrlError(null)
-    e.target.value = ''
+    upload.mutate(file, {
+      onSuccess: media => { onChange(media); setExternalUrl('') },
+      onError: error => setUrlError(error.message),
+    })
   }
 
   const handleApplyExternalUrl = () => {
@@ -179,7 +137,6 @@ export function MediaUploadBox({
                   variant="danger"
                   onClick={() => {
                     seqRef.current += 1
-                    revokePreviousBlobIfNeeded()
                     onChange(null)
                   }}
                   aria-label="Xóa tệp đính kèm"
@@ -244,10 +201,16 @@ export function MediaUploadBox({
           </div>}
         </div>
       )}
-      {urlError && <p className="text-xs font-medium text-[#B93A2E]">{urlError}</p>}
+      {!urlOnly && <p className="mt-2 text-xs text-slate-600">
+        Tệp tải lên có đường dẫn công khai ngay cả khi đang soạn nháp. Tối đa {kind === 'audio' ? 25 : 5} MiB.
+      </p>}
+      {upload.isPending && <p role="status" className="mt-2 text-sm text-sky-700">Đang tải tệp lên…</p>}
+      {urlError && <p role="alert" className="text-xs font-medium text-[#B93A2E]">{urlError}</p>}
 
       <input
         ref={inputRef}
+        disabled={disabled || urlOnly}
+        aria-label={label}
         type="file"
         accept={ACCEPT_MAP[kind]}
         onChange={handleFilePick}

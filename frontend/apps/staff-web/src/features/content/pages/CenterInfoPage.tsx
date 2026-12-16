@@ -49,16 +49,15 @@ export function CenterInfoPage() {
   const draft = editedDraft ?? data ?? null
   const setDraft = (next: CenterInfoSettings) => setEditedDraft(next)
 
-  const actorLabel = user ? `${user.fullName} (${user.employeeCode})` : 'Quản trị viên'
-
   const saveMutation = useMutation({
-    mutationFn: (payload: CenterInfoSettings) => cmsApi.updateCenterInfo(payload, actorLabel),
+    mutationFn: (payload: CenterInfoSettings) => cmsApi.updateCenterInfo(payload),
     onError: (failure) => {
       setConfirmOpen(false)
       setValidationError(failure.message)
     },
     onSuccess: (saved) => {
-      setEditedDraft(saved)
+      queryClient.setQueryData(['staff', 'cms', 'center-info'], saved)
+      setEditedDraft(null)
       setConfirmOpen(false)
       void queryClient.invalidateQueries({ queryKey: ['staff', 'cms', 'center-info'] })
       notify({

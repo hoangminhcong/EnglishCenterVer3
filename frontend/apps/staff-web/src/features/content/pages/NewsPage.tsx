@@ -31,7 +31,6 @@ import {
   getTodayIsoInVietnam,
   matchText,
   paginate,
-  slugifyVi,
   toSafeHttpUrl,
 } from '@english-center/utils'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
@@ -39,12 +38,14 @@ import { useStaffAuth } from '@/features/auth/hooks/useStaffAuth'
 import { cmsApi } from '@/features/content/api/cmsApi'
 import type {
   ManagedNewsRecord,
+  NewsInput,
   NewsPublishStatus,
   StructuredContentBlock,
 } from '@/features/content/types/cms.types'
 import { hasPermission } from '@/services/permissions/permissions.config'
 import { ActionGuard } from '@/app/guards/ActionGuard'
 import { MediaUploadBox } from '@/shared/components/MediaUploadBox'
+import { useUploadingMedia } from '../hooks/useUploadingMedia'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { ThemedSection } from '@/shared/components/ThemedSection'
 import { useToast } from '@/shared/feedback/useToast'
@@ -54,6 +55,7 @@ const NEWS_STATUS_META: Record<
   NewsPublishStatus,
   { label: string; tone: 'success' | 'info' | 'warning' | 'neutral' }
 > = {
+  draft: { label: 'Bản nháp', tone: 'warning' },
   published: { label: 'Đã xuất bản', tone: 'success' },
   archived: { label: 'Lưu trữ', tone: 'neutral' },
 }
@@ -68,6 +70,7 @@ export function NewsPage() {
   const { notify } = useToast()
   const queryClient = useQueryClient()
 
+  const uploading = useUploadingMedia()
   const canPublish = hasPermission(user, 'news.publish')
 
   const [search, setSearch] = useState('')
@@ -80,17 +83,17 @@ export function NewsPage() {
   const [formError, setFormError] = useState<string | null>(null)
 
   const [formState, setFormState] = useState<
-    Omit<ManagedNewsRecord, 'id' | 'updatedAt'> & { id?: string }
+    NewsInput
   >({
     slug: '',
     title: '',
     excerpt: '',
     category: 'Tin tức',
-    thumbnail: '',
+    thumbnailUrl: '',
     blocks: [{ id: 'blk-init', type: 'paragraph', text: '' }],
-    status: 'published',
+    status: canPublish ? 'published' : 'draft',
     publishedDate: getTodayIsoInVietnam(),
-    author: user?.fullName ?? '',
+    authorName: user?.fullName ?? '',
   })
 
   const { data: newsList = [], isLoading, error, refetch } = useQuery({
@@ -99,7 +102,7 @@ export function NewsPage() {
   })
 
   const saveMutation = useMutation({
-    mutationFn: (payload: Omit<ManagedNewsRecord, 'id' | 'updatedAt'> & { id?: string }) =>
+    mutationFn: (payload: NewsInput) =>
       cmsApi.upsertNews(payload),
     onSuccess: (saved, vars) => {
       void queryClient.invalidateQueries({ queryKey: ['staff', 'cms', 'news'] })
@@ -163,29 +166,18 @@ export function NewsPage() {
       title: '',
       excerpt: '',
       category: 'Tin tức',
-      thumbnail: '',
+      thumbnailUrl: '',
       blocks: [{ id: createUniqueId('blk'), type: 'paragraph', text: '' }],
-      status: 'published',
+      status: canPublish ? 'published' : 'draft',
       publishedDate: getTodayIsoInVietnam(),
-      author: user?.fullName ?? '',
+      authorName: user?.fullName ?? '',
     })
     setEditorOpen(true)
   }
 
   const openEdit = (record: ManagedNewsRecord) => {
     setFormError(null)
-    setFormState({
-      id: record.id,
-      slug: record.slug,
-      title: record.title,
-      excerpt: record.excerpt,
-      category: record.category,
-      thumbnail: record.thumbnail,
-      blocks: record.blocks,
-      status: record.status,
-      publishedDate: record.publishedDate,
-      author: record.author,
-    })
+    setFormState(record)
     setEditorOpen(true)
   }
 
@@ -218,15 +210,13 @@ export function NewsPage() {
   }
 
   const handleSave = () => {
-    const normalizedSlug = formState.slug || (slugifyVi(formState.title).slice(0, 140) || 'tin') + '-' + crypto.randomUUID()
     if (!formState.title.trim()) {
       setFormError('Vui lòng nhập tiêu đề bài viết.')
       return
     }
     if (
-      formState.thumbnail.trim() &&
-      !toSafeHttpUrl(formState.thumbnail.trim()) &&
-      !formState.thumbnail.startsWith('data:image/')
+      formState.thumbnailUrl.trim() &&
+      !toSafeHttpUrl(formState.thumbnailUrl.trim())
     ) {
       setFormError('Vui lòng chọn ảnh đại diện hợp lệ từ máy.')
       return
@@ -251,7 +241,7 @@ export function NewsPage() {
       if (
         blk.type === 'image' &&
         (!blk.src.trim() ||
-          (!toSafeHttpUrl(blk.src.trim()) && !blk.src.startsWith('data:image/')))
+          !toSafeHttpUrl(blk.src.trim()))
       ) {
         setFormError('Khối Hình ảnh phải có đường dẫn URL ảnh hợp lệ.')
         return
@@ -261,7 +251,6 @@ export function NewsPage() {
     saveMutation.mutate({
       ...formState,
       excerpt: formState.blocks.find(block => block.type === 'paragraph')?.text?.slice(0, 250) ?? '',
-      slug: normalizedSlug,
       blocks: formState.blocks.map((blk) =>
         blk.type === 'list'
           ? { ...blk, items: blk.items.map((i) => i.trim()).filter(Boolean) }
@@ -289,7 +278,7 @@ export function NewsPage() {
         badge={<Badge className="section-count">{newsList.length} bài tin</Badge>}
         actions={
           <ActionGuard permission="news.create">
-            <Button className="staff-action-shine" disabled={!canPublish} onClick={openCreate}>
+            <Button className="staff-action-shine" onClick={openCreate}>
               <Plus className="h-4 w-4" />
               <span>Soạn tin tức mới</span>
             </Button>
@@ -321,6 +310,7 @@ export function NewsPage() {
           }}
           options={[
             { value: 'ALL', label: 'Tất cả trạng thái' },
+            { value: 'draft', label: 'Bản nháp' },
             { value: 'published', label: 'Đã xuất bản' },
             { value: 'archived', label: 'Lưu trữ' },
           ]}
@@ -456,15 +446,14 @@ export function NewsPage() {
           <article className="space-y-4 text-sm text-[#243B53]">
             <div className="flex items-center gap-2">
               <span className="text-xs text-[#64748B]">
-                {previewTarget.publishedDate} • {previewTarget.author}
+                {previewTarget.publishedDate} • {previewTarget.authorName}
               </span>
             </div>
             <h1 className="text-xl font-extrabold text-[#243B53]">{previewTarget.title}</h1>
-            {previewTarget.thumbnail &&
-              (toSafeHttpUrl(previewTarget.thumbnail) ||
-                previewTarget.thumbnail.startsWith('data:image/')) && (
+            {previewTarget.thumbnailUrl &&
+              toSafeHttpUrl(previewTarget.thumbnailUrl) && (
                 <img
-                  src={previewTarget.thumbnail}
+                  src={previewTarget.thumbnailUrl}
                   alt={previewTarget.title}
                   className="max-h-60 w-full rounded-xl object-cover"
                 />
@@ -496,9 +485,7 @@ export function NewsPage() {
                   )
                 }
                 if (blk.type === 'image') {
-                  const safeSrc = blk.src.startsWith('data:image/')
-                    ? blk.src
-                    : toSafeHttpUrl(blk.src)
+                  const safeSrc = toSafeHttpUrl(blk.src)
                   return safeSrc ? (
                     <figure key={blk.id} className="space-y-1">
                       <img
@@ -544,8 +531,8 @@ export function NewsPage() {
             <Button variant="secondary" onClick={() => setEditorOpen(false)}>
               Hủy
             </Button>
-            <Button onClick={handleSave} loading={saveMutation.isPending}>
-              {formState.id ? 'Lưu thay đổi' : 'Xuất bản'}
+            <Button onClick={handleSave} disabled={uploading} loading={saveMutation.isPending}>
+              {formState.status === 'draft' ? 'Lưu bản nháp' : formState.id ? 'Lưu thay đổi' : 'Xuất bản'}
             </Button>
           </>
         }
@@ -565,26 +552,34 @@ export function NewsPage() {
               onChange={(e) => setFormState({ ...formState, title: e.target.value })}
             />
           </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <SelectField id="nf-status" label="Trạng thái" value={formState.status}
+              onChange={e => setFormState({ ...formState, status: e.target.value as NewsPublishStatus })}
+              options={Object.entries(NEWS_STATUS_META)
+                .filter(([status]) => (status !== 'published' || canPublish) && (status !== 'archived' || !!formState.id))
+                .map(([value, meta]) => ({ value, label: meta.label }))} />
+            <InputField id="nf-category" label="Chuyên mục" value={formState.category} maxLength={80}
+              onChange={e => setFormState({ ...formState, category: e.target.value })} />
+          </div>
           <div>
             <MediaUploadBox
-              persistImage
-              fileOnly
+              category="NEWS"
               label="Ảnh đại diện"
               kind="image"
               value={
-                formState.thumbnail
+                formState.thumbnailUrl
                   ? {
                       id: 'nf-thumb',
                       kind: 'image',
                       fileName: 'news-thumbnail.jpg',
                       mimeType: 'image/jpeg',
-                      url: formState.thumbnail,
+                      url: formState.thumbnailUrl,
                       status: 'ready',
                     }
                   : null
               }
               onChange={(media) =>
-                setFormState(current => ({ ...current, thumbnail: media?.url ?? '' }))
+                setFormState(current => ({ ...current, thumbnailUrl: media?.url ?? '' }))
               }
             />
           </div>
@@ -662,6 +657,7 @@ export function NewsPage() {
 
                   {(blk.type === 'heading' || blk.type === 'paragraph') && (
                     <textarea
+                      aria-label={blk.type === 'heading' ? 'Tiêu đề mục' : 'Đoạn văn'}
                       rows={blk.type === 'heading' ? 1 : 2}
                       value={blk.text}
                       onChange={(e) => {
@@ -697,18 +693,11 @@ export function NewsPage() {
 
                   {blk.type === 'image' && (
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                      <InputField
-                        label="URL ảnh (https://...)"
-                        value={blk.src}
-                        onChange={(e) => {
-                          const src = e.target.value
-                          setFormState((prev) => ({
-                            ...prev,
-                            blocks: prev.blocks.map((b) =>
-                              b.id === blk.id ? { ...blk, src } : b,
-                            ),
-                          }))
-                        }}
+                      <MediaUploadBox label="Ảnh nội dung" category="NEWS" kind="image"
+                        value={blk.src ? { id: blk.id, kind: 'image', fileName: blk.alt || 'Ảnh nội dung',
+                          url: blk.src, mimeType: 'image/*', status: 'ready' } : null}
+                        onChange={media => setFormState(prev => ({ ...prev, blocks: prev.blocks.map(b =>
+                          b.id === blk.id && b.type === 'image' ? { ...b, src: media?.url ?? '' } : b) }))}
                       />
                       <InputField
                         label="Chú thích ảnh"

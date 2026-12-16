@@ -34,7 +34,7 @@ import {
 } from '@english-center/utils'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { useStaffAuth } from '@/features/auth/hooks/useStaffAuth'
-import { cmsApi } from '@/features/content/api/cmsApi'
+import { demoCmsApi } from '@/features/content/api/demoCmsApi'
 import type { ManagedJobRecord } from '@/features/content/types/cms.types'
 import { hasPermission } from '@/services/permissions/permissions.config'
 import { ActionGuard } from '@/app/guards/ActionGuard'
@@ -88,17 +88,17 @@ export function JobsPage() {
 
   const { data: jobs = [], isLoading, error, refetch } = useQuery({
     queryKey: ['staff', 'cms', 'jobs'],
-    queryFn: () => cmsApi.listJobs(),
+    queryFn: () => demoCmsApi.listJobs(),
   })
 
   const { data: branches = [] } = useQuery({
-    queryKey: ['staff', 'cms', 'branches'],
-    queryFn: () => cmsApi.listBranches(),
+    queryKey: ['staff', 'demo', 'branches'],
+    queryFn: () => demoCmsApi.listBranches(),
   })
 
   const saveMutation = useMutation({
     mutationFn: (payload: Omit<ManagedJobRecord, 'id' | 'updatedAt'> & { id?: string }) =>
-      cmsApi.upsertJob(payload),
+      demoCmsApi.upsertJob(payload),
     onSuccess: (saved) => {
       void queryClient.invalidateQueries({ queryKey: ['staff', 'cms', 'jobs'] })
       setEditorOpen(false)
@@ -115,7 +115,7 @@ export function JobsPage() {
 
   const quickStatusMutation = useMutation({
     mutationFn: ({ job, status }: { job: ManagedJobRecord; status: JobPostStatus }) =>
-      cmsApi.upsertJob({ ...job, status }),
+      demoCmsApi.upsertJob({ ...job, status }),
     onSuccess: (saved) => {
       void queryClient.invalidateQueries({ queryKey: ['staff', 'cms', 'jobs'] })
       notify({

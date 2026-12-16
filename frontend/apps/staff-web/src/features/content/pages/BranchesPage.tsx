@@ -27,7 +27,7 @@ import {
 } from '@english-center/utils'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { cmsApi } from '@/features/content/api/cmsApi'
-import type { ManagedBranchRecord } from '@/features/content/types/cms.types'
+import type { AdminBranch } from '@/features/content/types/cms.types'
 import { ActionGuard } from '@/app/guards/ActionGuard'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { ThemedSection } from '@/shared/components/ThemedSection'
@@ -51,8 +51,9 @@ export function BranchesPage() {
   const [isEdit, setIsEdit] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
 
-  const [formState, setFormState] = useState<ManagedBranchRecord>({
+  const [formState, setFormState] = useState<AdminBranch>({
     id: '',
+    code: '',
     name: '',
     shortLabel: '',
     studyMode: 'Offline',
@@ -64,8 +65,8 @@ export function BranchesPage() {
     workingHours: '08:00 – 21:45 (Thứ Hai - Thứ Bảy)',
     lat: 21.0285,
     lng: 105.8542,
-    image: '',
-    mapUrl: '',
+    imageUrl: '',
+    googleMapsUrl: '',
     isActive: true,
     showOnMap: true,
     showInSchedule: true,
@@ -78,14 +79,16 @@ export function BranchesPage() {
   })
 
   const saveMutation = useMutation({
-    mutationFn: (payload: ManagedBranchRecord) => cmsApi.upsertBranch(payload, isEdit),
+    mutationFn: (payload: AdminBranch) => cmsApi.upsertBranch(payload),
     onSuccess: (saved) => {
       void queryClient.invalidateQueries({ queryKey: ['staff', 'cms', 'branches'] })
+      void queryClient.invalidateQueries({ queryKey: ['staff', 'accounts'] })
+      void queryClient.invalidateQueries({ queryKey: ['staff', 'auth'] })
       setEditorOpen(false)
       notify({
         tone: 'success',
         title: isEdit ? 'Đã cập nhật cơ sở đào tạo' : 'Đã thêm cơ sở mới',
-        description: `${saved.name} (${saved.id}) – Thứ tự #${saved.displayOrder}`,
+        description: `${saved.name} (${saved.code}) – Thứ tự #${saved.displayOrder}`,
       })
     },
     onError: (err) => {
@@ -100,7 +103,7 @@ export function BranchesPage() {
         return (
           matchText(b.name, search) ||
           matchText(b.address, search) ||
-          matchText(b.id, search) ||
+          matchText(b.code, search) ||
           matchText(b.district, search)
         )
       }
@@ -109,7 +112,7 @@ export function BranchesPage() {
 
     return [...filtered].sort((a, b) => {
       if (sortBy === 'name_asc') return a.name.localeCompare(b.name, 'vi')
-      if (sortBy === 'id_asc') return a.id.localeCompare(b.id, 'vi')
+      if (sortBy === 'id_asc') return a.code.localeCompare(b.code, 'vi')
       return a.displayOrder - b.displayOrder || a.name.localeCompare(b.name, 'vi')
     })
   }, [branches, modeFilter, search, sortBy])
@@ -124,6 +127,7 @@ export function BranchesPage() {
     setFormError(null)
     setFormState({
       id: '',
+      code: '',
       name: '',
       shortLabel: '',
       studyMode: 'Offline',
@@ -135,8 +139,8 @@ export function BranchesPage() {
       workingHours: '08:00 – 21:45 (Thứ Hai - Thứ Bảy)',
       lat: 21.0285,
       lng: 105.8542,
-      image: '',
-      mapUrl: '',
+      imageUrl: '',
+      googleMapsUrl: '',
       isActive: true,
       showOnMap: true,
       showInSchedule: true,
@@ -145,22 +149,22 @@ export function BranchesPage() {
     setEditorOpen(true)
   }
 
-  const openEdit = (branch: ManagedBranchRecord) => {
+  const openEdit = (branch: AdminBranch) => {
     setIsEdit(true)
     setFormError(null)
     setFormState({
       ...branch,
-      image: branch.image ?? '',
+      imageUrl: branch.imageUrl ?? '',
     })
     setEditorOpen(true)
   }
 
   const handleSave = () => {
-    if (!formState.id.trim() || !formState.name.trim() || !formState.address.trim()) {
-      setFormError('Vui lòng nhập đầy đủ Mã cơ sở, Tên cơ sở và Địa chỉ.')
+    if (!formState.code.trim() || !formState.shortLabel.trim() || !formState.name.trim() || !formState.address.trim()) {
+      setFormError('Vui lòng nhập đầy đủ Mã cơ sở, Tên cơ sở, Nhãn rút gọn và Địa chỉ.')
       return
     }
-    if (!isValidVnPhone(formState.phone.replace(/\s+/g, ''))) {
+    if (formState.phone.trim() && !isValidVnPhone(formState.phone.replace(/\s+/g, ''))) {
       setFormError('Số điện thoại cơ sở không hợp lệ (10 chữ số Việt Nam).')
       return
     }
@@ -174,24 +178,20 @@ export function BranchesPage() {
       return
     }
     if (
-      !Number.isFinite(formState.lat) ||
-      formState.lat < -90 ||
-      formState.lat > 90 ||
-      !Number.isFinite(formState.lng) ||
-      formState.lng < -180 ||
-      formState.lng > 180
+      (formState.lat != null && (formState.lat < -90 || formState.lat > 90)) ||
+      (formState.lng != null && (formState.lng < -180 || formState.lng > 180))
     ) {
       setFormError('Tọa độ Vĩ độ (lat: -90..90) hoặc Kinh độ (lng: -180..180) không hợp lệ.')
       return
     }
-    if (formState.mapUrl.trim() && !toSafeHttpUrl(formState.mapUrl.trim())) {
+    if (formState.googleMapsUrl.trim() && !toSafeHttpUrl(formState.googleMapsUrl.trim())) {
       setFormError('Đường dẫn bản đồ Google Maps phải là URL http/https hợp lệ.')
       return
     }
     if (
-      formState.image?.trim() &&
-      !toSafeHttpUrl(formState.image.trim()) &&
-      !formState.image.trim().startsWith('/')
+      formState.imageUrl?.trim() &&
+      !toSafeHttpUrl(formState.imageUrl.trim()) &&
+      !formState.imageUrl.trim().startsWith('/')
     ) {
       setFormError('Ảnh cơ sở phải là URL http/https hoặc đường dẫn hợp lệ.')
       return
@@ -199,8 +199,8 @@ export function BranchesPage() {
     saveMutation.mutate({
       ...formState,
       email: trimmedEmail,
-      image: formState.image?.trim() || undefined,
-      displayOrder: Math.max(1, Number(formState.displayOrder) || 1),
+      imageUrl: formState.imageUrl?.trim() || null,
+      displayOrder: Math.max(0, Number(formState.displayOrder) || 0),
     })
   }
 
@@ -307,6 +307,7 @@ export function BranchesPage() {
                       <div className="flex items-center gap-1.5">
                         <Badge tone="neutral">#{b.displayOrder}</Badge>
                         <p className="section-emphasis font-bold">{b.name}</p>
+                        <span className="text-xs text-slate-500">{b.code}</span>
                       </div>
                     </DataTableCell>
                     <DataTableCell>
@@ -380,10 +381,10 @@ export function BranchesPage() {
           <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
             <InputField
               id="bf-id"
-              label="Mã định danh cơ sở (ID)"
+              label="Mã cơ sở" maxLength={40}
               disabled={isEdit}
-              value={formState.id}
-              onChange={(e) => setFormState({ ...formState, id: e.target.value })}
+              value={formState.code}
+              onChange={(e) => setFormState({ ...formState, code: e.target.value })}
             />
             <SelectField
               id="bf-mode"
@@ -442,11 +443,11 @@ export function BranchesPage() {
               label="Vĩ độ bản đồ (Latitude)"
               type="number"
               step="0.0001"
-              value={formState.lat}
+              value={formState.lat ?? ''}
               onChange={(e) =>
                 setFormState({
                   ...formState,
-                  lat: Number(e.target.value),
+                  lat: e.target.value === '' ? null : Number(e.target.value),
                 })
               }
             />
@@ -455,11 +456,11 @@ export function BranchesPage() {
               label="Kinh độ bản đồ (Longitude)"
               type="number"
               step="0.0001"
-              value={formState.lng}
+              value={formState.lng ?? ''}
               onChange={(e) =>
                 setFormState({
                   ...formState,
-                  lng: Number(e.target.value),
+                  lng: e.target.value === '' ? null : Number(e.target.value),
                 })
               }
             />
@@ -474,12 +475,12 @@ export function BranchesPage() {
               id="bf-order"
               label="Thứ tự hiển thị (Display Order)"
               type="number"
-              min={1}
+              min={0}
               value={formState.displayOrder}
               onChange={(e) =>
                 setFormState({
                   ...formState,
-                  displayOrder: Math.max(1, Number(e.target.value) || 1),
+                  displayOrder: Math.max(0, Number(e.target.value) || 0),
                 })
               }
             />
@@ -496,14 +497,14 @@ export function BranchesPage() {
             <InputField
               id="bf-map"
               label="Liên kết Google Maps (https://...)"
-              value={formState.mapUrl}
-              onChange={(e) => setFormState({ ...formState, mapUrl: e.target.value })}
+              value={formState.googleMapsUrl}
+              onChange={(e) => setFormState({ ...formState, googleMapsUrl: e.target.value })}
             />
             <InputField
               id="bf-image"
               label="Ảnh đại diện cơ sở (URL tùy chọn)"
-              value={formState.image ?? ''}
-              onChange={(e) => setFormState({ ...formState, image: e.target.value })}
+              value={formState.imageUrl ?? ''}
+              onChange={(e) => setFormState({ ...formState, imageUrl: e.target.value })}
 
             />
           </div>

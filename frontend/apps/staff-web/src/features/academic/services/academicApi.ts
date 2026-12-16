@@ -20,7 +20,7 @@ import {
   shiftIsoYmd,
 } from '@english-center/utils'
 import { demoDirectory } from '../../accounts/api/demoDirectory.ts'
-import { cmsApi } from '../../content/api/cmsApi.ts'
+import { demoCmsApi } from '../../content/api/demoCmsApi.ts'
 import { coursesApi } from '../../courses/api/coursesApi.ts'
 import {
   readSalesMockStore,
@@ -345,7 +345,7 @@ export const academicApi = {
     await mockDelay(120)
     const [courses, branches, accounts] = await Promise.all([
       coursesApi.listCourses(),
-      cmsApi.listBranches(),
+      demoCmsApi.listBranches(),
       demoDirectory.listAccounts(),
     ])
     const courseMap = new Map(courses.map((c) => [c.id, c.name]))
@@ -527,7 +527,7 @@ export const academicApi = {
     await mockDelay()
     const [courses, branches] = await Promise.all([
       coursesApi.listCourses(),
-      cmsApi.listBranches(),
+      demoCmsApi.listBranches(),
     ])
     const branch = branches.find((b) => b.id === input.branchId)
     if (!branch) {
@@ -725,7 +725,7 @@ export const academicApi = {
     await mockDelay(90)
     const [courses, branches] = await Promise.all([
       coursesApi.listCourses(),
-      cmsApi.listBranches(),
+      demoCmsApi.listBranches(),
     ])
     const courseMap = new Map(courses.map((c) => [c.id, c.name]))
     const branchMap = new Map(branches.map((b) => [b.id, b.name]))
@@ -787,7 +787,7 @@ export const academicApi = {
     await mockDelay()
     const [courses, branches, accounts] = await Promise.all([
       coursesApi.listCourses(),
-      cmsApi.listBranches(),
+      demoCmsApi.listBranches(),
       demoDirectory.listAccounts(),
     ])
 
@@ -982,7 +982,7 @@ export const academicApi = {
     await mockDelay()
     const [courses, branches] = await Promise.all([
       coursesApi.listCourses(),
-      cmsApi.listBranches(),
+      demoCmsApi.listBranches(),
     ])
     const classes = readCenterClassesStore()
     const clsIdx = classes.findIndex((c) => c.id === input.classId)
@@ -1131,7 +1131,7 @@ export const academicApi = {
     await mockDelay()
     const [courses, branches] = await Promise.all([
       coursesApi.listCourses(),
-      cmsApi.listBranches(),
+      demoCmsApi.listBranches(),
     ])
     const classes = readCenterClassesStore()
     const fromIdx = classes.findIndex((c) => c.id === input.fromClassId)
@@ -1431,7 +1431,7 @@ export const academicApi = {
 
     const [courses, branches, allClasses, accounts] = await Promise.all([
       coursesApi.listCourses(),
-      cmsApi.listBranches(),
+      demoCmsApi.listBranches(),
       this.listClasses(),
       demoDirectory.listAccounts(),
     ])

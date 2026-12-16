@@ -5,7 +5,7 @@ import {
   readAccountingOpsStore,
   readTeacherOpsStore,
 } from '@/services/mock/operationsMockStore'
-import { cmsApi } from '@/features/content/api/cmsApi'
+import { demoCmsApi } from '@/features/content/api/demoCmsApi'
 import { testAuthoringApi } from '@/features/learning/api/testAuthoringApi'
 import { readCenterClassesStore } from '@/features/training/api/trainingApi'
 import { buildRecentYearMonths, toVietnamYmd } from '@/shared/utils/staffFormatters'
@@ -41,7 +41,7 @@ export const reportsApi = {
     const months6M = buildRecentYearMonths(todayYmd.slice(0, 7), period === '3m' ? 3 : 6)
 
     const [branches, tests] = await Promise.all([
-      cmsApi.listBranches(),
+      demoCmsApi.listBranches(),
       testAuthoringApi.listTests(),
     ])
 

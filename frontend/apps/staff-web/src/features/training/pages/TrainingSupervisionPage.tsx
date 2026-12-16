@@ -22,7 +22,7 @@ import {
 } from '@english-center/ui'
 import { matchText, paginate } from '@english-center/utils'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
-import { cmsApi } from '@/features/content/api/cmsApi'
+import { demoCmsApi } from '@/features/content/api/demoCmsApi'
 import { coursesApi } from '@/features/courses/api/coursesApi'
 import { trainingApi } from '@/features/training/api/trainingApi'
 import type { ActualTrainingClassRecord } from '@/features/training/types/training.types'
@@ -68,8 +68,8 @@ export function TrainingSupervisionPage() {
   })
 
   const { data: branches = [] } = useQuery({
-    queryKey: ['staff', 'cms', 'branches'],
-    queryFn: () => cmsApi.listBranches(),
+    queryKey: ['staff', 'demo', 'branches'],
+    queryFn: () => demoCmsApi.listBranches(),
   })
 
   const { data: courses = [] } = useQuery({

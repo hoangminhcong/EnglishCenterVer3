@@ -2,7 +2,7 @@ import { getTodayIsoInVietnam, shiftIsoYmd } from '@english-center/utils'
 import type { CenterClassOfferingDto } from '@english-center/contracts'
 import { mockDelay, readMockCollection, writeMockCollection } from '../../../services/mock/mockStorage.ts'
 import { readTeacherOpsStore } from '../../../services/mock/operationsMockStore.ts'
-import { cmsApi } from '../../content/api/cmsApi.ts'
+import { demoCmsApi } from '../../content/api/demoCmsApi.ts'
 import { coursesApi } from '../../courses/api/coursesApi.ts'
 import { readStaffIdentityStore } from '../../auth/mocks/staffIdentityMockStore.ts'
 import type {
@@ -160,7 +160,7 @@ export const trainingApi = {
     await mockDelay()
     const [courses, branches] = await Promise.all([
       coursesApi.listCourses(),
-      cmsApi.listBranches(),
+      demoCmsApi.listBranches(),
     ])
     const courseMap = new Map(courses.map((c) => [c.id, c]))
     const branchMap = new Map(branches.map((b) => [b.id, b]))
@@ -242,7 +242,7 @@ export const trainingApi = {
     await mockDelay()
     const [courses, branches] = await Promise.all([
       coursesApi.listCourses(),
-      cmsApi.listBranches(),
+      demoCmsApi.listBranches(),
     ])
     const courseMap = new Map(courses.map((c) => [c.id, c.name]))
     const branchMap = new Map(branches.map((b) => [b.id, b.shortLabel || b.name]))

@@ -1,4 +1,4 @@
-import type { JobEmploymentType, JobPostStatus } from '@english-center/contracts'
+import type { ManagedAchievementRecord as Achievement, ManagedNewsRecord as News, JobEmploymentType, JobPostStatus } from '@english-center/contracts'
 import type { CenterInfoSettings } from '@/config/center.config'
 
 export type { CenterInfoSettings, JobEmploymentType, JobPostStatus }
@@ -26,10 +26,31 @@ export interface ManagedBranchRecord {
 
 export type BranchOption = Pick<ManagedBranchRecord, 'id' | 'name' | 'shortLabel' | 'studyMode' | 'address' | 'isActive'>
 
-export type {
-  NewsPublishStatus, ManagedNewsRecord, StructuredContentBlock,
-  AchievementInput, AchievementVisibilityStatus, ManagedAchievementRecord,
-} from '@english-center/contracts'
+export type AdminBranch = Omit<ManagedBranchRecord, 'lat' | 'lng' | 'image' | 'mapUrl'> & {
+  code: string
+  lat: number | null
+  lng: number | null
+  imageUrl: string | null
+  googleMapsUrl: string
+}
+
+export type { StructuredContentBlock, AchievementVisibilityStatus } from '@english-center/contracts'
+export type NewsPublishStatus = 'draft' | 'published' | 'archived'
+export type ManagedNewsRecord = Omit<News, 'status' | 'author' | 'thumbnail'> & {
+  status: NewsPublishStatus
+  authorName: string
+  thumbnailUrl: string
+}
+export type NewsInput = Omit<ManagedNewsRecord, 'id' | 'updatedAt'> & { id?: string; updatedAt?: string }
+export type ManagedAchievementRecord = Omit<Achievement, 'courseId'> & {
+  courseId?: string | null
+  listeningScore: number
+  readingScore: number
+}
+export type AchievementInput = Omit<ManagedAchievementRecord, 'id' | 'slug' | 'totalScore' | 'updatedAt'> & {
+  id?: string
+  updatedAt?: string
+}
 
 export interface ManagedJobRecord {
   id: string

@@ -17,7 +17,7 @@ import {
   type ToeicExamPartBreakdownDto,
 } from '@english-center/contracts'
 import { getTodayIsoInVietnam, shiftIsoYmd, toSafeHttpUrl } from '@english-center/utils'
-import { cmsApi } from '../../content/api/cmsApi.ts'
+import { demoCmsApi } from '../../content/api/demoCmsApi.ts'
 import { coursesApi } from '../../courses/api/coursesApi.ts'
 import { checkClassScheduleConflict } from '../../../shared/classSchedule.ts'
 import { readCenterClassesStore } from '../../training/api/trainingApi.ts'
@@ -443,7 +443,7 @@ export const teacherApi = {
     await mockDelay(90)
     const [courses, branches] = await Promise.all([
       coursesApi.listCourses(),
-      cmsApi.listBranches(),
+      demoCmsApi.listBranches(),
     ])
     const courseMap = new Map(courses.map((c) => [c.id, c.name]))
     const branchMap = new Map(branches.map((b) => [b.id, b.name]))
@@ -557,7 +557,7 @@ export const teacherApi = {
     await mockDelay(90)
     const [courses, branches] = await Promise.all([
       coursesApi.listCourses(),
-      cmsApi.listBranches(),
+      demoCmsApi.listBranches(),
     ])
     const allClasses = readCenterClassesStore()
     const found = allClasses.find((c) => c.id === classId)
@@ -1625,7 +1625,7 @@ export const teacherApi = {
 
     const [courses, branches, myClasses] = await Promise.all([
       coursesApi.listCourses(),
-      cmsApi.listBranches(),
+      demoCmsApi.listBranches(),
       this.listMyClasses(actor),
     ])
     const courseMap = new Map(courses.map((c) => [c.id, c.name]))

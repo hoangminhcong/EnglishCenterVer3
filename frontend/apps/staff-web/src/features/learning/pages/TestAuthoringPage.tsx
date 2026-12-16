@@ -48,6 +48,7 @@ import { toeicConfigApi } from '@/features/toeic-config/api/toeicConfigApi'
 import { hasPermission } from '@/services/permissions/permissions.config'
 import { ActionGuard } from '@/app/guards/ActionGuard'
 import { MediaUploadBox } from '@/shared/components/MediaUploadBox'
+import { useUploadingMedia } from '@/features/content/hooks/useUploadingMedia'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { ThemedSection } from '@/shared/components/ThemedSection'
 import { ConfirmDialog } from '@/shared/feedback/ConfirmDialog'
@@ -56,6 +57,7 @@ import { createUniqueId } from '@/shared/utils/staffFormatters'
 import './TestAuthoringPage.css'
 
 export function TestAuthoringPage() {
+  const uploading = useUploadingMedia()
   const { testId = '' } = useParams()
   useDocumentTitle('Soạn thảo Đề thi TOEIC')
   const { user } = useStaffAuth()
@@ -525,7 +527,7 @@ export function TestAuthoringPage() {
               )}
               <Button
                 variant="secondary"
-                loading={saveMutation.isPending}
+                disabled={uploading} loading={saveMutation.isPending}
                 onClick={() => saveMutation.mutate()}
               >
                 <Save className="h-4 w-4" />
@@ -540,7 +542,7 @@ export function TestAuthoringPage() {
             <ActionGuard permission="tests.publish">
               <Button
                 className="staff-action-shine"
-                disabled={validation.errors.length > 0 || !canPublish || (!hasCandidate && draft.status === 'published')}
+                disabled={uploading || validation.errors.length > 0 || !canPublish || (!hasCandidate && draft.status === 'published')}
                 onClick={() => setPublishConfirmOpen(true)}
               >
                 <CheckCircle2 className="h-4 w-4" />
@@ -886,7 +888,7 @@ export function TestAuthoringPage() {
                       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                         {selectedPart.section === 'listening' && (
                           <MediaUploadBox
-                            urlOnly
+                            category="TEST_AUDIO"
                             label="Âm thanh dùng chung cho Nhóm (Part 3 / Part 4)"
                             kind="audio"
                             disabled={!canUpdate}
@@ -928,7 +930,7 @@ export function TestAuthoringPage() {
                         )}
 
                         <MediaUploadBox
-                          urlOnly
+                          category="TEST_IMAGE"
                           label="Bảng biểu / Hình ảnh dùng chung cho Nhóm (Tùy chọn)"
                           kind="image"
                           disabled={!canUpdate}
@@ -1048,7 +1050,7 @@ export function TestAuthoringPage() {
                               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                                 {selectedPart.section === 'listening' && (
                                   <MediaUploadBox
-                                    urlOnly
+                                    category="TEST_AUDIO"
                                     label="Tệp âm thanh câu hỏi (Bắt buộc cho Part 1 & Part 2)"
                                     kind="audio"
                                     disabled={!canUpdate}
@@ -1099,7 +1101,7 @@ export function TestAuthoringPage() {
 
                                 {selectedPart.partNumber === 1 && (
                                   <MediaUploadBox
-                                    urlOnly
+                                    category="TEST_IMAGE"
                                     label="Hình ảnh mô tả Part 1 (Bắt buộc)"
                                     kind="image"
                                     disabled={!canUpdate}

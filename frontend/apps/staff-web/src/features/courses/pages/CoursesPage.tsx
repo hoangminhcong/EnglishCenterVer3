@@ -1,3 +1,4 @@
+import { uploadMedia } from '@/features/content/api/mediaApi'
 import { coursesApi } from '../api/coursesApi'
 import type { CourseVisibilityStatus } from '@english-center/contracts'
 import { matchText, slugifyVi } from '@english-center/utils'
@@ -88,16 +89,7 @@ export function CoursesPage() {
         const original = catalog.data?.find((c) => c.id === item?.id)
         const suffix = crypto.randomUUID().slice(0, 8)
         const file = f.image as unknown as File
-        let thumbnail = original?.thumbnail ?? ''
-        if (file?.size) {
-          if (!['image/png','image/jpeg','image/webp','image/gif'].includes(file.type) || file.size > 700 * 1024)
-            throw new Error('Chọn ảnh PNG, JPEG, WebP hoặc GIF, tối đa 700 KB.')
-          thumbnail = await new Promise<string>((resolve, reject) => { const reader = new FileReader()
-            reader.onload = () => resolve(String(reader.result))
-            reader.onerror = () => reject(new Error('Không đọc được ảnh.'))
-            reader.readAsDataURL(file)
-          })
-        }
+        const thumbnail = file?.size ? (await uploadMedia(file, 'COURSE')).url : original?.thumbnail ?? ''
         await coursesApi.upsertCourse({
           scheduleTitle: f.name.trim(), scheduleSubtitle: '', milestoneId: '', targetScoreLabel: '', level: '',
           duration: '', description: '', highlights: [], isFeatured: false, ...original,
@@ -331,7 +323,7 @@ export function CoursesPage() {
                   </label>
                   <label className="wf-field wf-wide upload-field">
                     Ảnh đại diện khóa học
-                    <input name="image" type="file" accept="image/*" />
+                    <input name="image" type="file" accept="image/png,image/jpeg,image/webp,image/gif" />
                   </label>
                 </>
               )}

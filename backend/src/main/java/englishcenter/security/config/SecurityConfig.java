@@ -68,12 +68,14 @@ class SecurityConfig {
         var change = paths.matcher(HttpMethod.POST, "/auth/change-password");
         var patch = paths.matcher(HttpMethod.PATCH, "/auth/me/profile");
         var users = paths.matcher("/staff/users/**");
+        var cms = paths.matcher("/staff/cms/**");
+        var upload = paths.matcher(HttpMethod.POST, "/staff/media/upload");
         AuthenticationEntryPoint unauthorized = (request, response, failure) -> {
             response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
             writeError(response, mapper, HttpStatus.UNAUTHORIZED);
         };
         return http
-                .csrf(csrf -> csrf.ignoringRequestMatchers(cookieAction, form, change, patch, users))
+                .csrf(csrf -> csrf.ignoringRequestMatchers(cookieAction, form, change, patch, users, cms, upload))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .requestCache(cache -> cache.disable())
                 .logout(config -> config.disable())
@@ -93,7 +95,7 @@ class SecurityConfig {
                 .authorizeHttpRequests(routes -> routes.requestMatchers(cookieAction, form).permitAll()
                         .requestMatchers(paths.matcher(HttpMethod.GET, "/auth/me"), change).authenticated()
                         .requestMatchers(paths.matcher(HttpMethod.GET, "/auth/me/profile"), patch,
-                                paths.matcher(HttpMethod.GET, "/staff/roles"), users)
+                                paths.matcher(HttpMethod.GET, "/staff/roles"), users, cms, upload)
                         .hasAuthority("PORTAL_STAFF").anyRequest().denyAll())
                 .build();
     }

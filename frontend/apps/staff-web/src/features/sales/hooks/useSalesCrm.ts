@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useStaffAuth } from '@/features/auth/hooks/useStaffAuth'
 import { demoDirectory } from '@/features/accounts/api/demoDirectory'
-import { cmsApi } from '@/features/content/api/cmsApi'
+import { demoCmsApi } from '@/features/content/api/demoCmsApi'
 import { coursesApi } from '@/features/courses/api/coursesApi'
 import { toeicConfigApi } from '@/features/toeic-config/api/toeicConfigApi'
 import { trainingApi } from '@/features/training/api/trainingApi'
@@ -63,7 +63,7 @@ export function useSalesReferenceCatalogs() {
 
   const branchesQuery = useQuery({
     queryKey: ['staff', 'branches', 'active'],
-    queryFn: () => cmsApi.listActiveBranches(),
+    queryFn: () => demoCmsApi.listActiveBranches(),
   })
 
   const classesQuery = useQuery({

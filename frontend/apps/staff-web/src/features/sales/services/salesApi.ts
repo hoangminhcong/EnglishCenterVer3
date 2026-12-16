@@ -25,7 +25,7 @@ import {
   shiftIsoYmd,
   toSafeHttpUrl,
 } from '@english-center/utils'
-import { cmsApi } from '../../content/api/cmsApi.ts'
+import { demoCmsApi } from '../../content/api/demoCmsApi.ts'
 import { coursesApi } from '../../courses/api/coursesApi.ts'
 import { trainingApi } from '../../training/api/trainingApi.ts'
 import { StaffApiClientError } from '@/services/api/httpClient'
@@ -1275,7 +1275,7 @@ export const salesApi = {
     await mockDelay()
     const [courses, branches, allClasses] = await Promise.all([
       coursesApi.listCourses(),
-      cmsApi.listBranches(),
+      demoCmsApi.listBranches(),
       trainingApi.listAllCenterClasses(),
     ])
 
@@ -1535,7 +1535,7 @@ export const salesApi = {
     ) {
       const [courses, branches, allClasses] = await Promise.all([
         coursesApi.listCourses(),
-        cmsApi.listBranches(),
+        demoCmsApi.listBranches(),
         trainingApi.listAllCenterClasses(),
       ])
       const lead = store.leads.find((l) => l.id === reg.leadId)

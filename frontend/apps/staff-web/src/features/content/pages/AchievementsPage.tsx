@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Badge, Button, EmptyBlock, ErrorBlock, InputField, LoadingBlock, Modal } from '@english-center/ui'
-import { getTodayIsoInVietnam, slugifyVi } from '@english-center/utils'
+import { getTodayIsoInVietnam } from '@english-center/utils'
 import { cmsApi, formatAnonymizedStudentName } from '../api/cmsApi'
 import type { ManagedAchievementRecord } from '../types/cms.types'
 import { MediaUploadBox } from '@/shared/components/MediaUploadBox'
+import { useUploadingMedia } from '../hooks/useUploadingMedia'
 import type { MediaRef } from '@/shared/types/media.types'
 import { useStaffAuth } from '@/features/auth/hooks/useStaffAuth'
 
@@ -29,6 +30,7 @@ export function AchievementsPage() {
   useDocumentTitle('Vinh danh học viên')
   const { can } = useStaffAuth()
   const cache = useQueryClient()
+  const uploading = useUploadingMedia()
   const query = useQuery({ queryKey: ['staff', 'cms', 'achievements'], queryFn: cmsApi.listAchievements })
   const profiles = query.data ?? []
   const [editing, setEditing] = useState<ManagedAchievementRecord | 'new' | null>(null)
@@ -61,11 +63,11 @@ export function AchievementsPage() {
   }
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (save.isPending) return
+    if (save.isPending || uploading) return
     const data = new FormData(event.currentTarget)
     const name = String(data.get('name')).trim()
     const year = String(data.get('year'))
-    if (!image || !name) { setError('Vui lòng nhập họ tên và chọn ảnh học viên.'); return }
+    if (!name) { setError('Vui lòng nhập họ tên học viên.'); return }
     if (
       !Number.isInteger(parsedListening) || parsedListening < 5 || parsedListening > 495 || parsedListening % 5 !== 0 ||
       !Number.isInteger(parsedReading) || parsedReading < 5 || parsedReading > 495 || parsedReading % 5 !== 0
@@ -73,19 +75,25 @@ export function AchievementsPage() {
       setError('Điểm Listening và Reading phải từ 5 đến 495, theo bước 5 điểm.')
       return
     }
-    const total = parsedListening + parsedReading
+    const status = String(data.get('status')) as ManagedAchievementRecord['status']
+    const consent = data.has('consent')
+    if (status === 'published' && !consent) {
+      setError('Cần có sự đồng ý của học viên để xuất bản thành tích.')
+      return
+    }
     save.mutate({
       ...existing, studentFullName: name, examYear: Number(year),
-      listeningScore: parsedListening, readingScore: parsedReading, totalScore: total,
-      slug: existing?.slug ?? (slugifyVi(name) || 'hoc-vien') + '-' + crypto.randomUUID(),
-      certificateImageUrl: image.url, status: existing?.status ?? 'published',
+      listeningScore: parsedListening, readingScore: parsedReading, status,
+      anonymizeName: data.has('anonymous'), publicConsentGranted: consent,
+      courseName: String(data.get('courseName') ?? '').trim(), shareQuote: String(data.get('quote') ?? '').trim(),
+      certificateImageUrl: image?.url ?? '',
       publishedDate: existing?.publishedDate ?? getTodayIsoInVietnam(),
     })
   }
   return <ThemedSection as="section" theme="copper" className="space-y-3">
     <PageHeader title="Vinh danh học viên"
       badge={!query.isPending && <Badge className="section-count">{profiles.length} hồ sơ</Badge>}
-      actions={can('achievements.create') && can('achievements.publish') &&
+      actions={can('achievements.create') &&
         <Button className="staff-action-shine" onClick={() => open('new')}><Plus size={16} />Thêm hồ sơ thành tích học viên</Button>} />
     {query.isPending && <LoadingBlock label="Đang tải hồ sơ…" />}
     {query.error && <ErrorBlock message={query.error.message} onRetry={() => void query.refetch()} />}
@@ -114,7 +122,7 @@ export function AchievementsPage() {
               </Badge>
               <div className="flex gap-2">
                 {can('achievements.update') && <Button size="sm" variant="secondary" onClick={() => open(profile)}>Sửa</Button>}
-                {can('achievements.publish') && profile.publicConsentGranted !== false && (
+                {can('achievements.update') && can('achievements.publish') && profile.publicConsentGranted !== false && (
                   <Button size="sm" variant="secondary" disabled={save.isPending} onClick={() => save.mutate({ ...profile,
                     status: profile.status === 'published' ? 'archived' : 'published' })}>
                     {profile.status === 'published' ? 'Lưu trữ' : 'Xuất bản'}
@@ -131,8 +139,8 @@ export function AchievementsPage() {
       onClose={() => setEditing(null)} maxWidthClassName="max-w-xl">
       {editing && <form key={existing?.id ?? 'new'} className="space-y-4" onSubmit={submit}>
         <InputField id="achievement-name" label="Họ tên" name="name" required maxLength={150} defaultValue={existing?.studentFullName} />
-        <InputField id="achievement-year" label="Năm dự thi" name="year" type="number" required min={1979}
-          max={Number(getTodayIsoInVietnam().slice(0, 4))} defaultValue={existing ? existing.examYear : getTodayIsoInVietnam().slice(0, 4)} />
+        <InputField id="achievement-year" label="Năm dự thi" name="year" type="number" required min={2015}
+          max={2100} defaultValue={existing ? existing.examYear : getTodayIsoInVietnam().slice(0, 4)} />
         <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
           <InputField
             id="achievement-listening"
@@ -167,10 +175,27 @@ export function AchievementsPage() {
           readOnly
           value={computedTotal}
         />
-        <MediaUploadBox label="Ảnh học viên" kind="image" fileOnly persistImage value={image} onChange={setImage} />
+        <InputField id="achievement-course" label="Khóa học" name="courseName" maxLength={160} defaultValue={existing?.courseName} />
+        <InputField id="achievement-quote" label="Chia sẻ của học viên" name="quote" defaultValue={existing?.shareQuote} />
+        <MediaUploadBox label="Ảnh chứng chỉ" category="ACHIEVEMENT" kind="image" value={image} onChange={setImage} />
+        <label className="grid gap-1 text-sm font-medium">Trạng thái
+          <select name="status" className="rounded-lg border border-slate-200 bg-white p-2" defaultValue={existing?.status ?? 'draft'}>
+            <option value="draft">Bản nháp</option>
+            {can('achievements.publish') && <option value="published">Đã xuất bản</option>}
+            <option value="hidden">Đã ẩn</option>
+            <option value="archived">Lưu trữ</option>
+          </select>
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" name="anonymous" defaultChecked={existing?.anonymizeName} />Viết tắt tên học viên
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" name="consent" defaultChecked={existing?.publicConsentGranted ?? false} />
+          Học viên đã đồng ý công khai thành tích
+        </label>
         {(error || save.error) && <p role="alert">{error || save.error?.message}</p>}
         <div className="flex justify-end gap-2"><Button type="button" variant="secondary" onClick={() => setEditing(null)}>Hủy</Button>
-          <Button type="submit" loading={save.isPending}>Lưu hồ sơ</Button></div>
+          <Button type="submit" disabled={uploading} loading={save.isPending}>Lưu hồ sơ</Button></div>
       </form>}
     </Modal>
   </ThemedSection>

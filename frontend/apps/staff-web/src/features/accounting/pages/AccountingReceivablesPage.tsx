@@ -24,7 +24,7 @@ import { formatDate, formatVnd, matchText, paginate } from '@english-center/util
 import { ActionGuard } from '@/app/guards/ActionGuard'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { coursesApi } from '@/features/courses/api/coursesApi'
-import { cmsApi } from '@/features/content/api/cmsApi'
+import { demoCmsApi } from '@/features/content/api/demoCmsApi'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { useToast } from '@/shared/feedback/useToast'
 import { useCurrentTime } from '@/shared/time/useCurrentTime'
@@ -77,8 +77,8 @@ export function AccountingReceivablesPage() {
   })
 
   const { data: branches = [] } = useQuery({
-    queryKey: ['staff', 'cms', 'branches'],
-    queryFn: () => cmsApi.listBranches(),
+    queryKey: ['staff', 'demo', 'branches'],
+    queryFn: () => demoCmsApi.listBranches(),
   })
 
   const { data: unbilled = [] } = useQuery({

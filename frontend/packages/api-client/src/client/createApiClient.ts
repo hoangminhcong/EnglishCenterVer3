@@ -98,7 +98,6 @@ function extractServerError(
 }
 
 export function createApiClient(config: ApiClientConfig): ApiClientInstance {
-  const timeoutMs = config.timeoutMs ?? 15_000
   const credentials = config.credentials ?? 'include'
 
   async function request<T>(
@@ -111,6 +110,7 @@ export function createApiClient(config: ApiClientConfig): ApiClientInstance {
     }
 
     const isFormData = typeof FormData !== 'undefined' && options?.body instanceof FormData
+    const timeoutMs = config.timeoutMs ?? (isFormData ? 90_000 : 15_000)
     const headers: Record<string, string> = {
       Accept: 'application/json',
       ...config.defaultHeaders,

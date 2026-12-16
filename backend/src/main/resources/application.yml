@@ -3,6 +3,10 @@ spring:
     name: backend
   profiles:
     default: dev
+  servlet:
+    multipart:
+      max-file-size: 25MB
+      max-request-size: 26MB
   mail:
     host: ${SMTP_HOST:smtp.gmail.com}
     port: ${SMTP_PORT:587}
@@ -26,6 +30,10 @@ server:
     context-path: /api/v1
 
 app:
+  storage:
+    url: ${SUPABASE_URL:}
+    bucket: ${SUPABASE_STORAGE_BUCKET:}
+    key: ${SUPABASE_SERVICE_ROLE_KEY:}
   auth:
     client-url: ${CLIENT_WEB_URL:http://127.0.0.1:5173}
   cors:

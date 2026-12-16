@@ -3,6 +3,8 @@ import test from 'node:test'
 import { testAuthoringApi } from '../src/features/learning/api/testAuthoringApi.ts'
 import { coursesApi } from '../src/features/courses/api/coursesApi.ts'
 import { mockAuthAdapter } from '../src/features/auth/adapters/mockAuthAdapter.ts'
+import { cmsApi } from '../src/features/content/api/cmsApi.ts'
+import { uploadMedia } from '../src/features/content/api/mediaApi.ts'
 import { accountsApi } from '../src/features/accounts/api/accountsApi.ts'
 import { authService } from '../src/features/auth/services/authService.ts'
 import { readStaffIdentityStore, writeStaffIdentityStore } from '../src/features/auth/mocks/staffIdentityMockStore.ts'
@@ -140,5 +142,69 @@ test('admin uses the staff bearer, encoded filters and server-issued passwords o
     ['POST', 'users/u2/lock', { version: 2, reason: 'reason' }],
     ['POST', 'users/u2/unlock', { version: 3 }],
     ['POST', 'users/u2/password-reset', undefined],
+  ])
+})
+
+test('CMS uses staff bearer and server IDs while media travels as multipart and scores are calculated by the API', async t => {
+  const user = { portalType: 'STAFF', userId: 'u1', employeeId: 'e1', username: 'manager',
+    role: 'ADMIN', scopeType: 'ALL', permissions: ['news.view'], fullName: 'Manager' }
+  const requests = []
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    const route = new URL(url).pathname.replace('/api/v1/', '')
+    if (route === 'auth/login') return Response.json({ user, accessToken: 'cms-test' })
+    if (route === 'auth/logout') return Response.json({})
+    const headers = new Headers(options.headers)
+    assert.equal(headers.get('authorization'), 'Bearer cms-test')
+    if (route === 'auth/me/profile') return Response.json(user)
+    requests.push(options.method + ' ' + route)
+    if (route === 'staff/media/upload') {
+      assert.equal(headers.has('Content-Type'), false)
+      assert.equal(options.body.get('category'), 'NEWS')
+      assert.equal(options.body.get('file').name, 'image.png')
+      return Response.json({ id: 'asset', publicUrl: 'https://example.org/upload.png', mimeType: 'image/png' })
+    }
+    const input = options.body && JSON.parse(options.body)
+    if (route.endsWith('center-info')) {
+      if (input) {
+        assert.equal(input.socialLinks.facebook, 'https://example.org')
+        assert.equal(input.updatedBy, undefined)
+      }
+      return Response.json({ socialLinks: { facebook: 'https://example.org' }, workingHours: [] })
+    }
+    if (route.includes('/achievements') && input) {
+      assert.equal(input.totalScore, undefined)
+      assert.equal(input.slug, undefined)
+      assert.equal(input.publicConsentGranted, false)
+    }
+    if (route.includes('/branches') && input) {
+      assert.equal(input.id, undefined)
+      assert.equal(input.code, 'CS01')
+    }
+    if (route.includes('/news') && input) {
+      assert.equal(input.thumbnailUrl, 'https://example.org/upload.png')
+      assert.equal(input.slug, undefined)
+    }
+    return Response.json(input ?? [])
+  })
+  await authService.login({ identifier: 'admin', password: 'test' })
+  await cmsApi.updateCenterInfo(await cmsApi.getCenterInfo())
+  await cmsApi.listBranches()
+  await cmsApi.upsertBranch({ code: 'CS01', id: '' })
+  await cmsApi.upsertBranch({ code: 'CS01', id: 'branch-1' })
+  const uploaded = await uploadMedia(new File(['stub'], 'image.png', { type: 'image/png' }), 'NEWS')
+  await cmsApi.listNews()
+  const article = { title: 'Article', status: 'draft', thumbnailUrl: uploaded.url, slug: '' }
+  await cmsApi.upsertNews(article)
+  await cmsApi.upsertNews({ ...article, id: 'article-1', status: 'published' })
+  await cmsApi.listAchievements()
+  const record = { listeningScore: 430, readingScore: 455, totalScore: 0, publicConsentGranted: false, slug: 'ignored' }
+  await cmsApi.upsertAchievement(record)
+  await cmsApi.upsertAchievement({ ...record, id: 'item-1' })
+  await authService.logout()
+  assert.deepEqual(requests, [
+    'GET staff/cms/center-info', 'PUT staff/cms/center-info', 'GET staff/cms/branches',
+    'POST staff/cms/branches', 'PUT staff/cms/branches/branch-1', 'POST staff/media/upload',
+    'GET staff/cms/news', 'POST staff/cms/news', 'PUT staff/cms/news/article-1',
+    'GET staff/cms/achievements', 'POST staff/cms/achievements', 'PUT staff/cms/achievements/item-1',
   ])
 })

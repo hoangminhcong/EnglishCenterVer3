@@ -18,7 +18,7 @@ import {
 import { AdminChartCard, AdminKpiCard, AnimatedNumber, PeriodSegmentedControl } from '@/components/ui/AdminMotionKit'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { useStaffAuth } from '@/features/auth/hooks/useStaffAuth'
-import { cmsApi } from '@/features/content/api/cmsApi'
+import { demoCmsApi } from '@/features/content/api/demoCmsApi'
 import { reportsApi } from '@/features/reports/api/reportsApi'
 import { hasPermission } from '@/services/permissions/permissions.config'
 import { PageHeader } from '@/shared/components/PageHeader'
@@ -51,8 +51,8 @@ export function ReportsPage() {
   }
 
   const { data: branches = [] } = useQuery({
-    queryKey: ['staff', 'cms', 'branches'],
-    queryFn: () => cmsApi.listBranches(),
+    queryKey: ['staff', 'demo', 'branches'],
+    queryFn: () => demoCmsApi.listBranches(),
   })
 
   const { data, isLoading, isPlaceholderData, error, refetch } = useQuery({
