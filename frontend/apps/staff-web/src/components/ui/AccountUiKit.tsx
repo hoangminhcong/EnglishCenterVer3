@@ -53,12 +53,14 @@ export function AccountOptionCards({
   label,
   name,
   options,
+  onChange,
   defaultValue,
   className = '',
 }: {
   label: string
   name: string
   options: readonly Option[]
+  onChange?: (value: string) => void
   defaultValue: string
   className?: string
 }) {
@@ -70,7 +72,7 @@ export function AccountOptionCards({
       <div className={`grid grid-cols-2 gap-2 ${className}`}>
         {options.map(([value, title]) => (
           <label className="account-option-card" key={value}>
-            <input type="radio" name={name} value={value} defaultChecked={value === defaultValue} className="sr-only" required />
+            <input type="radio" name={name} value={value} defaultChecked={value === defaultValue} onChange={() => onChange?.(value)} className="sr-only" required />
             <span>{title}</span>
             <span className="account-option-indicator" aria-hidden="true"><Check size={11} /></span>
           </label>

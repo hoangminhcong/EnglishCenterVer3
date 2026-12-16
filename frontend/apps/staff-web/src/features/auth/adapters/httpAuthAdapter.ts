@@ -1,4 +1,4 @@
-import { createPortalAuth, isWrongPortal } from '@english-center/api-client'
+import { type createPortalAuth, isWrongPortal } from '@english-center/api-client'
 import { PERMISSION_CODES, type AuthenticatedStaffSessionDto, type PermissionCode,
   type StaffOwnProfileBundleDto, type StaffProfileDto } from '@english-center/contracts'
 import { evaluatePasswordPolicy } from '@/config/passwordPolicy'
@@ -37,8 +37,7 @@ function checkPassword(password: string, confirmation: string) {
   if (!result.isValid) throw new Error(result.issues[0])
 }
 
-export function createHttpAuthAdapter(expired: () => void): AuthRepository {
-  const api = createPortalAuth(import.meta.env?.VITE_API_BASE_URL || '/api/v1', 'STAFF', expired)
+export function createHttpAuthAdapter(api: ReturnType<typeof createPortalAuth>): AuthRepository {
   async function profile(expectedUserId?: string) {
     const data = await api.authorized<StaffProfileDto>('GET', '/auth/me/profile')
     if (expectedUserId && expectedUserId !== data.userId) throw new Error('Tài khoản đã thay đổi.')

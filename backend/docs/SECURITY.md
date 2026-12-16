@@ -8,6 +8,15 @@ Nhân sự được cấp mật khẩu tạm nhận `mustChangePassword=true`, a
 
 Mật khẩu mới dùng BCrypt. Với mật khẩu Unicode dài hơn 72 byte, backend dùng PBKDF2 để tránh cắt ngắn mật khẩu. Có hỗ trợ hash BCrypt hiện có không kèm tiền tố. Tài khoản demo lưu trên trình duyệt không tự chuyển thành tài khoản PostgreSQL.
 
+## Quản trị tài khoản
+
+[Phase 02](../../frontend/docs/api-contract/phases/phase-02-admin-accounts-roles.yaml) dùng phiên STAFF có vai trò ADMIN, phạm vi ALL và quyền tương ứng với từng API. Ma trận 4 vai trò chỉ đọc từ PostgreSQL. Cấp vai trò ADMIN yêu cầu thêm `accounts.grant_admin`.
+
+- Trang `/accounts` quản lý nhân sự và giám sát học viên. Chỉ tài khoản nhân sự mới có thể được tạo, sửa hồ sơ hoặc cấp lại mật khẩu qua trang này. Quản trị viên dùng hồ sơ cá nhân để đổi mật khẩu của mình và không thể tự khóa hoặc tự hạ quyền.
+- Mật khẩu tạm chỉ xuất hiện trong phản hồi tạo hoặc cấp lại. Giao diện giữ mật khẩu trong hộp thoại đến khi đóng. Người nhận phải đổi mật khẩu trước khi nhận phiên đăng nhập. Nếu mất mật khẩu tạm, quản trị viên cần cấp lại.
+- Khóa hoặc cấp lại mật khẩu sẽ thu hồi mọi phiên và vô hiệu liên kết khôi phục cũ. Mở khóa chỉ áp dụng cho trạng thái LOCKED. Thay đổi vai trò, phạm vi hoặc cơ sở sẽ thu hồi các phiên khác để tải lại quyền.
+- Các thao tác ghi dùng transaction và ghi `account_audit_logs`. Form chỉnh sửa và khóa/mở khóa gửi `user_accounts.version`. Khi gặp 409 do dữ liệu thay đổi, tải lại tài khoản và kiểm tra lại trước khi xác nhận. Hồ sơ cá nhân Phase 01 có phiên bản riêng ở `employee_profiles.version`.
+
 ## Phiên và cookie
 
 | X-Portal | Cookie HttpOnly |

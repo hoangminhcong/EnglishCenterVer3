@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useStaffAuth } from '@/features/auth/hooks/useStaffAuth'
-import { accountsApi } from '@/features/accounts/api/accountsApi'
+import { demoDirectory } from '@/features/accounts/api/demoDirectory'
 import { cmsApi } from '@/features/content/api/cmsApi'
 import { coursesApi } from '@/features/courses/api/coursesApi'
 import { toeicConfigApi } from '@/features/toeic-config/api/toeicConfigApi'
@@ -74,7 +74,7 @@ export function useSalesReferenceCatalogs() {
 
   const accountsQuery = useQuery({
     queryKey: ['staff', 'staff-options', 'sales', session?.user.id],
-    queryFn: () => accountsApi.listStaffOptions('sales'),
+    queryFn: () => demoDirectory.listStaffOptions('sales'),
   })
 
   const tuitionPoliciesQuery = useQuery({

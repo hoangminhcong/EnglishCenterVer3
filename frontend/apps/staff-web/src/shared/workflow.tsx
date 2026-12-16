@@ -288,6 +288,7 @@ export function values(event: React.FormEvent<HTMLFormElement>) {
 export const accountStates: Option[] = [
   ['ACTIVE', 'Hoạt động'],
   ['LOCKED', 'Đã khóa'],
+  ['DEACTIVATED', 'Ngừng hoạt động'],
 ]
 export const staffRoles: Option[] = [
   ['ADMIN', 'Admin'],

@@ -19,7 +19,7 @@ import {
   isValidVnPhone,
   shiftIsoYmd,
 } from '@english-center/utils'
-import { accountsApi } from '../../accounts/api/accountsApi.ts'
+import { demoDirectory } from '../../accounts/api/demoDirectory.ts'
 import { cmsApi } from '../../content/api/cmsApi.ts'
 import { coursesApi } from '../../courses/api/coursesApi.ts'
 import {
@@ -346,7 +346,7 @@ export const academicApi = {
     const [courses, branches, accounts] = await Promise.all([
       coursesApi.listCourses(),
       cmsApi.listBranches(),
-      accountsApi.listAccounts(),
+      demoDirectory.listAccounts(),
     ])
     const courseMap = new Map(courses.map((c) => [c.id, c.name]))
     const branchMap = new Map(branches.map((b) => [b.id, b.name]))
@@ -788,7 +788,7 @@ export const academicApi = {
     const [courses, branches, accounts] = await Promise.all([
       coursesApi.listCourses(),
       cmsApi.listBranches(),
-      accountsApi.listAccounts(),
+      demoDirectory.listAccounts(),
     ])
 
     const course = courses.find((c) => c.id === input.courseId)
@@ -1433,7 +1433,7 @@ export const academicApi = {
       coursesApi.listCourses(),
       cmsApi.listBranches(),
       this.listClasses(),
-      accountsApi.listAccounts(),
+      demoDirectory.listAccounts(),
     ])
     const courseMap = new Map(courses.map((c) => [c.id, c.name]))
     const branchMap = new Map(branches.map((b) => [b.id, b.name]))

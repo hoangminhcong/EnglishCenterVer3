@@ -3,6 +3,7 @@ import test from 'node:test'
 import { testAuthoringApi } from '../src/features/learning/api/testAuthoringApi.ts'
 import { coursesApi } from '../src/features/courses/api/coursesApi.ts'
 import { mockAuthAdapter } from '../src/features/auth/adapters/mockAuthAdapter.ts'
+import { accountsApi } from '../src/features/accounts/api/accountsApi.ts'
 import { authService } from '../src/features/auth/services/authService.ts'
 import { readStaffIdentityStore, writeStaffIdentityStore } from '../src/features/auth/mocks/staffIdentityMockStore.ts'
 import { isPermittedStaffRoute } from '../src/services/permissions/permissions.config.ts'
@@ -104,4 +105,40 @@ test('tuvan can sign in and resume sales on a browser that stored only students'
   await runWorkflow(session, 'POST', '/staff/sales/leads/' + lead.id + '/claim')
   assert.equal(get('/staff/sales/leads/' + lead.id).bucket, 'MINE')
   assert.equal(get('/staff/sales/dashboard').registeredCustomers, db.enrollments.length)
+})
+
+test('admin uses the staff bearer, encoded filters and server-issued passwords on all seven routes', async (t) => {
+  const user = { portalType: 'STAFF', userId: 'u1', employeeId: 'e1', username: 'manager',
+    role: 'ADMIN', scopeType: 'ALL', permissions: ['accounts.view', 'roles.view'], fullName: 'Manager' }
+  const calls = []
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    const { pathname, searchParams } = new URL(url)
+    if (pathname === '/api/v1/auth/login') return Response.json({ user, accessToken: 'staff-admin' })
+    if (pathname === '/api/v1/auth/logout') return Response.json({})
+    assert.equal(new Headers(options.headers).get('authorization'), 'Bearer staff-admin')
+    if (pathname === '/api/v1/auth/me/profile') return Response.json(user)
+    const body = options.body ? JSON.parse(options.body) : undefined
+    calls.push([options.method, pathname.replace('/api/v1/staff/', ''), body])
+    if (options.method === 'GET' && pathname.endsWith('/users')) {
+      assert.deepEqual(Object.fromEntries(searchParams), { q: 'Hà & Minh+', page: '2', pageSize: '25', role: 'SALES' })
+    }
+    return Response.json({ temporaryPassword: 'one-time' })
+  })
+  await authService.login({ identifier: 'manager', password: 'test' })
+  await accountsApi.listRolesMatrix()
+  await accountsApi.listAccounts({ q: 'Hà & Minh+', page: 2, pageSize: 25, role: 'SALES' })
+  const create = { username: 'staff', fullName: 'An Nguyen', email: 'a@example.org', role: 'SALES' }
+  assert.equal((await accountsApi.createStaffUser(create)).temporaryPassword, 'one-time')
+  await accountsApi.updateStaffProfile('u2', { version: 1, departmentId: null })
+  await accountsApi.lock('u2', 2, 'reason')
+  await accountsApi.unlock('u2', 3)
+  await accountsApi.triggerPasswordReset('u2')
+  await authService.logout()
+  assert.deepEqual(calls, [
+    ['GET', 'roles', undefined], ['GET', 'users', undefined], ['POST', 'users', create],
+    ['PATCH', 'users/u2', { version: 1, departmentId: null }],
+    ['POST', 'users/u2/lock', { version: 2, reason: 'reason' }],
+    ['POST', 'users/u2/unlock', { version: 3 }],
+    ['POST', 'users/u2/password-reset', undefined],
+  ])
 })

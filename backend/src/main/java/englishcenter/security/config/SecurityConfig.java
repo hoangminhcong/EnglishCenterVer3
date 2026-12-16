@@ -67,12 +67,13 @@ class SecurityConfig {
                 && publicJson.stream().anyMatch(path -> path.matches(request));
         var change = paths.matcher(HttpMethod.POST, "/auth/change-password");
         var patch = paths.matcher(HttpMethod.PATCH, "/auth/me/profile");
+        var users = paths.matcher("/staff/users/**");
         AuthenticationEntryPoint unauthorized = (request, response, failure) -> {
             response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
             writeError(response, mapper, HttpStatus.UNAUTHORIZED);
         };
         return http
-                .csrf(csrf -> csrf.ignoringRequestMatchers(cookieAction, form, change, patch))
+                .csrf(csrf -> csrf.ignoringRequestMatchers(cookieAction, form, change, patch, users))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .requestCache(cache -> cache.disable())
                 .logout(config -> config.disable())
@@ -91,7 +92,8 @@ class SecurityConfig {
                         })))
                 .authorizeHttpRequests(routes -> routes.requestMatchers(cookieAction, form).permitAll()
                         .requestMatchers(paths.matcher(HttpMethod.GET, "/auth/me"), change).authenticated()
-                        .requestMatchers(paths.matcher(HttpMethod.GET, "/auth/me/profile"), patch)
+                        .requestMatchers(paths.matcher(HttpMethod.GET, "/auth/me/profile"), patch,
+                                paths.matcher(HttpMethod.GET, "/staff/roles"), users)
                         .hasAuthority("PORTAL_STAFF").anyRequest().denyAll())
                 .build();
     }

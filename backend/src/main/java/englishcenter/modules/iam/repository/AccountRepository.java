@@ -78,6 +78,8 @@ public class AccountRepository {
     }
 
     public boolean update(UUID id, int version, String fullName, String phone) {
+        // Use the same account -> profile lock order as administrative updates.
+        jdbc.sql("SELECT id FROM user_accounts WHERE id = ? FOR UPDATE").param(id).query(UUID.class).single();
         int updated = jdbc.sql("UPDATE employee_profiles SET version = version + 1 WHERE user_id = ? AND version = ?")
                 .params(id, version).update();
         if (updated == 0) return false;
@@ -130,7 +132,7 @@ public class AccountRepository {
         return updated == 1 ? id : Optional.empty();
     }
 
-    private void invalidateResets(UUID id) {
+    public void invalidateResets(UUID id) {
         jdbc.sql("UPDATE password_reset_tokens SET used_at = CURRENT_TIMESTAMP WHERE user_id = ? AND used_at IS NULL")
                 .param(id).update();
     }

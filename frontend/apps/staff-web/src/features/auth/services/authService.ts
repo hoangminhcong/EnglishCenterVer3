@@ -1,3 +1,4 @@
+import { createPortalAuth } from '@english-center/api-client'
 import type {
   AuthenticatedStaffSessionDto,
   ChangeOwnStaffPasswordRequestDto,
@@ -18,11 +19,14 @@ export function notifyStaffAuthStateChanged(): void {
   }
 }
 
-const repository = createHttpAuthAdapter(() => {
+const portal = createPortalAuth(import.meta.env?.VITE_API_BASE_URL || '/api/v1', 'STAFF', () => {
   if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
     window.dispatchEvent(new Event(STAFF_AUTH_EXPIRED))
   }
 })
+
+export const staffRequest = portal.authorized
+const repository = createHttpAuthAdapter(portal)
 
 export const authService = {
   async login(input: StaffLoginRequestDto): Promise<StaffLoginOutcomeDto> {

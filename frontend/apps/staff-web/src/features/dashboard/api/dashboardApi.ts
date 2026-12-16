@@ -23,8 +23,8 @@ export const dashboardApi = {
     const months6M = buildRecentYearMonths(currentYm, 6)
     const periodMonths = new Set(period === '3m' ? months6M.slice(-3) : months6M)
 
-    const [accounts, courses] = await Promise.all([
-      accountsApi.listAccounts(),
+    const [{ counts }, courses] = await Promise.all([
+      accountsApi.listAccounts({ accountType: 'STAFF', pageSize: 1 }),
       coursesApi.listCourses(),
     ])
     const centerClasses = readCenterClassesStore()
@@ -32,10 +32,8 @@ export const dashboardApi = {
     const accountingStore = readAccountingOpsStore()
     const salesStore = readSalesMockStore()
 
-    const teacherAccounts = accounts.filter((a) => a.category === 'TEACHER')
-    const activeTeachers = teacherAccounts.filter((a) => a.accountStatus === 'ACTIVE').length
-    const staffAccounts = accounts.filter((a) => a.category === 'STAFF')
-    const activeStaff = staffAccounts.filter((a) => a.accountStatus === 'ACTIVE').length
+    const activeTeachers = counts.activeTeachers
+    const activeStaff = counts.activeStaff - activeTeachers
 
     const nonCancelledClasses = centerClasses.filter((c) => c.status !== 'cancelled')
     const ongoingClasses = nonCancelledClasses.filter((c) => c.status === 'ongoing').length
@@ -157,7 +155,7 @@ export const dashboardApi = {
           id: 'kpi-teachers',
           label: 'Giảng viên TOEIC',
           value: activeTeachers,
-          suffix: `/${teacherAccounts.length}`,
+          suffix: `/${counts.teachers}`,
           accentColor: 'sky',
           subLabel: 'Tài khoản Giảng viên đang hoạt động (ACTIVE)',
           targetPath: '/accounts',
@@ -167,9 +165,9 @@ export const dashboardApi = {
           id: 'kpi-staff',
           label: 'Nhân sự vận hành',
           value: activeStaff,
-          suffix: `/${staffAccounts.length}`,
+          suffix: `/${counts.staff - counts.teachers}`,
           accentColor: 'sky',
-          subLabel: 'Admin, Sale, Giảng viên & Giáo vụ đang ACTIVE',
+          subLabel: 'Admin, Sale và Giáo vụ đang hoạt động',
           targetPath: '/accounts',
           requiredPermission: 'accounts.view',
         },

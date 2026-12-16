@@ -6,30 +6,19 @@ import { Badge, EmptyBlock, ErrorBlock, LoadingBlock } from '@english-center/ui'
 import { ActionGuard } from '@/app/guards/ActionGuard'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { accountsApi } from '@/features/accounts/api/accountsApi'
-import {
-  ACCESS_SCOPE_LABELS,
-  PERMISSION_CATALOG,
-  ROLE_DEFINITIONS,
-} from '@/services/permissions/permissions.config'
+import { ACCESS_SCOPE_LABELS } from '@/services/permissions/permissions.config'
 import type { StaffRole } from '@/types/rbac.types'
 import { PageHeader } from '@/shared/components/PageHeader'
-
-function parseRoleQueryParam(raw: string | null): StaffRole | null {
-  if (!raw) return null
-  const upper = raw.toUpperCase()
-  const found = ROLE_DEFINITIONS.find((r) => r.role === upper)
-  return found ? found.role : null
-}
 
 export function RolesPage() {
   useDocumentTitle('Vai trò & Quyền hạn')
   const [searchParams, setSearchParams] = useSearchParams()
 
-  const paramRole = parseRoleQueryParam(searchParams.get('role'))
+  const paramRole = searchParams.get('role')?.toUpperCase()
   const [fallbackRole, setFallbackRole] = useState<StaffRole>('ADMIN')
-  const selectedRole: StaffRole = paramRole ?? fallbackRole
+  const selectedRole = paramRole ?? fallbackRole
 
-  const { data: roles = [], isLoading, error, refetch } = useQuery({
+  const { data: matrix, isLoading, error, refetch } = useQuery({
     queryKey: ['staff', 'roles'],
     queryFn: () => accountsApi.listRolesMatrix(),
   })
@@ -46,13 +35,15 @@ export function RolesPage() {
     )
   }
 
+  const roles = matrix?.roles ?? []
+  const permissions = matrix?.permissions ?? []
   if (roles.length === 0) {
     return <EmptyBlock title="Chưa có dữ liệu vai trò hệ thống" />
   }
 
   const activeRoleItem = roles.find((r) => r.role === selectedRole) ?? roles[0]!
   const assignedSet = new Set(activeRoleItem.permissions)
-  const groups = Array.from(new Set(PERMISSION_CATALOG.map((p) => p.group)))
+  const groups = Array.from(new Set(permissions.map((p) => p.moduleGroup)))
 
   return (
     <div className="space-y-5">
@@ -117,7 +108,7 @@ export function RolesPage() {
             <p className="mt-1.5 text-xs text-[#64748B]">
               Phạm vi dữ liệu mặc định:{' '}
               <strong className="text-[#243B53]">
-                {ACCESS_SCOPE_LABELS[activeRoleItem.scopeType]}
+                {ACCESS_SCOPE_LABELS[activeRoleItem.defaultScopeType]}
               </strong>{' '}
               • Điều hướng sau đăng nhập: <code>{activeRoleItem.defaultLandingRoute}</code>
             </p>
@@ -125,8 +116,8 @@ export function RolesPage() {
 
           <div className="mt-4 space-y-5">
             {groups.map((groupName) => {
-              const grantedInGroup = PERMISSION_CATALOG.filter(
-                (p) => p.group === groupName && assignedSet.has(p.code),
+              const grantedInGroup = permissions.filter(
+                (p) => p.moduleGroup === groupName && assignedSet.has(p.code),
               )
               if (grantedInGroup.length === 0) return null
 
