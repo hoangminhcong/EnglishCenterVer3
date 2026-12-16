@@ -1,0 +1,188 @@
+package englishcenter.modules.sales.service;
+
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
+
+import englishcenter.common.exception.ApiException;
+import englishcenter.common.pagination.PageQuery;
+import englishcenter.modules.courses.service.CourseService;
+import englishcenter.modules.iam.dto.AuthUserSession;
+import englishcenter.modules.iam.service.StudentLinkService;
+import englishcenter.modules.sales.dto.LeadDtos.Lead;
+import englishcenter.modules.sales.dto.RegistrationDtos.*;
+import englishcenter.modules.sales.repository.RegistrationKeys;
+import englishcenter.modules.sales.repository.RegistrationRepository;
+import englishcenter.modules.training.dto.TrainingDtos.RegistrationClass;
+import englishcenter.modules.training.service.TrainingService;
+import englishcenter.security.authentication.TokenSecrets;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.ObjectMapper;
+
+import static org.springframework.http.HttpStatus.*;
+
+@Service
+@Transactional(readOnly = true)
+public class RegistrationService {
+    private final RegistrationRepository registrations;
+    private final RegistrationKeys keys;
+    private final LeadService leads;
+    private final CourseService courses;
+    private final TrainingService training;
+    private final StudentLinkService students;
+    private final ObjectMapper json;
+    private final Clock clock;
+
+    public RegistrationService(RegistrationRepository registrations, RegistrationKeys keys, LeadService leads,
+            CourseService courses, TrainingService training, StudentLinkService students, ObjectMapper json, Clock clock) {
+        this.registrations = registrations;
+        this.keys = keys;
+        this.leads = leads;
+        this.courses = courses;
+        this.training = training;
+        this.students = students;
+        this.json = json;
+        this.clock = clock;
+    }
+
+    public Options options(AuthUserSession user, Kind kind, UUID courseId, UUID comboId) {
+        SalesAccess.require(user, "sales.courses.view", "sales.registrations.create");
+        UUID selected = productId(kind, courseId, comboId);
+        var products = courses.registrationOffers(kind == Kind.COMBO);
+        if (selected == null) return Options.of(products, null);
+        return Options.of(products, products.stream().filter(p -> selected.equals(p.id())).findFirst()
+                .orElseThrow(() -> new ApiException(NOT_FOUND, "Không tìm thấy khóa học hoặc combo đang mở.")));
+    }
+
+    private static UUID productId(Kind kind, UUID courseId, UUID comboId) {
+        if (kind == Kind.SINGLE && comboId != null || kind == Kind.COMBO && courseId != null) {
+            throw new ApiException(BAD_REQUEST, "Mã khóa học hoặc combo không khớp hình thức đăng ký.");
+        }
+        return kind == Kind.COMBO ? comboId : courseId;
+    }
+
+    public RegistrationList list(AuthUserSession user, Integer month, Integer year, PageQuery page) {
+        SalesAccess.require(user, "sales.registrations.view");
+        return registrations.list(user.userId(), month, year, page);
+    }
+
+    public Registration detail(AuthUserSession user, UUID id) {
+        SalesAccess.require(user, "sales.registrations.view");
+        return active(user, id, false);
+    }
+
+    private Registration active(AuthUserSession user, UUID id, boolean lock) {
+        var item = registrations.find(user.userId(), id, lock)
+                .orElseThrow(() -> new ApiException(NOT_FOUND, "Không tìm thấy hồ sơ đăng ký."));
+        if (!"ENROLLED".equals(item.registrationStatus())) {
+            throw new ApiException(lock ? CONFLICT : NOT_FOUND, "Hồ sơ đăng ký đã bị hủy.");
+        }
+        return item;
+    }
+
+    public Preview preview(AuthUserSession user, RegistrationRequest input) {
+        SalesAccess.require(user, "sales.registrations.create");
+        return prepare(user, input, false).view();
+    }
+
+    private record Prepared(Preview view, Lead lead, UUID studentId, RegistrationClass classroom) {}
+
+    private Prepared prepare(AuthUserSession user, RegistrationRequest input, boolean lock) {
+        UUID product = productId(input.kind(), input.courseId(), input.comboId());
+        if (product == null) throw new ApiException(BAD_REQUEST, "Vui lòng chọn khóa học hoặc combo.");
+        var lead = leads.mine(user, input.leadId(), lock);
+        var offer = courses.registrationOffer(product, input.kind() == Kind.COMBO, lock);
+        if (lock && !Objects.equals(input.offerVersion(), offer.version())) {
+            throw new ApiException(CONFLICT, "Học phí hoặc lộ trình đã thay đổi. Vui lòng xem trước lại.");
+        }
+        var classroom = training.registrationClass(input.classId(), lock);
+        if (!offer.firstCourseId().equals(classroom.courseId())) {
+            throw new ApiException(BAD_REQUEST, "Lớp không thuộc khóa học đã chọn hoặc khóa đầu của combo.");
+        }
+        var account = students.resolve(lead.linkedStudentId(), lead.phone(), lead.email(), lead.fullName(), lock);
+        Integer score = lead.entryTestScore();
+        Integer minimum = offer.minEntryScore();
+        var commitment = score == null ? Commitment.UNDETERMINED
+                : minimum == null || score >= minimum ? Commitment.VALID : Commitment.LOST;
+        var warnings = score == null ? List.of("Học viên chưa có điểm test đầu vào.") : List.<String>of();
+        var view = new Preview(lead.leadId(), account.clientStudentId(), account.username(), lead.fullName(),
+                lead.email(), input.kind(), classroom.courseId(), offer.comboId(), offer.name(),
+                classroom.classId(), classroom.classCode(), classroom.schedule(), classroom.teacher(),
+                classroom.occupancy(), classroom.branch(), score, minimum, commitment, offer.version(),
+                offer.tuition(), warnings);
+        return new Prepared(view, lead, account.studentId(), classroom);
+    }
+
+    @Transactional
+    public Registration create(AuthUserSession user, RegistrationRequest input, String key) {
+        SalesAccess.require(user, "sales.registrations.create");
+        if (key != null) {
+            if (key.isBlank()) throw new ApiException(BAD_REQUEST, "Idempotency-Key không được để trống.");
+            String hash = TokenSecrets.hash(json.writeValueAsString(input));
+            var replay = keys.reserve(user.userId(), key, hash, OffsetDateTime.now(clock));
+            if (replay.isPresent()) {
+                if (!hash.equals(replay.get().hash())) {
+                    throw new ApiException(CONFLICT, "Idempotency-Key đã dùng cho nội dung đăng ký khác.");
+                }
+                return replay.get().response();
+            }
+        }
+        var created = save(user, null, input);
+        if (key != null) keys.complete(user.userId(), key, created);
+        return created;
+    }
+
+    @Transactional
+    public Registration update(AuthUserSession user, UUID id, RegistrationRequest input) {
+        SalesAccess.require(user, "sales.registrations.update");
+        var previous = active(user, id, true);
+        SalesAccess.checkVersion(input.version(), previous.version());
+        if (!previous.classId().equals(input.classId()) || !previous.leadId().equals(input.leadId())) {
+            requireNoGrades(id);
+        }
+        return save(user, previous, input);
+    }
+
+    private Registration save(AuthUserSession user, Registration previous, RegistrationRequest input) {
+        var prepared = prepare(user, input, true);
+        var view = prepared.view();
+        if (!Objects.equals(input.clientStudentId(), view.clientStudentId())) {
+            throw new ApiException(CONFLICT, "Tài khoản học viên vừa thay đổi. Vui lòng kiểm tra lại đăng ký.");
+        }
+        var classroom = prepared.classroom();
+        boolean newSeat = previous == null || !previous.classId().equals(classroom.classId());
+        if (!classroom.recruiting() || (newSeat && classroom.occupancy() >= classroom.capacity())) {
+            throw new ApiException(CONFLICT, "Lớp đã hết chỗ hoặc ngừng tuyển.");
+        }
+        UUID id = previous == null ? UUID.randomUUID() : previous.id();
+        try {
+            registrations.save(user.userId(), id, view, classroom.branchId(), prepared.studentId(),
+                    LocalDate.now(clock), previous == null);
+        } catch (DuplicateKeyException ex) {
+            throw new ApiException(CONFLICT, "Học viên đã có trong lớp này.");
+        }
+        leads.linkStudent(prepared.lead(), prepared.studentId());
+        return active(user, id, false);
+    }
+
+    @Transactional
+    public Registration cancel(AuthUserSession user, UUID id, CancelRequest input) {
+        SalesAccess.require(user, "sales.registrations.update");
+        var previous = active(user, id, true);
+        SalesAccess.checkVersion(input.version(), previous.version());
+        requireNoGrades(id);
+        registrations.cancel(user.userId(), id);
+        return registrations.find(user.userId(), id, false).orElseThrow();
+    }
+
+    private void requireNoGrades(UUID id) {
+        if (registrations.hasGrades(id)) {
+            throw new ApiException(CONFLICT, "Học viên đã có điểm trong lớp.");
+        }
+    }
+}

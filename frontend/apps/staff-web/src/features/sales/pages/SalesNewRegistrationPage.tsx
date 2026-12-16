@@ -1,26 +1,25 @@
 import { useState, useRef, type CSSProperties } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
+import { Pagination } from '@english-center/ui'
+import { useSalesLeads, useSalesQuery, useSalesSave } from '../hooks/useSalesCrm'
+import { trainingApi } from '@/features/training/api/trainingApi'
+import { salesApi } from '../services/salesApi'
 import { Search } from 'lucide-react'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { ThemedSection } from '@/shared/components/ThemedSection'
 import {
-  localWorkflow,
-  useResource,
-  useSave,
   rows,
   text,
   object,
   keyOf,
-  routeId,
   asMoney,
   type Row,
-} from '@/services/api/workflow'
+} from '@/services/api/workflowData'
 import { search, select, choices, table, feedback } from '@/shared/workflow'
 export function SalesNewRegistrationPage() {
   const [params] = useSearchParams()
   const edit = params.get('edit') ?? ''
-  const current = useResource('/staff/sales/registrations/' + routeId(edit), {}, !!edit)
+  const current = useSalesQuery(['registration', edit], () => salesApi.registration(edit), !!edit)
   return (
     <ThemedSection as="section" theme="green" className="wf sales-page">
       <PageHeader title="Đăng ký khóa học" />
@@ -34,44 +33,45 @@ export function SalesNewRegistrationPage() {
 function RegistrationForm({ edit, initial }: { edit: string; initial: Row }) {
   const nav = useNavigate()
   const [version] = useState(initial.version)
-  const snapshot = object(initial.productSnapshot)
   const [step, setStep] = useState(0),
+    [page, setPage] = useState(1),
     [q, setQ] = useState(''),
     [lead, setLead] = useState(text(initial, 'leadId')),
-    [kind, setKind] = useState(text(initial, 'kind') || text(snapshot, 'kind') || 'SINGLE'),
-    [product, setProduct] = useState(text(initial, 'comboId', 'courseId') || text(snapshot, 'comboId', 'courseId')),
+    [kind, setKind] = useState(text(initial, 'kind') || 'SINGLE'),
+    [product, setProduct] = useState(text(initial, 'comboId', 'courseId')),
     [cls, setCls] = useState(text(initial, 'classId')),
     [branch, setBranch] = useState(''),
     [schedule, setSchedule] = useState('')
-  const leads = useResource('/staff/sales/leads', { bucket: 'MINE', q }, step === 0),
-    products = useResource('/registration-options', { kind }, step >= 1)
+  const leads = useSalesLeads('MINE', q, page, step === 0),
+    products = useSalesQuery(['options', kind], () => salesApi.options({ kind }), step >= 1)
   const options = rows(products.data, 'products'),
     combo = kind === 'COMBO',
     productKey = combo ? 'comboId' : 'courseId',
     selected = options.find((r) => keyOf(r, productKey) === product) ?? {}
-  const detail = useResource(
-    '/registration-options',
-    { kind, [productKey]: product },
-    !!product && step > 0,
-  )
+  const detail = useSalesQuery(['options', kind, product],
+    () => salesApi.options({ kind, [productKey]: product }), !!product && step > 0)
   const active = { ...selected, ...object(detail.data) },
     first = combo
       ? text(active, 'firstCourseId') || keyOf(rows(active.orderedCourses)[0] ?? {}, 'courseId')
       : product
-  const branches = useResource('/public/branches', {}, step === 2),
-    classes = useResource(
-      '/staff/training/center-classes',
-      { courseId: first, branchId: branch, scheduleId: schedule, availableOnly: true },
-      step === 2 && !!first,
-    )
+  const filter = { courseId: first, branchId: branch, scheduleId: schedule, availableOnly: true }
+  const branches = useSalesQuery(['branches'], salesApi.branches, step === 2),
+    slots = useSalesQuery(['slots'], trainingApi.slots, step === 2),
+    classes = useSalesQuery(['classes', filter], () => salesApi.classes(filter), step === 2 && !!first)
+  const days = new Map<string, string>(), times = new Map<string, string>()
+  for (const slot of slots.data ?? []) {
+    days.set(slot.scheduleId.split('-')[0], slot.studyDays)
+    times.set(slot.startTime, slot.startTime)
+  }
+  const availableClasses = rows(classes.data)
+  // Khi sửa, lớp đang giữ chỗ vẫn có thể đã đủ sĩ số.
+  if (edit && !branch && !schedule && first === initial.courseId && classes.isSuccess &&
+      !availableClasses.some(row => row.classId === initial.classId)) {
+    availableClasses.unshift(initial)
+  }
   const payload = { leadId: lead, kind, [productKey]: product, classId: cls }
-  const preview = useQuery({
-    queryKey: ['registration-preview', payload],
-    queryFn: () => localWorkflow.post<Row>('/staff/sales/registrations/preview', payload),
-    enabled: step === 3,
-    staleTime: 0,
-  })
-  const save = useSave(),
+  const preview = useSalesQuery(['preview', payload], () => salesApi.preview(payload), step === 3)
+  const save = useSalesSave(),
     attempt = useRef({ fingerprint: '', token: '' }),
     view = preview.data ?? {}
   const commit = () => {
@@ -82,15 +82,8 @@ function RegistrationForm({ edit, initial }: { edit: string; initial: Row }) {
     return save.mutate(
       () =>
         edit
-          ? localWorkflow.put('/staff/sales/registrations/' + routeId(edit), {
-              ...registration,
-              version,
-            })
-          : localWorkflow.post(
-              '/staff/sales/registrations',
-              registration,
-              { 'Idempotency-Key': attempt.current.token },
-            ),
+          ? salesApi.updateRegistration(edit, { ...registration, version })
+          : salesApi.createRegistration(registration, attempt.current.token),
       { onSuccess: () => nav('/sales/registrations') },
     )
   }
@@ -126,7 +119,7 @@ function RegistrationForm({ edit, initial }: { edit: string; initial: Row }) {
         {step === 0 && (
           <>
             <div className="wf-bar staff-filter-panel">
-              {search('Tìm kiếm khách hàng', q, setQ, { icon: <Search size={16} aria-hidden="true" /> })}
+              {search('Tìm kiếm khách hàng', q, (value) => { setQ(value); setPage(1) }, { icon: <Search size={16} aria-hidden="true" /> })}
             </div>
             {feedback(leads)}
             {table(
@@ -141,6 +134,7 @@ function RegistrationForm({ edit, initial }: { edit: string; initial: Row }) {
               'Chưa có khách hàng phù hợp.',
               { name: 'registration-lead', label: 'Chọn khách hàng', value: lead, onChange: setLead },
             )}
+            <Pagination page={page} totalPages={leads.data?.pagination.totalPages ?? 0} onChange={setPage} />
           </>
         )}
         {step === 1 && (
@@ -239,16 +233,11 @@ function RegistrationForm({ edit, initial }: { edit: string; initial: Row }) {
                   setSchedule(v)
                   setCls('')
                 },
-                [
-                  ['246', 'Thứ 2 – 4 – 6'],
-                  ['357', 'Thứ 3 – 5 – 7'],
-                  ['18:00', '18h'],
-                  ['20:00', '20h'],
-                ],
+                [...days.entries(), ...times.entries()],
                 'Tất cả',
               )}
             </div>
-            {feedback(classes, branches)}
+            {feedback(classes, branches, slots)}
             {table(
               [
                 { label: 'Mã lớp', tone: 'emphasis' },
@@ -258,17 +247,17 @@ function RegistrationForm({ edit, initial }: { edit: string; initial: Row }) {
                 { label: 'Sĩ số', tone: 'support' },
                 'Giảng viên',
               ],
-              rows(classes.data).map((r) => {
+              availableClasses.map((r) => {
                 const id = keyOf(r, 'classId')
                 return {
                   key: id,
                   cells: [
-                    text(r, 'code'),
-                    text(r, 'course', 'courseName'),
-                    text(r, 'schedule'),
-                    text(r, 'branch'),
-                    text(r, 'enrolledCount') + '/' + text(r, 'capacity'),
-                    text(r, 'teacher'),
+                    text(r, 'classCode', 'code'),
+                    text(r, 'courseName', 'course'),
+                    text(r, 'scheduleLabel', 'schedule'),
+                    text(r, 'branchName', 'branch'),
+                    text(r, 'enrolledCount', 'occupancy') + '/' + text(r, 'capacity'),
+                    text(r, 'teacherName', 'teacher'),
                   ],
                 }
               }),
@@ -280,19 +269,19 @@ function RegistrationForm({ edit, initial }: { edit: string; initial: Row }) {
         {step === 3 && (
           <>
             {feedback(preview)}
-            {preview.data && (
+            {preview.isSuccess && (
               <div className="wf-panel staff-form-panel">
                 <h2>Thông tin tổng hợp đăng ký</h2>
                 <dl className="summary-values">
                   {[
-                    ['Học viên', text(view, 'student', 'fullName')],
+                    ['Học viên', text(view, 'fullName', 'student')],
                     ['Gmail', text(view, 'email')],
                     ['Tài khoản học viên', text(view, 'clientUsername') || 'Chưa liên kết'],
                     ['Khóa / combo', text(view, 'productName', 'course') || text(selected, 'name')],
-                    ['Lớp', text(view, 'class', 'classCode') || cls],
-                    ['Lịch học', text(view, 'schedule') || text(object(view.class), 'schedule')],
-                    ['Cơ sở', text(view, 'branch') || text(object(view.class), 'branch')],
-                    ['Giảng viên', text(view, 'teacher') || text(object(view.class), 'teacher')],
+                    ['Lớp', text(view, 'classCode', 'class') || cls],
+                    ['Lịch học', text(view, 'schedule')],
+                    ['Cơ sở', text(view, 'branch')],
+                    ['Giảng viên', text(view, 'teacher')],
                     ['Sĩ số', text(view, 'occupancy')],
                     [
                       'Điểm test / Ngưỡng',
@@ -335,7 +324,8 @@ function RegistrationForm({ edit, initial }: { edit: string; initial: Row }) {
         {step < 3 ? (
           <button
             className="primary staff-action-shine"
-            disabled={!(step === 0 ? lead : step === 1 ? first : cls)}
+            disabled={!(step === 0 ? lead : step === 1 ? first && detail.isSuccess
+              : classes.isSuccess && availableClasses.some(row => row.classId === cls))}
             onClick={() => {
               setStep(step + 1)
             }}
@@ -345,10 +335,10 @@ function RegistrationForm({ edit, initial }: { edit: string; initial: Row }) {
         ) : (
           <button
             className="primary staff-action-shine"
-            disabled={!preview.data || preview.isFetching || save.isPending}
+            disabled={!preview.isSuccess || preview.isFetching || save.isPending}
             onClick={commit}
           >
-            Đăng ký
+            {edit ? 'Lưu thay đổi' : 'Đăng ký'}
           </button>
         )}
       </div>

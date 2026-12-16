@@ -2,7 +2,9 @@ import { useState } from 'react'
 import { Search } from 'lucide-react'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { ThemedSection } from '@/shared/components/ThemedSection'
-import { useResource, rows, text, keyOf } from '@/services/api/workflow'
+import { useSalesQuery } from '../hooks/useSalesCrm'
+import { salesApi } from '../services/salesApi'
+import { rows, text, keyOf } from '@/services/api/workflowData'
 import { select, search, choices, choice, table, feedback } from '@/shared/workflow'
 export function SalesCoursesPage() {
   const [q, setQ] = useState(''),
@@ -11,16 +13,10 @@ export function SalesCoursesPage() {
     [status, setStatus] = useState(''),
     [month, setMonth] = useState(''),
     [year, setYear] = useState('')
-  const list = useResource('/staff/training/center-classes', {
-      q,
-      courseId: course,
-      branchId: branch,
-      recruitmentStatus: status,
-      month,
-      year,
-    }),
-    branches = useResource('/public/branches'),
-    courses = useResource('/registration-options', { kind: 'SINGLE' })
+  const filter = { q, courseId: course, branchId: branch, recruitmentStatus: status, month, year }
+  const list = useSalesQuery(['classes', filter], () => salesApi.classes(filter)),
+    branches = useSalesQuery(['branches'], salesApi.branches),
+    courses = useSalesQuery(['options', 'SINGLE'], () => salesApi.options({ kind: 'SINGLE' }))
   const classes = rows(list.data)
 
   return (
@@ -79,13 +75,13 @@ export function SalesCoursesPage() {
         classes.map((r) => ({
           key: keyOf(r, 'classId'),
           cells: [
-            text(r, 'code'),
-            text(r, 'course', 'courseName'),
-            text(r, 'branch', 'branchName'),
-            text(r, 'schedule', 'scheduleLabel'),
-            text(r, 'startsOn', 'startDate'),
-            text(r, 'teacher', 'teacherName'),
-            text(r, 'enrolledCount') + '/' + text(r, 'capacity'),
+            text(r, 'classCode', 'code'),
+            text(r, 'courseName', 'course'),
+            text(r, 'branchName', 'branch'),
+            text(r, 'scheduleLabel', 'schedule'),
+            text(r, 'startDate', 'startsOn'),
+            text(r, 'teacherName', 'teacher'),
+            text(r, 'enrolledCount', 'occupancy') + '/' + text(r, 'capacity'),
             { OPEN: 'Đang tuyển sinh', CLOSED: 'Ngừng tuyển sinh' }[text(r, 'recruitmentStatus')] ??
               text(r, 'recruitmentStatus'),
           ],

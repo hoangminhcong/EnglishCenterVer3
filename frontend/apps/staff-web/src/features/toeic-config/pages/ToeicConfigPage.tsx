@@ -81,12 +81,8 @@ export function ToeicConfigPage() {
         })
       }
       return toeicConfigApi.registerVerifiedConversionTable({
-        versionCode: '',
         title: convForm.title,
-        scaleVersionId: '',
-        verifiedSourceUrlOrCitation: '',
         effectiveFrom: convForm.effectiveFrom,
-        status: 'draft',
         rows: convForm.rows,
       })
     },

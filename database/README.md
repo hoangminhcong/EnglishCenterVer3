@@ -20,7 +20,8 @@ database/
 │   ├── 007_teaching_attendance_grades.sql  # Điểm danh & audit, BTVN rich-HTML, bài nộp & chấm bài, bảng điểm 8 phần TOEIC
 │   ├── 008_toeic_config_and_tests.sql      # Bảng quy đổi TOEIC 0–100, ngân hàng đề thi, phiên bản, Part 1–7, câu hỏi & đáp án tách biệt
 │   ├── 009_toeic_attempts_and_results.sql  # Lượt thi TOEIC online, đáp án đã chọn, audio one-shot, kết quả chấm điểm
-│   └── 010_student_vocabulary_garden.sql   # Vườn Từ cá nhân: vườn từ, chậu từ, từ vựng (batch 5, level 0/3/6), Speed Review & streak
+│   ├── 010_student_vocabulary_garden.sql   # Vườn Từ cá nhân: vườn từ, chậu từ, từ vựng (batch 5, level 0/3/6), Speed Review & streak
+│   └── 011_add_missing_workflow_columns.sql # Bổ sung thuần: official_exam_grades.exam_date, student_academic_requests.resume_mode, mở rộng độ dài vocab_words
 ├── seed/
 │   └── 001_seed_core_data.sql              # Dữ liệu khởi tạo chuẩn (roles, permissions, ca học, cơ sở, khóa học, bảng quy đổi TOEIC 0–100)
 ├── run_migrations.ps1                      # Script chạy tự động toàn bộ migrations + seed bằng psql

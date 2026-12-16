@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Phase 07 — Academic Classes, Teacher Approval, Course Syllabi & Training Supervision
-  version: 1.0.0
+  version: 1.1.0
   description: >
     9 APIs mở lớp, duyệt đơn nhận dạy Giảng viên (sinh lịch class_sessions), nội dung buổi học theo khóa
     (không có cột BTVN số) và giám sát lớp đào tạo (#89–91, #108–113 trong SYSTEM_API_OVERVIEW.md).
@@ -19,7 +19,7 @@ paths:
     get:
       tags: [TrainingSupervision]
       operationId: listTrainingSupervisionClasses
-      summary: "#89 Giám sát thực tế các lớp đang đào tạo (sĩ số, tiến độ buổi học, trạng thái)"
+      summary: "#89 Giám sát thực tế các lớp đang đào tạo (sĩ số, tiến độ buổi học, chuyên cần, trạng thái)"
       security:
         - bearerAuth: []
       x-permission: training.view
@@ -42,6 +42,7 @@ paths:
           in: query
           schema:
             type: string
+            enum: [upcoming, open, full, ongoing, completed, cancelled]
         - $ref: './common-schemas.yaml#/components/parameters/SearchQuery'
       responses:
         '200':
@@ -64,13 +65,13 @@ paths:
       x-scope: ALL
       responses:
         '200':
-          description: Danh sách lịch khai giảng công khai.
+          description: Danh sách lịch khai giảng công khai cho màn hình giám sát Admin.
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: './phase-05-public-website.yaml#/components/schemas/PublicScheduleClassDto'
+                  $ref: '#/components/schemas/TrainingPublicScheduleDto'
 
   /staff/training/center-classes:
     get:
@@ -90,14 +91,22 @@ paths:
           in: query
           schema:
             $ref: './common-schemas.yaml#/components/schemas/Uuid'
-        - name: scheduleSlotId
+        - name: scheduleId
+          in: query
+          description: Mã ca học đầy đủ (246-18) hoặc bộ lọc phần ngày/giờ (246, 357, 18:00, 20:00).
+          schema:
+            type: string
+        - name: recruitmentStatus
           in: query
           schema:
             type: string
+            enum: [OPEN, CLOSED]
         - name: month
           in: query
           schema:
             type: integer
+            minimum: 1
+            maximum: 12
         - name: year
           in: query
           schema:
@@ -106,6 +115,7 @@ paths:
           in: query
           schema:
             type: boolean
+        - $ref: './common-schemas.yaml#/components/parameters/SearchQuery'
       responses:
         '200':
           description: Danh sách lớp mở tuyển sinh.
@@ -136,6 +146,8 @@ paths:
           in: query
           schema:
             type: integer
+            minimum: 1
+            maximum: 12
         - name: year
           in: query
           schema:
@@ -148,10 +160,15 @@ paths:
           in: query
           schema:
             $ref: './common-schemas.yaml#/components/schemas/Uuid'
-        - name: scheduleSlotId
+        - name: scheduleId
           in: query
+          description: Mã ca học đầy đủ (246-18) hoặc bộ lọc phần ngày/giờ (246, 357, 18:00, 20:00).
           schema:
             type: string
+        - name: availableOnly
+          in: query
+          schema:
+            type: boolean
       responses:
         '200':
           description: Danh sách lớp học hoặc đơn nhận dạy chờ duyệt.
@@ -272,7 +289,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/UpsertSyllabusSessionRequest'
+              $ref: '#/components/schemas/CreateSyllabusSessionRequest'
       responses:
         '201':
           description: Buổi học vừa tạo.
@@ -289,7 +306,7 @@ paths:
     patch:
       tags: [AcademicSyllabus]
       operationId: updateCourseSyllabusSession
-      summary: "#113 Cập nhật buổi học (sessionNumber, title, content)"
+      summary: "#113 Cập nhật buổi học (sessionNumber, title, content, bắt buộc version)"
       security:
         - bearerAuth: []
       x-permission: course-content.update
@@ -310,7 +327,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/UpsertSyllabusSessionRequest'
+              $ref: '#/components/schemas/UpdateSyllabusSessionRequest'
       responses:
         '200':
           description: Buổi học sau cập nhật.
@@ -331,9 +348,38 @@ components:
   schemas:
     StaffClassItemDto:
       type: object
-      required: [id, classCode, courseId, courseName, branchId, branchName, scheduleSlotId, scheduleLabel, startDate, capacity, occupancy, approvalStatus, recruitmentStatus, teachingStatus, version]
+      required:
+        - id
+        - classId
+        - classCode
+        - courseId
+        - courseName
+        - branchId
+        - branchName
+        - studyMode
+        - scheduleId
+        - scheduleLabel
+        - scheduleDays
+        - timeSlot
+        - roomLabel
+        - startDate
+        - capacity
+        - enrolledCount
+        - completedSessions
+        - totalSessions
+        - attendanceRatePercent
+        - homeworkCompletionPercent
+        - status
+        - approvalStatus
+        - recruitmentStatus
+        - teachingStatus
+        - canApprove
+        - isPublished
+        - version
       properties:
         id:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        classId:
           $ref: './common-schemas.yaml#/components/schemas/Uuid'
         classCode:
           type: string
@@ -345,37 +391,69 @@ components:
           $ref: './common-schemas.yaml#/components/schemas/Uuid'
         branchName:
           type: string
-        scheduleSlotId:
-          type: string
-        scheduleLabel:
-          type: string
         studyMode:
           type: string
           enum: [Offline, Online]
+        scheduleId:
+          type: string
+          description: Khớp classes.schedule_slot_id (VD 246-18).
+        scheduleLabel:
+          type: string
+        scheduleDays:
+          type: string
+        timeSlot:
+          type: string
+          example: "18:00–20:00"
         roomLabel:
           type: string
         teacherId:
           type: [string, "null"]
           format: uuid
+        teacherCode:
+          type: [string, "null"]
         teacherName:
           type: [string, "null"]
         applicationId:
           type: [string, "null"]
           format: uuid
+        requestStatus:
+          type: [string, "null"]
+          enum: [PENDING, APPROVED, REJECTED, null]
+          description: Trạng thái đơn nhận dạy của giảng viên hiện tại (dùng trên tab OPEN của TeacherSchedulePage).
+        canApply:
+          type: boolean
         canApprove:
+          type: boolean
+        isPublished:
           type: boolean
         startDate:
           $ref: './common-schemas.yaml#/components/schemas/IsoDate'
+        endDate:
+          type: [string, "null"]
+          format: date
         capacity:
           type: integer
-        occupancy:
+        enrolledCount:
           type: integer
         completedSessions:
           type: integer
         totalSessions:
           type: integer
+        attendanceCount:
+          type: integer
+          minimum: 0
+          description: Số lượt đã điểm danh dùng để tổng hợp tỷ lệ theo cơ sở.
         attendanceRatePercent:
-          type: [number, "null"]
+          type: number
+          minimum: 0
+          maximum: 100
+        homeworkCompletionPercent:
+          type: number
+          minimum: 0
+          maximum: 100
+        status:
+          type: string
+          enum: [upcoming, open, full, ongoing, completed, cancelled]
         approvalStatus:
           type: string
           enum: [PENDING, APPROVED, REJECTED]
@@ -387,6 +465,20 @@ components:
           enum: [UPCOMING, TEACHING, COMPLETED]
         version:
           $ref: './common-schemas.yaml#/components/schemas/OptimisticVersion'
+
+    TrainingPublicScheduleDto:
+      allOf:
+        - $ref: './phase-05-public-website.yaml#/components/schemas/PublicScheduleClassDto'
+        - type: object
+          required: [timeSlot, isPublished, classTypeLabel]
+          properties:
+            timeSlot:
+              type: string
+              example: "18:00–20:00"
+            isPublished:
+              type: boolean
+            classTypeLabel:
+              type: string
 
     CreateAcademicClassRequest:
       type: object
@@ -410,7 +502,7 @@ components:
 
     SyllabusSessionDto:
       type: object
-      required: [id, courseId, sessionNumber, title, content, version]
+      required: [id, courseId, sessionNumber, title, content, activityType, version]
       properties:
         id:
           $ref: './common-schemas.yaml#/components/schemas/Uuid'
@@ -429,7 +521,7 @@ components:
         version:
           $ref: './common-schemas.yaml#/components/schemas/OptimisticVersion'
 
-    UpsertSyllabusSessionRequest:
+    CreateSyllabusSessionRequest:
       type: object
       required: [sessionNumber, title, content]
       properties:
@@ -444,5 +536,20 @@ components:
           type: string
           enum: [class, review, demo, mid, final]
           default: class
+
+    UpdateSyllabusSessionRequest:
+      type: object
+      required: [sessionNumber, title, content, version]
+      properties:
+        sessionNumber:
+          type: integer
+          minimum: 1
+        title:
+          type: string
+        content:
+          type: string
+        activityType:
+          type: string
+          enum: [class, review, demo, mid, final]
         version:
           $ref: './common-schemas.yaml#/components/schemas/OptimisticVersion'

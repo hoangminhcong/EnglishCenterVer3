@@ -109,6 +109,10 @@ paths:
           in: query
           schema:
             $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        - name: courseId
+          in: query
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
         - name: month
           in: query
           schema:
@@ -267,9 +271,13 @@ components:
           $ref: './common-schemas.yaml#/components/schemas/Uuid'
         courseName:
           type: string
+        courseSubtitle:
+          type: string
         branchId:
           $ref: './common-schemas.yaml#/components/schemas/Uuid'
         branchName:
+          type: string
+        branchShortLabel:
           type: string
         studyMode:
           type: string
@@ -280,6 +288,14 @@ components:
           type: string
         scheduleLabel:
           type: string
+        studyDays:
+          type: string
+        startTime:
+          type: string
+          example: "18:00"
+        endTime:
+          type: string
+          example: "20:00"
         roomLabel:
           type: string
         capacity:
@@ -305,6 +321,16 @@ components:
         email:
           type: string
           format: email
+        facebookUrl:
+          type: string
+        schoolOrWork:
+          type: string
+        purpose:
+          type: string
+        currentLevel:
+          type: string
+        targetScoreText:
+          type: string
         interestedCourseId:
           type: [string, "null"]
           format: uuid

@@ -1,5 +1,6 @@
 package englishcenter.modules.cms.repository;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -37,6 +38,14 @@ public class CmsRepository {
 
     public List<BranchRecord> branches() {
         return jdbc.sql(BRANCHES + " ORDER BY display_order, name, id").query(BranchRecord.class).list();
+    }
+
+    public List<BranchRecord> publicBranches(String scope) {
+        return jdbc.sql(BRANCHES + """
+                WHERE is_active AND (:scope <> 'map' OR (show_on_map AND study_mode='Offline'))
+                    AND (:scope <> 'schedule' OR show_in_schedule)
+                ORDER BY display_order, name, id
+                """).param("scope", scope).query(BranchRecord.class).list();
     }
 
     public Optional<BranchRecord> branch(UUID id) {
@@ -85,6 +94,27 @@ public class CmsRepository {
                 data.address(), json.writeValueAsString(data.workingHours()), json.writeValueAsString(data.socialLinks()),
                 data.copyrightText(), actor).update();
         return center(false).orElseThrow();
+    }
+
+    private static final String PUBLISHED_NEWS = NEWS + " WHERE status='published' AND published_date <= :today ";
+
+    public List<NewsRecord> publishedNews(LocalDate today) {
+        return jdbc.sql(PUBLISHED_NEWS + "ORDER BY published_date DESC, updated_at DESC, id")
+                .param("today", today).query(this::mapNews).list();
+    }
+
+    public Optional<NewsRecord> publishedNews(String key, LocalDate today) {
+        return jdbc.sql(PUBLISHED_NEWS + """
+                AND (slug=:key OR CAST(id AS VARCHAR(36))=LOWER(:key))
+                ORDER BY CASE WHEN CAST(id AS VARCHAR(36))=LOWER(:key) THEN 0 ELSE 1 END LIMIT 1
+                """).param("key", key).param("today", today).query(this::mapNews).optional();
+    }
+
+    public List<AchievementRecord> publishedAchievements(LocalDate today) {
+        return jdbc.sql(ACHIEVEMENTS + """
+                WHERE status='published' AND public_consent_granted AND published_date <= ?
+                ORDER BY exam_year DESC, total_score DESC, id
+                """).param(today).query(AchievementRecord.class).list();
     }
 
     public List<NewsRecord> news() {

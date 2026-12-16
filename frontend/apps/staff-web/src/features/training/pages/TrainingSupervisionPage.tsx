@@ -1,6 +1,6 @@
 import { tabs } from '@/shared/workflow'
 import { useMemo, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useTrainingQuery } from '@/features/training/hooks/useTraining'
 import { useSearchParams } from 'react-router-dom'
 import { Eye, Search } from 'lucide-react'
 import {
@@ -22,13 +22,18 @@ import {
 } from '@english-center/ui'
 import { matchText, paginate } from '@english-center/utils'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
-import { demoCmsApi } from '@/features/content/api/demoCmsApi'
+import { cmsApi } from '@/features/content/api/cmsApi'
 import { coursesApi } from '@/features/courses/api/coursesApi'
 import { trainingApi } from '@/features/training/api/trainingApi'
 import type { ActualTrainingClassRecord } from '@/features/training/types/training.types'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { ThemedSection } from '@/shared/components/ThemedSection'
 import './TrainingSupervisionPage.css'
+
+const classStatus = {
+  upcoming: 'Sắp khai giảng', open: 'Đang tuyển', full: 'Đã đủ sĩ số',
+  ongoing: 'Đang học', completed: 'Đã kết thúc', cancelled: 'Đã hủy',
+}
 
 export function TrainingSupervisionPage() {
   useDocumentTitle('Tổng quan đào tạo')
@@ -41,7 +46,7 @@ export function TrainingSupervisionPage() {
   const [courseFilter, setCourseFilter] = useState('ALL')
   const [searchParams, setSearchParams] = useSearchParams()
   const status = searchParams.get('status')
-  const statusFilter = status === 'ongoing' || status === 'upcoming' || status === 'completed'
+  const statusFilter = status && Object.hasOwn(classStatus, status)
     ? status
     : 'ALL'
   const [page, setPage] = useState(1)
@@ -52,42 +57,33 @@ export function TrainingSupervisionPage() {
     isLoading: loadingClasses,
     error: errorClasses,
     refetch: refetchClasses,
-  } = useQuery({
-    queryKey: ['staff', 'training', 'actual-classes'],
-    queryFn: () => trainingApi.listActualClasses(),
-  })
+  } = useTrainingQuery(['actual-classes'], () => trainingApi.listActualClasses())
 
   const {
     data: publicSchedules = [],
     isLoading: loadingSchedules,
     error: errorSchedules,
     refetch: refetchSchedules,
-  } = useQuery({
-    queryKey: ['staff', 'training', 'public-schedules'],
-    queryFn: () => trainingApi.listPublicSchedules(),
-  })
+  } = useTrainingQuery(['public-schedules'], trainingApi.listPublicSchedules)
 
-  const { data: branches = [] } = useQuery({
-    queryKey: ['staff', 'demo', 'branches'],
-    queryFn: () => demoCmsApi.listBranches(),
-  })
-
-  const { data: courses = [] } = useQuery({
-    queryKey: ['staff', 'courses'],
-    queryFn: () => coursesApi.listCourses(),
-  })
+  const branchQuery = useTrainingQuery(['admin-branches'], cmsApi.listBranches)
+  const courseQuery = useTrainingQuery(['courses'], () => coursesApi.listCourses())
+  const branches = branchQuery.data ?? []
+  const courses = courseQuery.data ?? []
 
   const filteredClasses = useMemo(() => {
     return actualClasses.filter((cls) => {
       if (modeFilter !== 'ALL' && cls.studyMode !== modeFilter) return false
       if (branchFilter !== 'ALL' && cls.branchId !== branchFilter) return false
       if (courseFilter !== 'ALL' && cls.courseId !== courseFilter) return false
-      if (statusFilter !== 'ALL' && cls.status !== statusFilter) return false
+      if (statusFilter === 'upcoming') {
+        if (!['upcoming', 'open', 'full'].includes(cls.status)) return false
+      } else if (statusFilter !== 'ALL' && cls.status !== statusFilter) return false
       if (search.trim()) {
         return (
           matchText(cls.classCode, search) ||
           matchText(cls.courseName, search) ||
-          matchText(cls.teacherName, search) ||
+          matchText(cls.teacherName ?? '', search) ||
           matchText(cls.branchName, search)
         )
       }
@@ -120,17 +116,19 @@ export function TrainingSupervisionPage() {
     [filteredSchedules, page],
   )
 
-  if (loadingClasses || loadingSchedules) {
+  if (loadingClasses || loadingSchedules || branchQuery.isLoading || courseQuery.isLoading) {
     return <LoadingBlock label="Đang tải dữ liệu giám sát đào tạo..." />
   }
 
-  if (errorClasses || errorSchedules) {
+  if (errorClasses || errorSchedules || branchQuery.error || courseQuery.error) {
     return (
       <ErrorBlock
         message="Không thể tải dữ liệu lớp đào tạo và lịch khai giảng."
         onRetry={() => {
           void refetchClasses()
           void refetchSchedules()
+          void branchQuery.refetch()
+          void courseQuery.refetch()
         }}
       />
     )
@@ -225,9 +223,9 @@ export function TrainingSupervisionPage() {
               }}
               options={[
                 { value: 'ALL', label: 'Mọi trạng thái lớp' },
-                { value: 'ongoing', label: 'Đang học (Ongoing)' },
-                { value: 'upcoming', label: 'Đang tuyển / Sắp mở' },
-                { value: 'completed', label: 'Đã kết thúc' },
+                ...Object.entries(classStatus).map(([value, label]) => ({
+                  value, label: value === 'upcoming' ? 'Đang tuyển / Sắp mở' : label,
+                })),
               ]}
             />
           )}
@@ -286,15 +284,15 @@ export function TrainingSupervisionPage() {
                         <DataTableCell>
                           <p className="font-medium text-[#243B53]">{cls.branchName}</p>
                           <p className="text-xs text-[#64748B]">
-                            {cls.roomLabel} • {scheduleDisplay}
+                            {[cls.roomLabel, scheduleDisplay].filter(Boolean).join(' • ')}
                           </p>
                         </DataTableCell>
                         <DataTableCell className="whitespace-nowrap">
-                          <p className="font-semibold text-[#243B53]">{cls.teacherName}</p>
+                          <p className="font-semibold text-[#243B53]">{cls.teacherName || 'Chưa phân công'}</p>
                         </DataTableCell>
                         <DataTableCell className="whitespace-nowrap">
                           <p className="section-support-text text-xs font-bold">
-                            {cls.enrolledCount}/{cls.maxCapacity} HV • Buổi {cls.completedSessions}/
+                            {cls.enrolledCount}/{cls.capacity} HV • Buổi {cls.completedSessions}/
                             {cls.totalSessions}
                           </p>
                           <div className="training-progress mt-1.5 h-2 w-28 overflow-hidden rounded-full">
@@ -305,11 +303,11 @@ export function TrainingSupervisionPage() {
                           </div>
                         </DataTableCell>
                         <DataTableCell className="whitespace-nowrap">
-                          {cls.status === 'upcoming' ? (
+                          {cls.teachingStatus === 'UPCOMING' && !cls.attendanceCount ? (
                             <span className="text-xs text-[#64748B]">Chưa khai giảng</span>
-                          ) : cls.attendanceRatePercent > 0 ? (
+                          ) : cls.attendanceCount > 0 ? (
                             <span className="text-xs font-bold text-[#1F7A4C]">
-                              {cls.attendanceRatePercent}% đi học
+                              {Math.round(cls.attendanceRatePercent)}% đi học
                             </span>
                           ) : (
                             <span className="text-xs text-[#64748B]">Chưa điểm danh</span>
@@ -325,11 +323,7 @@ export function TrainingSupervisionPage() {
                                   : 'neutral'
                             }
                           >
-                            {cls.status === 'ongoing'
-                              ? 'Đang học'
-                              : cls.status === 'upcoming'
-                                ? 'Đang tuyển / Sắp mở'
-                                : 'Đã kết thúc'}
+                            {classStatus[cls.status]}
                           </Badge>
                         </DataTableCell>
                         <DataTableCell className="text-right whitespace-nowrap">
@@ -405,7 +399,7 @@ export function TrainingSupervisionPage() {
                       </p>
                     </DataTableCell>
                     <DataTableCell className="section-support-text font-bold whitespace-nowrap">
-                      {sch.enrolledStudents}/{sch.maxStudents} HV
+                      {sch.enrolledCount}/{sch.capacity} HV
                     </DataTableCell>
                     <DataTableCell className="whitespace-nowrap">
                       <div className="flex flex-wrap items-center gap-1.5">
@@ -418,11 +412,7 @@ export function TrainingSupervisionPage() {
                                 : 'info'
                           }
                         >
-                          {sch.status === 'open'
-                            ? 'Đang nhận đăng ký'
-                            : sch.status === 'full'
-                              ? 'Đã đủ sĩ số'
-                              : 'Sắp khai giảng'}
+                          {classStatus[sch.status]}
                         </Badge>
                         {!sch.isPublished && <Badge tone="neutral">Ẩn trên Web</Badge>}
                       </div>
@@ -457,7 +447,8 @@ export function TrainingSupervisionPage() {
               <p>
                 <span className="text-[#64748B]">Giảng viên:</span>{' '}
                 <strong>
-                  {selectedClass.teacherName} ({selectedClass.teacherCode})
+                  {selectedClass.teacherName || 'Chưa phân công'}
+                  {selectedClass.teacherCode && ' (' + selectedClass.teacherCode + ')'}
                 </strong>
               </p>
               <p>
@@ -466,17 +457,17 @@ export function TrainingSupervisionPage() {
               </p>
               <p>
                 <span className="text-[#64748B]">Phòng học:</span>{' '}
-                <strong>{selectedClass.roomLabel}</strong>
+                <strong>{selectedClass.roomLabel || '—'}</strong>
               </p>
               <p>
                 <span className="text-[#64748B]">Thời gian khóa:</span>{' '}
                 <strong>
-                  {selectedClass.startDate} {'->'} {selectedClass.endDate}
+                  {selectedClass.startDate} {'->'} {selectedClass.endDate || 'Chưa có lịch'}
                 </strong>
               </p>
               <p>
                 <span className="text-[#64748B]">Hoàn thành BTVN:</span>{' '}
-                <strong>{selectedClass.homeworkCompletionPercent}%</strong>
+                <strong>{Math.round(selectedClass.homeworkCompletionPercent)}%</strong>
               </p>
             </div>
           </div>

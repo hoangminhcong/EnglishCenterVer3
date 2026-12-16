@@ -1,16 +1,18 @@
 import { useCurrentTime } from '@/shared/time/useCurrentTime'
-import { useResource, rows, text, keyOf } from '@/services/api/workflow'
+import { rows, text, keyOf } from '@/services/api/workflowData'
+import { trainingApi } from '@/features/training/api/trainingApi'
+import { useTrainingQuery } from '@/features/training/hooks/useTraining'
 import { CalendarDays, Clock3, MapPin } from 'lucide-react'
 import { useStaffAuth } from '@/features/auth/hooks/useStaffAuth'
 import { AdminKpiCard, AnimatedNumber } from '@/components/ui/AdminMotionKit'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { ThemedSection } from '@/shared/components/ThemedSection'
 import { feedback, table } from '@/shared/workflow'
-import { teacherPath } from '../api/teacherWorkflow'
 import './TeacherPortal.css'
 export function TeacherDashboardPage() {
   const { todayYmdVn, nowIso } = useCurrentTime()
-  const dashboard = useResource(teacherPath + 'dashboard', { today: todayYmdVn })
+  const dashboard = useTrainingQuery(['teacher-dashboard', todayYmdVn],
+    () => trainingApi.teacherDashboard(todayYmdVn))
   const { user, can } = useStaffAuth()
   const sessions = rows(dashboard.data, 'todaySessions')
   const classes = rows(dashboard.data, 'activeClasses')
@@ -52,7 +54,7 @@ export function TeacherDashboardPage() {
           <article key={keyOf(r, 'sessionId')}>
             <strong>
               <Clock3 size={16} aria-hidden="true" />
-              {text(r, 'time', 'startTime', 'schedule')}
+              {text(r, 'time', 'startTime', 'scheduleLabel', 'schedule')}
             </strong>
             <div>
               <b>{text(r, 'classCode', 'code')}</b>
@@ -62,11 +64,11 @@ export function TeacherDashboardPage() {
             </div>
             <span>
               <MapPin size={15} aria-hidden="true" />
-              {text(r, 'room')}
+              {text(r, 'roomLabel', 'room')}
             </span>
           </article>
         ))}
-        {!sessions.length && !dashboard.isLoading && (
+        {!sessions.length && dashboard.isSuccess && (
           <p className="wf-empty">Hôm nay bạn không có ca dạy.</p>
         )}
       </section>
@@ -82,11 +84,11 @@ export function TeacherDashboardPage() {
         classes.map((r) => ({
           key: keyOf(r, 'classId'),
           cells: [
-            text(r, 'code', 'classCode'),
+            text(r, 'classCode', 'code'),
             text(r, 'courseName', 'name'),
-            text(r, 'schedule'),
-            text(r, 'room'),
-            text(r, 'occupancy', 'studentCount'),
+            text(r, 'scheduleLabel', 'schedule'),
+            text(r, 'roomLabel', 'room'),
+            text(r, 'enrolledCount', 'occupancy', 'studentCount'),
           ],
         })),
       )}

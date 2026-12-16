@@ -1,7 +1,11 @@
-import { mockDelay } from '../../../services/api/mockUtils.ts'
-import { authSessionStore } from '@/features/auth/services/authService'
-import { testApi } from './testApi.ts'
-import { attemptStorageService } from '../services/attemptService.ts'
+import { clientRequest } from '@/features/auth/services/authService'
+import { mapApiTestDetail, type ApiPublicTestDetail } from './testApi'
+import {
+  mapApiAttempt,
+  mapApiResult,
+  type ApiAttemptDto,
+  type ApiResultDto,
+} from './attemptApi'
 import type {
   Test,
   TestAttempt,
@@ -13,7 +17,7 @@ import { matchText } from '@/utils/format'
 export interface TestHistoryRecord {
   attempt: TestAttempt
   result: TestAttemptResult | null
-  attemptSequenceNumber: number // Lần 1, Lần 2, Lần 3 của cùng đề đó
+  attemptSequenceNumber: number
 }
 
 export interface TestHistoryDetailPayload {
@@ -22,80 +26,61 @@ export interface TestHistoryDetailPayload {
   test: Test | null
 }
 
+interface ApiHistoryRecordDto {
+  attempt: ApiAttemptDto
+  result: ApiResultDto | null
+  attemptSequenceNumber: number
+}
+
+interface ApiHistoryDetailDto {
+  attempt: ApiAttemptDto
+  result: ApiResultDto | null
+  test: ApiPublicTestDetail | null
+}
+
+function isNotFoundError(err: unknown): boolean {
+  return typeof err === 'object' && err !== null && 'status' in err && (err as { status?: unknown }).status === 404
+}
+
 export const historyApi = {
-  /**
-   * Lấy toàn bộ lịch sử làm bài của học viên (mỗi lần thi là một bản ghi độc lập có Attempt ID riêng).
-   */
   async getHistory(params?: TestHistoryFilterParams): Promise<TestHistoryRecord[]> {
-    await mockDelay(100)
-    const attemptsMap = attemptStorageService.getAllAttemptsMap()
-    const resultsMap = attemptStorageService.getAllResultsMap()
-
-    const chronological = Object.values(attemptsMap)
-      .sort(
-        (a, b) => new Date(a.startedAt).getTime() - new Date(b.startedAt).getTime(),
+    const items = await clientRequest<ApiHistoryRecordDto[]>('GET', '/public/test-history', undefined, {
+      params: {
+        testSlug: params?.testSlug || undefined,
+        status: params?.status && params.status !== 'all' ? params.status : undefined,
+        fromDate: params?.fromDate || undefined,
+        toDate: params?.toDate || undefined,
+        sortOrder: params?.sortOrder || undefined,
+      },
+    })
+    const mapped: TestHistoryRecord[] = items.map((item) => ({
+      attempt: mapApiAttempt(item.attempt),
+      result: item.result ? mapApiResult(item.result) : null,
+      attemptSequenceNumber: item.attemptSequenceNumber,
+    }))
+    if (params?.keyword?.trim()) {
+      const kw = params.keyword
+      return mapped.filter((item) =>
+        matchText(`${item.attempt.id} ${item.attempt.testTitle} ${item.attempt.testCode}`, kw),
       )
-
-    const countPerTest: Record<string, number> = {}
-    const records: TestHistoryRecord[] = chronological.map((attempt) => {
-      const nextCount = (countPerTest[attempt.testId] ?? 0) + 1
-      countPerTest[attempt.testId] = nextCount
-      return {
-        attempt,
-        result: resultsMap[attempt.id] ?? null,
-        attemptSequenceNumber: nextCount,
-      }
-    })
-
-    const filtered = records.filter((item) => {
-      if (params?.keyword) {
-        const text = `${item.attempt.id} ${item.attempt.testTitle} ${item.attempt.testCode}`
-        if (!matchText(text, params.keyword)) return false
-      }
-      if (params?.testSlug && item.attempt.testSlug !== params.testSlug) {
-        return false
-      }
-      if (params?.status && params.status !== 'all' && item.attempt.status !== params.status) {
-        return false
-      }
-      if (params?.fromDate) {
-        const fromMs = new Date(`${params.fromDate}T00:00:00`).getTime()
-        if (new Date(item.attempt.startedAt).getTime() < fromMs) return false
-      }
-      if (params?.toDate) {
-        const toMs = new Date(`${params.toDate}T23:59:59`).getTime()
-        if (new Date(item.attempt.startedAt).getTime() > toMs) return false
-      }
-      return true
-    })
-
-    const sortOrder = params?.sortOrder ?? 'newest'
-    filtered.sort((a, b) => {
-      const diff =
-        new Date(b.attempt.startedAt).getTime() - new Date(a.attempt.startedAt).getTime()
-      return sortOrder === 'newest' ? diff : -diff
-    })
-
-    return filtered
+    }
+    return mapped
   },
 
-  /**
-   * Lấy chi tiết một lượt thi trong lịch sử kèm dữ liệu đề thi (nếu còn khả dụng) để xem lại kết quả.
-   */
   async getHistoryDetail(attemptId: string): Promise<TestHistoryDetailPayload | null> {
-    await mockDelay(100)
-    const attempt = attemptStorageService.getAttemptById(attemptId)
-    if (!attempt) return null
-
-    const test =
-      (await testApi.getTestById(attempt.testId)) ??
-      (await testApi.getTestBySlug(attempt.testSlug))
-    if (authSessionStore.getCurrentUser()?.id !== attempt.studentId) return null
-    const result = attemptStorageService.getResultByAttemptId(attemptId)
-    return {
-      attempt,
-      result,
-      test,
+    try {
+      const detail = await clientRequest<ApiHistoryDetailDto>(
+        'GET',
+        '/public/test-history/' + encodeURIComponent(attemptId),
+      )
+      return {
+        attempt: mapApiAttempt(detail.attempt),
+        result: detail.result ? mapApiResult(detail.result) : null,
+        test: detail.test ? mapApiTestDetail(detail.test) : null,
+      }
+    } catch (err) {
+      if (isNotFoundError(err)) return null
+      throw err
     }
   },
 }

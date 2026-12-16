@@ -7,13 +7,9 @@ import { CurrentTimeProvider } from '@/shared/time/CurrentTimeProvider'
 
 export function AppProviders({ children }: { children: ReactNode }) {
   useEffect(() => {
-    const workflowKeys = new Set(['ec_role_workflows_v1', 'ec_client_sample_consultations', 'ec_staff_mock_courses_v6', 'ec_staff_course_combos_v1'])
     const reloadWorkflow = (event: StorageEvent) => {
       if (event.storageArea !== localStorage) return
-      if (!event.key || event.key === 'ec_demo_student_directory') {
-        void staffQueryClient.invalidateQueries({ queryKey: ['registration-preview'] })
-      }
-      if (!event.key || workflowKeys.has(event.key)) {
+      if (!event.key || event.key === 'ec_role_workflows_v1') {
         void staffQueryClient.invalidateQueries({ queryKey: ['workflow'] })
       }
     }

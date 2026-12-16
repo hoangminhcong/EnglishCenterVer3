@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Phase 08 — Academic Students, Placement Queue, Hold & Class Transfers
-  version: 1.0.0
+  version: 1.1.0
   description: >
     7 APIs quản lý học viên, hàng đợi xếp lớp, cập nhật cam kết đầu ra, duyệt bảo lưu,
     xem trước & chốt xếp lớp / chuyển lớp (#114–120 trong SYSTEM_API_OVERVIEW.md).
@@ -44,7 +44,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [items, total]
+                required: [items, total, pagination]
                 properties:
                   items:
                     type: array
@@ -52,6 +52,8 @@ paths:
                       $ref: '#/components/schemas/AcademicStudentEnrollmentDto'
                   total:
                     type: integer
+                  pagination:
+                    $ref: './common-schemas.yaml#/components/schemas/PaginationMeta'
 
   /staff/academic/placement-queue:
     get:
@@ -73,15 +75,25 @@ paths:
             type: string
             enum: [VALID, LOST]
         - $ref: './common-schemas.yaml#/components/parameters/SearchQuery'
+        - $ref: './common-schemas.yaml#/components/parameters/PageQuery'
+        - $ref: './common-schemas.yaml#/components/parameters/PageSizeQuery'
       responses:
         '200':
           description: Danh sách hồ sơ hàng đợi xếp lớp & bảo lưu chờ xử lý.
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/PlacementQueueItemDto'
+                type: object
+                required: [items, total, pagination]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PlacementQueueItemDto'
+                  total:
+                    type: integer
+                  pagination:
+                    $ref: './common-schemas.yaml#/components/schemas/PaginationMeta'
 
   /staff/academic/placement-queue/{queueId}/commitment:
     patch:
@@ -126,6 +138,9 @@ paths:
       tags: [AcademicPlacement]
       operationId: resolveStudentHoldRequest
       summary: "#117 Duyệt yêu cầu bảo lưu (decision=APPROVE_HOLD) và đồng bộ trạng thái học viên"
+      description: >
+        Sử dụng `version` tương ứng với `requestVersion` của bảng `student_academic_requests`
+        (trả kèm trên `PlacementQueueItemDto`) để không xung đột với `placement_queue.version`.
       security:
         - bearerAuth: []
       x-permission: student-status.manage
@@ -253,7 +268,21 @@ components:
   schemas:
     AcademicStudentEnrollmentDto:
       type: object
-      required: [enrollmentId, studentCode, fullName, phone, classId, classCode, courseId, courseName, branchId, branchName, academicStatus, commitment, version]
+      required:
+        - enrollmentId
+        - studentCode
+        - fullName
+        - phone
+        - classId
+        - classCode
+        - courseId
+        - courseName
+        - branchId
+        - branchName
+        - academicStatus
+        - commitment
+        - canReassign
+        - version
       properties:
         enrollmentId:
           $ref: './common-schemas.yaml#/components/schemas/Uuid'
@@ -286,18 +315,39 @@ components:
         commitment:
           type: string
           enum: [VALID, LOST, UNDETERMINED]
+        canReassign:
+          type: boolean
+          description: true khi academicStatus=STUDYING và registrationStatus=ENROLLED.
         version:
           $ref: './common-schemas.yaml#/components/schemas/OptimisticVersion'
 
     PlacementQueueItemDto:
       type: object
-      required: [queueId, enrollmentId, fullName, queueType, targetCourseId, targetCourseName, commitment, version]
+      required:
+        - queueId
+        - enrollmentId
+        - fullName
+        - queueType
+        - targetCourseId
+        - targetCourseName
+        - previousBranch
+        - commitment
+        - canApprove
+        - canPlace
+        - version
       properties:
         queueId:
           $ref: './common-schemas.yaml#/components/schemas/Uuid'
         enrollmentId:
           $ref: './common-schemas.yaml#/components/schemas/Uuid'
         requestId:
+          type: [string, "null"]
+          format: uuid
+        requestVersion:
+          type: [integer, "null"]
+          minimum: 1
+          description: Version của student_academic_requests dùng khi gọi POST /staff/academic/student-requests/{id}/status.
+        studentId:
           type: [string, "null"]
           format: uuid
         fullName:
@@ -309,18 +359,32 @@ components:
         queueType:
           type: string
           enum: [NEW, CONTINUE, RETAKE, RETURN, HOLD]
+        resumeMode:
+          type: [string, "null"]
+          enum: [CONTINUE, REPEAT, null]
         targetCourseId:
           $ref: './common-schemas.yaml#/components/schemas/Uuid'
         targetCourseName:
+          type: string
+        previousBranch:
           type: string
         desiredBranchId:
           type: [string, "null"]
           format: uuid
         desiredBranchName:
           type: [string, "null"]
+        scheduleId:
+          type: [string, "null"]
+          description: Ca học mong muốn để điền sẵn modal xếp lớp (VD 246-18 hoặc 246 / 18:00).
+        scheduleLabel:
+          type: [string, "null"]
         commitment:
           type: string
           enum: [VALID, LOST]
+        canApprove:
+          type: boolean
+        canPlace:
+          type: boolean
         version:
           $ref: './common-schemas.yaml#/components/schemas/OptimisticVersion'
 

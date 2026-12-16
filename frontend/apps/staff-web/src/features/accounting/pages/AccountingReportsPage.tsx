@@ -18,7 +18,7 @@ import type { PaymentMethodCode, PaymentTransactionStatus } from '@english-cente
 import { formatDateTimeVi, formatVnd, getTodayIsoInVietnam } from '@english-center/utils'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { coursesApi } from '@/features/courses/api/coursesApi'
-import { demoCmsApi } from '@/features/content/api/demoCmsApi'
+import { cmsApi } from '@/features/content/api/cmsApi'
 import { trainingApi } from '@/features/training/api/trainingApi'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { useCurrentTime } from '@/shared/time/useCurrentTime'
@@ -46,13 +46,13 @@ export function AccountingReportsPage() {
   })
 
   const { data: courses = [] } = useQuery({
-    queryKey: ['staff', 'courses', 'lookup'],
-    queryFn: () => coursesApi.listLookup(),
+    queryKey: ['staff', 'training', 'courses'],
+    queryFn: () => coursesApi.listCourses(),
   })
 
   const { data: branches = [] } = useQuery({
-    queryKey: ['staff', 'demo', 'branches'],
-    queryFn: () => demoCmsApi.listBranches(),
+    queryKey: ['staff', 'training', 'admin-branches'],
+    queryFn: () => cmsApi.listBranches(),
   })
 
   const { data: classes = [] } = useQuery({

@@ -1,0 +1,141 @@
+package englishcenter.modules.courses.service;
+
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
+import englishcenter.common.exception.ApiException;
+import englishcenter.common.validation.WebUrls;
+import englishcenter.modules.courses.dto.CourseDtos.*;
+import englishcenter.modules.courses.repository.CourseRepository;
+import englishcenter.modules.courses.repository.CourseRepository.ComboHeader;
+import englishcenter.modules.iam.dto.AuthUserSession;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import static org.springframework.http.HttpStatus.*;
+
+@Service
+@Transactional(readOnly = true)
+public class CourseService {
+    private final CourseRepository courses;
+
+    public CourseService(CourseRepository courses) {
+        this.courses = courses;
+    }
+
+    public List<CourseRecord> publicCourses(Boolean featured) {
+        return courses.list(CourseStatus.ACTIVE).stream()
+                .filter(course -> featured == null || course.isFeatured() == featured).toList();
+    }
+
+    public CourseRecord publicCourse(String slug) {
+        return courses.activeCourse(slug).orElseThrow(() -> new ApiException(NOT_FOUND, "Không tìm thấy khóa học."));
+    }
+
+    public List<Offer> registrationOffers(boolean combos) {
+        var active = courses.list(CourseStatus.ACTIVE);
+        if (!combos) return active.stream().map(course -> offer(null, List.of(course))).toList();
+        Map<UUID, CourseRecord> byId = active.stream().collect(Collectors.toMap(CourseRecord::id, c -> c));
+        return courses.combos().stream()
+                .filter(c -> c.status() == CourseStatus.ACTIVE && c.courseIds().size() >= 2
+                        && byId.keySet().containsAll(c.courseIds()))
+                .map(c -> offer(c, c.courseIds().stream().map(byId::get).toList())).toList();
+    }
+
+    public Offer registrationOffer(UUID id, boolean combo, boolean lock) {
+        var unavailable = new ApiException(CONFLICT, "Khóa học hoặc combo không còn mở đăng ký.");
+        ComboHeader header = combo ? courses.offerCombo(id, lock)
+                .filter(c -> c.status() == CourseStatus.ACTIVE).orElseThrow(() -> unavailable) : null;
+        var steps = courses.offerCourses(id, combo, lock);
+        if (steps.size() < (combo ? 2 : 1) || steps.stream().anyMatch(c -> c.status() != CourseStatus.ACTIVE)) {
+            throw unavailable;
+        }
+        return offer(header == null ? null : header.withCourses(steps.stream().map(CourseRecord::id).toList()), steps);
+    }
+
+    private Offer offer(CourseComboRecord combo, List<CourseRecord> courses) {
+        var first = courses.getFirst();
+        var ids = courses.stream().map(CourseRecord::id).toList();
+        var steps = courses.stream().map(c -> new CourseStep(c.id(), c.id(), c.name(), c.sessionsCount())).toList();
+        return combo == null
+                ? new Offer(first.id(), first.id(), null, first.code(), first.name(), first.listedTuitionVnd(),
+                        null, first.id(), ids, steps, first.version(), first.minEntryScore())
+                : new Offer(combo.id(), null, combo.id(), combo.code(), combo.name(), null, combo.priceVnd(),
+                        first.id(), ids, steps, combo.version(), first.minEntryScore());
+    }
+
+    public List<CourseRecord> list(AuthUserSession user, CourseContext context, CourseStatus status) {
+        require(user, true, "courses.view", "classes.view", "course-content.view", "training.view", "toeic_config.view");
+        if (context == CourseContext.CLASS_CREATE) {
+            if (status != null && status != CourseStatus.ACTIVE) return List.of();
+            return courses.list(CourseStatus.ACTIVE);
+        }
+        return courses.list(status);
+    }
+
+    @Transactional
+    public CourseRecord save(AuthUserSession user, UUID id, UpsertCourseRequest input) {
+        boolean create = id == null;
+        require(user, false, create ? "courses.create" : "courses.update");
+        if (input.minEntryScore() != null && input.passingScore() != null
+                && input.passingScore() < input.minEntryScore()) {
+            throw new ApiException(BAD_REQUEST, "Điểm đầu ra không được thấp hơn điểm đầu vào.");
+        }
+        String thumbnail = WebUrls.url(input.thumbnailUrl(), true);
+        if (!create) {
+            int current = courses.lockVersion(id).orElseThrow(() -> new ApiException(NOT_FOUND, "Không tìm thấy khóa học."));
+            checkVersion(input.version(), current);
+        }
+        return courses.save(create ? UUID.randomUUID() : id, input, thumbnail, create);
+    }
+
+    public List<CourseComboRecord> combos(AuthUserSession user) {
+        require(user, false, "courses.view");
+        return courses.combos();
+    }
+
+    @Transactional
+    public CourseComboRecord saveCombo(AuthUserSession user, UUID id, UpsertCourseComboRequest input) {
+        boolean create = id == null;
+        require(user, false, create ? "courses.create" : "courses.update");
+        List<UUID> ids = input.courseIds();
+        if (new HashSet<>(ids).size() != ids.size()) {
+            throw new ApiException(BAD_REQUEST, "Các khóa học trong combo phải khác nhau.");
+        }
+        String code = input.code();
+        int version = 1;
+        if (create) {
+            id = UUID.randomUUID();
+            if (code.isEmpty()) code = "CB-" + id.toString().toUpperCase(java.util.Locale.ROOT);
+        } else {
+            ComboHeader current = courses.lockCombo(id).orElseThrow(() -> new ApiException(NOT_FOUND, "Không tìm thấy combo."));
+            checkVersion(input.version(), current.version());
+            if (code.isEmpty()) code = current.code();
+            version = current.version() + 1;
+        }
+        if (courses.countCourses(ids) != ids.size()) {
+            throw new ApiException(BAD_REQUEST, "Có khóa học không tồn tại trong lộ trình.");
+        }
+        var combo = new ComboHeader(id, code, input.name(), input.priceVnd(), input.status(), version);
+        courses.saveCombo(combo, ids, create);
+        return combo.withCourses(ids);
+    }
+
+    private static void require(AuthUserSession user, boolean allowAcademic, String... permissions) {
+        boolean roleAllowed = "ADMIN".equals(user.role()) || (allowAcademic && "ACADEMIC".equals(user.role()));
+        if (!roleAllowed || !"STAFF".equals(user.portalType()) || !"ALL".equals(user.scopeType())
+                || Arrays.stream(permissions).noneMatch(user.permissions()::contains)) {
+            throw new ApiException(FORBIDDEN, "Bạn không có quyền thực hiện thao tác này.");
+        }
+    }
+
+    private static void checkVersion(Integer expected, int current) {
+        if (expected != null && expected != current) {
+            throw new ApiException(CONFLICT, "Dữ liệu đã thay đổi. Hãy tải lại và kiểm tra trước khi lưu.");
+        }
+    }
+}

@@ -11,7 +11,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useStaffAuth } from '@/features/auth/hooks/useStaffAuth'
 import { Fragment, useEffect, useState } from 'react'
 import { AccountOptionCards, OceanInput, RoleBadge, RowActionGroup } from '@/components/ui/AccountUiKit'
-import { text } from '@/services/api/workflow'
+import { text } from '@/services/api/workflowData'
 import {
   accountStates,
   staffRoles,

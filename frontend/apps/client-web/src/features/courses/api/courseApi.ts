@@ -1,45 +1,82 @@
-import { mockDelay } from '../../../services/api/mockUtils.ts'
+import { ApiClientError, publicApiClient } from '@/services/api/httpClient'
 import { courses as seedCourses } from '../mocks.ts'
-import type { Course } from '@/features/courses/types'
+import type { Course, CourseStatus } from '@/features/courses/types'
 
-/** Khóa học hiển thị công khai: 'active' (đang mở) và 'paused' (tạm ngừng). 'draft'/'archived' luôn bị ẩn. */
-const isPubliclyVisible = (course: Course) =>
-  course.status === 'active' || course.status === 'paused'
-
-type CatalogRow = Pick<Course, 'id' | 'slug' | 'code' | 'name' | 'scheduleTitle' | 'scheduleSubtitle' | 'shortDescription' | 'description' | 'highlights' | 'sessionsCount' | 'status' | 'isFeatured' | 'displayOrder' | 'updatedAt' | 'thumbnail'> & {
+interface CourseApiRecord {
+  id: string
+  code: string
+  slug: string
+  name: string
+  scheduleTitle: string
+  scheduleSubtitle: string
+  targetScoreLabel: string
+  minEntryScore: number | null
+  passingScore: number | null
+  levelLabel: string
+  durationLabel: string
+  sessionsCount: number
   listedTuitionVnd: number
-  passingScore?: number | null
-  targetScoreLabel?: string
+  shortDescription: string
+  description: string
+  highlights: string[]
+  thumbnailUrl: string
+  status: 'DRAFT' | 'ACTIVE' | 'PAUSED' | 'ARCHIVED'
+  isFeatured: boolean
+  displayOrder: number
+  version: number
 }
 
-function catalog(): Course[] {
-  const raw = typeof window !== 'undefined' ? window.localStorage.getItem('ec_staff_mock_courses_v6') : null
-  if (!raw) return seedCourses
-  const records: CatalogRow[] = JSON.parse(raw)
-  return records.map(row => {
-    const seed = seedCourses.find(course => course.id === row.id)
-    const target = row.targetScoreLabel || (row.passingScore ? String(row.passingScore) + '+ TOEIC' : '')
-    const isLegacyUnsplash = typeof row.thumbnail === 'string' && row.thumbnail.includes('images.unsplash.com')
-    const thumbnail = (!isLegacyUnsplash && row.thumbnail) ? row.thumbnail : (seed?.thumbnail || '')
-    return { ...seed, ...row, target, targetScore: target, image: thumbnail, thumbnail,
-      tuitionFee: row.listedTuitionVnd, createdAt: seed?.createdAt ?? row.updatedAt }
-  })
+function mapCourse(row: CourseApiRecord): Course {
+  const seed = seedCourses.find((c) => c.slug === row.slug || c.code === row.code)
+  const target =
+    row.targetScoreLabel || (row.passingScore ? `${row.passingScore}+ TOEIC` : seed?.targetScore ?? '')
+  const thumbnail = row.thumbnailUrl || seed?.thumbnail || ''
+  const status = row.status.toLowerCase() as CourseStatus
+  return {
+    ...seed,
+    id: row.id,
+    slug: row.slug,
+    code: row.code,
+    name: row.name,
+    scheduleTitle: row.scheduleTitle || row.name,
+    scheduleSubtitle: row.scheduleSubtitle || '',
+    targetScore: target,
+    target,
+    shortDescription: row.shortDescription || '',
+    description: row.description || '',
+    highlights: row.highlights ?? [],
+    thumbnail,
+    image: thumbnail,
+    tuitionFee: row.listedTuitionVnd,
+    duration: row.durationLabel || seed?.duration,
+    sessionsCount: row.sessionsCount,
+    level: row.levelLabel || seed?.level,
+    status,
+    isFeatured: row.isFeatured,
+    displayOrder: row.displayOrder,
+    createdAt: seed?.createdAt ?? '',
+    updatedAt: seed?.updatedAt ?? '',
+  }
 }
 
 export const courseApi = {
   async getPublicCourses(params?: { featured?: boolean }): Promise<Course[]> {
-
-    await mockDelay()
-    return catalog()
-      .filter((c) => isPubliclyVisible(c) && (params?.featured === undefined || c.isFeatured === params.featured))
-      .sort((a, b) => a.displayOrder - b.displayOrder)
+    const rows = await publicApiClient.get<CourseApiRecord[]>('/public/courses', {
+      featured: params?.featured,
+    })
+    return rows.map(mapCourse)
   },
 
   /** Trả về null khi không tồn tại / đã ẩn (HTTP 404) để trang hiển thị "Không tìm thấy" */
   async getPublicCourseBySlug(slug: string): Promise<Course | null> {
-
-    await mockDelay(150)
-    const found = catalog().find((c) => c.slug === slug && isPubliclyVisible(c))
-    return found ?? null
+    try {
+      const row = await publicApiClient.get<CourseApiRecord>(
+        `/public/courses/${encodeURIComponent(slug)}`,
+      )
+      return mapCourse(row)
+    } catch (error) {
+      if (error instanceof ApiClientError && error.status === 404) return null
+      throw error
+    }
   },
 }

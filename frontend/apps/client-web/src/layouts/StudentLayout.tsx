@@ -1,4 +1,4 @@
-import { ArrowLeft, BookOpenCheck, ChevronDown, House, Sprout, Trophy } from 'lucide-react'
+import { ArrowLeft, BookOpenCheck, House, Sprout, Trophy } from 'lucide-react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import type { CSSProperties } from 'react'
 import UserAccountDropdown from '@/features/auth/components/UserAccountDropdown'
@@ -13,9 +13,9 @@ const navigation = [
   { path: 'vocabulary', label: 'Học từ vựng', icon: Sprout },
 ]
 
-export default function StudentLayout({ demo = false }: { demo?: boolean }) {
+export default function StudentLayout() {
   const location = useLocation()
-  const base = demo ? '/demo/student' : '/student'
+  const base = '/student'
   const section = location.pathname.slice(base.length + 1).split('/')[0]
   const activeIndex = navigation.findIndex(({ path }) => path === section)
   usePageTitle('Khóa học của tôi')
@@ -36,21 +36,7 @@ export default function StudentLayout({ demo = false }: { demo?: boolean }) {
                 Trang chủ Website
               </Link>
               <div className="sc-account">
-                {demo ? (
-                  <details>
-                    <summary>
-                      <b>Đ</b>
-                      <span>Đỗ Minh Quân</span>
-                      <ChevronDown size={15} />
-                    </summary>
-                    <div>
-                      <span>Học viên · EC-S01</span>
-                      <Link to="/login">Đăng nhập tài khoản</Link>
-                    </div>
-                  </details>
-                ) : (
-                  <UserAccountDropdown />
-                )}
+                <UserAccountDropdown />
               </div>
             </div>
             <nav aria-label="Điều hướng học viên" className="sc-nav" data-selected={activeIndex >= 0}

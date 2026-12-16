@@ -1,501 +1,137 @@
+import type { QueryParams } from '@english-center/api-client'
 import type {
   PublicScoreConversionPointDto,
   PublicStudentTestDto,
   PublicTestPartDto,
+  TestDifficulty,
 } from '@english-center/contracts'
-import { TEST_DIFFICULTIES } from '@english-center/contracts'
-import { isValidSlug, slugifyVi } from '@english-center/utils'
+import { isValidSlug } from '@english-center/utils'
+import { staffRequest } from '@/features/auth/services/authService'
 import {
-  getActiveConversionTableSync,
-  getConversionTableByCodeSync,
-} from '../../toeic-config/api/toeicConfigApi.ts'
+  getStandardListeningScore,
+  getStandardReadingScore,
+} from '@/features/toeic-config/api/toeicConfigApi'
 import type { VerifiedConversionRow } from '@/features/toeic-config/types/toeicConfig.types'
-import { StaffApiClientError } from '@/services/api/httpClient'
-import { mockDelay, readMockCollection, writeMockCollection } from '../../../services/mock/mockStorage.ts'
-import { createUniqueId } from '@/shared/utils/staffFormatters'
 import {
   TOEIC_PARTS_META,
   type AuthoringAnswerKey,
   type AuthoringOption,
-  type AuthoringQuestion,
-  type AuthoringQuestionGroup,
   type AuthoringTestPart,
   type AuthoringTestStatus,
   type ManagedToeicTestRecord,
   type TestPublishValidationResult,
   type TestVersionSnapshot,
+  type TestWorkingDraft,
   type ToeicPartNumber,
   type ValidationIssue,
 } from '@/features/learning/types/testAuthoring.types'
 
-export const TOEIC_TESTS_MOCK_KEY = 'ec_staff_mock_toeic_tests_v6'
+const BASE = '/staff/learning/tests'
 
-function buildStaffTestWavDataUrl(freqHz = 523): string {
-  const sampleRate = 8000
-  const numSamples = 16000 // 2s
-  const buffer = new ArrayBuffer(44 + numSamples)
-  const view = new DataView(buffer)
-  const writeStr = (offset: number, str: string) => {
-    for (let i = 0; i < str.length; i += 1) view.setUint8(offset + i, str.charCodeAt(i))
-  }
-  writeStr(0, 'RIFF')
-  view.setUint32(4, 36 + numSamples, true)
-  writeStr(8, 'WAVE')
-  writeStr(12, 'fmt ')
-  view.setUint32(16, 16, true)
-  view.setUint16(20, 1, true)
-  view.setUint16(22, 1, true)
-  view.setUint32(24, sampleRate, true)
-  view.setUint32(28, sampleRate, true)
-  view.setUint16(32, 1, true)
-  view.setUint16(34, 8, true)
-  writeStr(36, 'data')
-  view.setUint32(40, numSamples, true)
-  for (let i = 0; i < numSamples; i += 1) {
-    const t = i / sampleRate
-    const env = Math.min(1, (numSamples - i) / 2000)
-    view.setUint8(44 + i, 128 + Math.round(55 * env * Math.sin(2 * Math.PI * freqHz * t)))
-  }
-  let bin = ''
-  const bytes = new Uint8Array(buffer)
-  for (let i = 0; i < bytes.byteLength; i += 1) bin += String.fromCharCode(bytes[i]!)
-  return `data:audio/wav;base64,${btoa(bin)}`
+interface ApiVersionSummary {
+  versionId: string
+  versionNumber: number
+  versionCode: string
+  conversionTableId: string | null
+  conversionTableCode: string | null
+  totalQuestions: number
+  isPublished: boolean
+  publishedBy: string | null
+  publishedAt: string | null
+  changeNote: string
 }
 
-const STAFF_TEST_AUDIO_SAMPLE = buildStaffTestWavDataUrl(523)
+interface ApiTestSummary {
+  id: string
+  code: string
+  slug: string
+  title: string
+  collectionGroup: string
+  skillCategory: 'listening_reading'
+  difficulty: string
+  conversionTableId: string | null
+  conversionTableCode: string | null
+  status: AuthoringTestStatus
+  activeVersionNumber: number
+  attemptsCount: number
+  totalQuestions: number
+  validationErrorCount: number
+  hasWorkingDraft: boolean
+  updatedAt: string
+}
 
-function buildEmptyTestsStore(): ManagedToeicTestRecord[] {
-  return [
-    {
-      id: 'test-2026-01',
-      code: 'EC-2026-T01',
-      slug: 'toeic-test-01-2026',
-      title: 'TEST 1 – 2026 (Đề chuẩn cấu trúc ETS Full 7 Parts)',
-      collectionGroup: '2026 Official Practice Set',
-      skillCategory: 'listening_reading',
-      difficulty: 'Nâng cao (750+)',
-      testType: 'Full Test 7 Parts',
-      durationMinutes: 120,
-      standardTotalQuestions: 200,
-      allowPartSelection: true,
-      availableDurationOptions: [30, 45, 60, 90, 120],
-      thumbnail: 'https://images.unsplash.com/photo-1434030216411-0b793f4b4173?w=800',
-      description:
-        'Đề thi chuẩn cấu trúc 7 Parts TOEIC Listening & Reading dùng cho học viên luyện thi trực tuyến và đánh giá năng lực định kỳ.',
-      generalInstructions: [
-        'Phần Listening (Part 1 – Part 4) phát âm thanh một lần duy nhất theo đúng quy chế phòng thi.',
-        'Phần Reading (Part 5 – Part 7) cho phép chuyển câu tự do và đánh dấu câu cần xem lại.',
-      ],
-      status: 'published',
-      attemptsCount: 1248,
-      activeVersionNumber: 1,
-      scoreScaleVersionCode: 'ETS-LR-990',
-      versionHistory: [
-        {
-          versionNumber: 1,
-          versionCode: 'EC-2026-T01@v1',
-          publishedAt: '2026-11-05T08:00:00.000Z',
-          publishedBy: 'Nguyễn Hoàng Nam',
-          totalQuestions: 7,
-          scoreScaleVersionCode: 'ETS-LR-990',
-          changeNote: 'Xuất bản chính thức bộ đề luyện tập đợt 1 năm 2026.',
-        },
-      ],
-      parts: [
-        {
-          partNumber: 1,
-          partName: 'Part 1: Photographs',
-          section: 'listening',
-          groupedMode: false,
-          allowStandaloneSelection: true,
-          instructions: 'Nghe 4 câu mô tả bức hình và chọn đáp án đúng nhất.',
-          groups: [
-            {
-              id: 'st-t01-g1',
-              partNumber: 1,
-              groupTitle: 'Photographs – Câu 1',
-              passageText: '',
-              audioUrl: '',
-              imageUrl: '',
-              displayOrder: 1,
-              questions: [
-                {
-                  id: 'st-t01-q1',
-                  questionNumber: 1,
-                  partNumber: 1,
-                  groupId: 'st-t01-g1',
-                  questionText: '',
-                  audioUrl: STAFF_TEST_AUDIO_SAMPLE,
-                  audioDurationSeconds: 2,
-                  imageUrl: 'https://images.unsplash.com/photo-1522202176988-66273c2fd55f?w=600',
-                  displayOrder: 1,
-                  options: [
-                    { id: 'st-t01-q1-a', label: 'A', text: 'They are reviewing documents at a table.' },
-                    { id: 'st-t01-q1-b', label: 'B', text: 'They are boarding a commuter train.' },
-                    { id: 'st-t01-q1-c', label: 'C', text: 'A presenter is hanging a banner on the wall.' },
-                    { id: 'st-t01-q1-d', label: 'D', text: 'The chairs are stacked in the corner.' },
-                  ],
-                },
-              ],
-            },
-          ],
-        },
-        {
-          partNumber: 2,
-          partName: 'Part 2: Question-Response',
-          section: 'listening',
-          groupedMode: false,
-          allowStandaloneSelection: true,
-          instructions: 'Nghe câu hỏi và 3 phương án trả lời A, B, C.',
-          groups: [
-            {
-              id: 'st-t01-g2',
-              partNumber: 2,
-              groupTitle: 'Question-Response – Câu 2',
-              passageText: '',
-              audioUrl: '',
-              imageUrl: '',
-              displayOrder: 1,
-              questions: [
-                {
-                  id: 'st-t01-q2',
-                  questionNumber: 2,
-                  partNumber: 2,
-                  groupId: 'st-t01-g2',
-                  questionText: '',
-                  audioUrl: STAFF_TEST_AUDIO_SAMPLE,
-                  audioDurationSeconds: 2,
-                  imageUrl: '',
-                  displayOrder: 2,
-                  options: [
-                    { id: 'st-t01-q2-a', label: 'A', text: 'By Wednesday afternoon at the latest.' },
-                    { id: 'st-t01-q2-b', label: 'B', text: 'At the main reception desk.' },
-                    { id: 'st-t01-q2-c', label: 'C', text: 'Yes, I met Mr. Kim last week.' },
-                  ],
-                },
-              ],
-            },
-          ],
-        },
-        {
-          partNumber: 3,
-          partName: 'Part 3: Conversations',
-          section: 'listening',
-          groupedMode: true,
-          allowStandaloneSelection: true,
-          instructions: 'Nghe đoạn hội thoại và trả lời câu hỏi.',
-          groups: [
-            {
-              id: 'st-t01-g3',
-              partNumber: 3,
-              groupTitle: 'Hội thoại phòng Nhân sự',
-              passageText: '',
-              audioUrl: STAFF_TEST_AUDIO_SAMPLE,
-              audioDurationSeconds: 2,
-              imageUrl: '',
-              displayOrder: 1,
-              questions: [
-                {
-                  id: 'st-t01-q3',
-                  questionNumber: 3,
-                  partNumber: 3,
-                  groupId: 'st-t01-g3',
-                  questionText: 'What are the speakers mainly discussing?',
-                  audioUrl: '',
-                  imageUrl: '',
-                  displayOrder: 3,
-                  options: [
-                    { id: 'st-t01-q3-a', label: 'A', text: 'An upcoming staff training workshop' },
-                    { id: 'st-t01-q3-b', label: 'B', text: 'A software license renewal' },
-                    { id: 'st-t01-q3-c', label: 'C', text: 'A warehouse inventory check' },
-                    { id: 'st-t01-q3-d', label: 'D', text: 'A flight itinerary change' },
-                  ],
-                },
-              ],
-            },
-          ],
-        },
-        {
-          partNumber: 4,
-          partName: 'Part 4: Talks',
-          section: 'listening',
-          groupedMode: true,
-          allowStandaloneSelection: true,
-          instructions: 'Nghe bài thông báo ngắn và chọn đáp án đúng.',
-          groups: [
-            {
-              id: 'st-t01-g4',
-              partNumber: 4,
-              groupTitle: 'Thông báo bảo trì tòa nhà',
-              passageText: '',
-              audioUrl: STAFF_TEST_AUDIO_SAMPLE,
-              audioDurationSeconds: 2,
-              imageUrl: '',
-              displayOrder: 1,
-              questions: [
-                {
-                  id: 'st-t01-q4',
-                  questionNumber: 4,
-                  partNumber: 4,
-                  groupId: 'st-t01-g4',
-                  questionText: 'What are listeners asked to do before leaving today?',
-                  audioUrl: '',
-                  imageUrl: '',
-                  displayOrder: 4,
-                  options: [
-                    { id: 'st-t01-q4-a', label: 'A', text: 'Shut down their desktop computers' },
-                    { id: 'st-t01-q4-b', label: 'B', text: 'Return parking passes to security' },
-                    { id: 'st-t01-q4-c', label: 'C', text: 'Submit travel expense receipts' },
-                    { id: 'st-t01-q4-d', label: 'D', text: 'Move vehicles from the north lot' },
-                  ],
-                },
-              ],
-            },
-          ],
-        },
-        {
-          partNumber: 5,
-          partName: 'Part 5: Incomplete Sentences',
-          section: 'reading',
-          groupedMode: false,
-          allowStandaloneSelection: true,
-          instructions: 'Chọn từ hoặc cụm từ đúng nhất điền vào chỗ trống.',
-          groups: [
-            {
-              id: 'st-t01-g5',
-              partNumber: 5,
-              groupTitle: 'Grammar & Vocabulary Part 5',
-              passageText: '',
-              audioUrl: '',
-              imageUrl: '',
-              displayOrder: 1,
-              questions: [
-                {
-                  id: 'st-t01-q5',
-                  questionNumber: 5,
-                  partNumber: 5,
-                  groupId: 'st-t01-g5',
-                  questionText: 'Please review the attached safety guidelines _____ operating the machinery.',
-                  audioUrl: '',
-                  imageUrl: '',
-                  displayOrder: 5,
-                  options: [
-                    { id: 'st-t01-q5-a', label: 'A', text: 'prior' },
-                    { id: 'st-t01-q5-b', label: 'B', text: 'before' },
-                    { id: 'st-t01-q5-c', label: 'C', text: 'unless' },
-                    { id: 'st-t01-q5-d', label: 'D', text: 'earlier' },
-                  ],
-                },
-              ],
-            },
-          ],
-        },
-        {
-          partNumber: 6,
-          partName: 'Part 6: Text Completion',
-          section: 'reading',
-          groupedMode: true,
-          allowStandaloneSelection: true,
-          instructions: 'Đọc đoạn thông báo và chọn từ phù hợp điền vào chỗ trống.',
-          groups: [
-            {
-              id: 'st-t01-g6',
-              partNumber: 6,
-              groupTitle: 'Thông báo nâng cấp hệ thống thư viện',
-              passageText:
-                'To all library members: Beginning December 1, our online reservation portal will feature an upgraded search interface. Members will be able to renew borrowed items _____ from their mobile devices.',
-              audioUrl: '',
-              imageUrl: '',
-              displayOrder: 1,
-              questions: [
-                {
-                  id: 'st-t01-q6',
-                  questionNumber: 6,
-                  partNumber: 6,
-                  groupId: 'st-t01-g6',
-                  questionText: 'Select the best word to complete the blank in the notice.',
-                  audioUrl: '',
-                  imageUrl: '',
-                  displayOrder: 6,
-                  options: [
-                    { id: 'st-t01-q6-a', label: 'A', text: 'convenient' },
-                    { id: 'st-t01-q6-b', label: 'B', text: 'convenience' },
-                    { id: 'st-t01-q6-c', label: 'C', text: 'conveniently' },
-                    { id: 'st-t01-q6-d', label: 'D', text: 'convened' },
-                  ],
-                },
-              ],
-            },
-          ],
-        },
-        {
-          partNumber: 7,
-          partName: 'Part 7: Reading Comprehension',
-          section: 'reading',
-          groupedMode: true,
-          allowStandaloneSelection: true,
-          instructions: 'Đọc email thương mại và trả lời câu hỏi đọc hiểu.',
-          groups: [
-            {
-              id: 'st-t01-g7',
-              partNumber: 7,
-              groupTitle: 'Email xác nhận lịch giao thiết bị văn phòng',
-              passageText:
-                'From: orders@apexoffice.com\nTo: h.tran@englishcenter.edu.vn\nSubject: Delivery Confirmation #AO-4821\n\nDear Ms. Tran,\nYour order of twelve ergonomic chairs and two conference tables is scheduled for delivery on Thursday, November 28, between 9:00 A.M. and 11:30 A.M.',
-              audioUrl: '',
-              imageUrl: '',
-              displayOrder: 1,
-              questions: [
-                {
-                  id: 'st-t01-q7',
-                  questionNumber: 7,
-                  partNumber: 7,
-                  groupId: 'st-t01-g7',
-                  questionText: 'When is the office furniture scheduled to arrive?',
-                  audioUrl: '',
-                  imageUrl: '',
-                  displayOrder: 7,
-                  options: [
-                    { id: 'st-t01-q7-a', label: 'A', text: 'On Thursday morning' },
-                    { id: 'st-t01-q7-b', label: 'B', text: 'On Friday afternoon' },
-                    { id: 'st-t01-q7-c', label: 'C', text: 'Next Monday at noon' },
-                    { id: 'st-t01-q7-d', label: 'D', text: 'Within thirty business days' },
-                  ],
-                },
-              ],
-            },
-          ],
-        },
-      ],
-      answerKeys: {
-        'st-t01-q1': { questionId: 'st-t01-q1', correctOptionId: 'st-t01-q1-a', explanation: 'Các thành viên đang cùng xem tài liệu quanh bàn họp.' },
-        'st-t01-q2': { questionId: 'st-t01-q2', correctOptionId: 'st-t01-q2-a', explanation: 'Câu hỏi When về thời hạn nộp báo cáo -> trả lời mốc thời gian By Wednesday afternoon.' },
-        'st-t01-q3': { questionId: 'st-t01-q3', correctOptionId: 'st-t01-q3-a', explanation: 'Hai nhân sự trao đổi về lịch tập huấn nhân viên mới.' },
-        'st-t01-q4': { questionId: 'st-t01-q4', correctOptionId: 'st-t01-q4-a', explanation: 'Bộ phận IT nhắc tắt máy tính để cập nhật điện nguồn tối nay.' },
-        'st-t01-q5': { questionId: 'st-t01-q5', correctOptionId: 'st-t01-q5-b', explanation: 'Before + V-ing (operating); prior phải đi kèm giới từ to.' },
-        'st-t01-q6': { questionId: 'st-t01-q6', correctOptionId: 'st-t01-q6-c', explanation: 'Cần trạng từ conveniently bổ nghĩa cho động từ renew.' },
-        'st-t01-q7': { questionId: 'st-t01-q7', correctOptionId: 'st-t01-q7-a', explanation: 'Khung giờ 9:00 A.M. – 11:30 A.M. thứ Năm tương ứng Thursday morning.' },
-      },
-      updatedAt: '2026-11-20T09:00:00.000Z',
-    },
-    {
-      id: 'test-2026-02',
-      code: 'EC-MINI-02',
-      slug: 'toeic-mini-test-02-2026',
-      title: 'MINI TEST 02 – Đánh giá nhanh Ngữ pháp & Đọc hiểu (30 phút)',
-      collectionGroup: '2026 Quick Assessment',
-      skillCategory: 'listening_reading',
-      difficulty: 'Trung cấp (550+)',
-      testType: 'Mini Test',
-      durationMinutes: 30,
-      standardTotalQuestions: 50,
-      allowPartSelection: true,
-      availableDurationOptions: [15, 30, 45],
-      thumbnail: 'https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?w=800',
-      description: 'Đề kiểm tra ngắn đánh giá tốc độ xử lý câu đơn Part 5 và đọc lướt thông báo Part 6.',
-      generalInstructions: ['Hoàn thành toàn bộ câu hỏi trong thời gian 30 phút.'],
-      status: 'published',
-      attemptsCount: 642,
-      activeVersionNumber: 1,
-      scoreScaleVersionCode: 'ETS-LR-990',
-      versionHistory: [
-        {
-          versionNumber: 1,
-          versionCode: 'EC-MINI-02@v1',
-          publishedAt: '2026-11-12T08:00:00.000Z',
-          publishedBy: 'Nguyễn Hoàng Nam',
-          totalQuestions: 2,
-          scoreScaleVersionCode: 'ETS-LR-990',
-          changeNote: 'Phát hành đề đánh giá nhanh đầu vào.',
-        },
-      ],
-      parts: [
-        {
-          partNumber: 5,
-          partName: 'Part 5: Incomplete Sentences',
-          section: 'reading',
-          groupedMode: false,
-          allowStandaloneSelection: true,
-          instructions: 'Chọn đáp án đúng nhất A, B, C hoặc D.',
-          groups: [
-            {
-              id: 'st-t02-g5',
-              partNumber: 5,
-              groupTitle: 'Mini Test Reading Set',
-              passageText: '',
-              audioUrl: '',
-              imageUrl: '',
-              displayOrder: 1,
-              questions: [
-                {
-                  id: 'st-t02-q1',
-                  questionNumber: 1,
-                  partNumber: 5,
-                  groupId: 'st-t02-g5',
-                  questionText: 'Attendance at Monday morning’s orientation is _____ for all new interns.',
-                  audioUrl: '',
-                  imageUrl: '',
-                  displayOrder: 1,
-                  options: [
-                    { id: 'st-t02-q1-a', label: 'A', text: 'mandatory' },
-                    { id: 'st-t02-q1-b', label: 'B', text: 'mandate' },
-                    { id: 'st-t02-q1-c', label: 'C', text: 'mandatedly' },
-                    { id: 'st-t02-q1-d', label: 'D', text: 'mandates' },
-                  ],
-                },
-                {
-                  id: 'st-t02-q2',
-                  questionNumber: 2,
-                  partNumber: 5,
-                  groupId: 'st-t02-g5',
-                  questionText: 'Complimentary refreshments will be served _____ the intermission.',
-                  audioUrl: '',
-                  imageUrl: '',
-                  displayOrder: 2,
-                  options: [
-                    { id: 'st-t02-q2-a', label: 'A', text: 'while' },
-                    { id: 'st-t02-q2-b', label: 'B', text: 'during' },
-                    { id: 'st-t02-q2-c', label: 'C', text: 'when' },
-                    { id: 'st-t02-q2-d', label: 'D', text: 'whereas' },
-                  ],
-                },
-              ],
-            },
-          ],
-        },
-      ],
-      answerKeys: {
-        'st-t02-q1': { questionId: 'st-t02-q1', correctOptionId: 'st-t02-q1-a', explanation: 'Sau động từ to be "is" cần tính từ mandatory (bắt buộc).' },
-        'st-t02-q2': { questionId: 'st-t02-q2', correctOptionId: 'st-t02-q2-b', explanation: 'Giới từ during + cụm danh từ chỉ khoảng thời gian "the intermission".' },
-      },
-      updatedAt: '2026-11-18T10:30:00.000Z',
-    },
-    {
-      id: 'test-2026-03-draft',
-      code: 'EC-2026-T03',
-      slug: 'toeic-practice-test-03-2026',
-      title: 'TEST 3 – 2026 (Bản nháp đang biên soạn Quý 1/2027)',
-      collectionGroup: '2026 Official Practice Set',
-      skillCategory: 'listening_reading',
-      difficulty: 'Khá (650+)',
-      testType: 'Luyện chuyên sâu',
-      durationMinutes: 60,
-      standardTotalQuestions: 100,
-      allowPartSelection: true,
-      availableDurationOptions: [30, 60],
-      thumbnail: '',
-      description: 'Đề thi đang trong quá trình thẩm định câu hỏi trước khi xuất bản.',
-      generalInstructions: ['Đọc kỹ hướng dẫn từng phần trước khi bắt đầu.'],
-      status: 'draft',
-      attemptsCount: 0,
-      activeVersionNumber: 1,
-      scoreScaleVersionCode: 'ETS-LR-990',
-      versionHistory: [],
-      parts: buildEmptyPartsTemplate(),
-      answerKeys: {},
-      updatedAt: '2026-11-26T15:00:00.000Z',
-    },
-  ]
+interface ApiTestDetail extends ApiTestSummary {
+  durationMinutes: number
+  standardTotalQuestions: number
+  allowPartSelection: boolean
+  availableDurationOptions: number[]
+  thumbnailUrl: string
+  sampleCheckAudioUrl: string
+  versionHistory: ApiVersionSummary[]
+  parts: AuthoringTestPart[]
+  answerKeys: Record<string, AuthoringAnswerKey>
+  workingDraft: TestWorkingDraft | null
+  version: number
+}
+
+function mapSummaryToRecord(dto: ApiTestSummary): ManagedToeicTestRecord {
+  return {
+    id: dto.id,
+    code: dto.code,
+    slug: dto.slug,
+    title: dto.title,
+    collectionGroup: dto.collectionGroup,
+    skillCategory: dto.skillCategory,
+    difficulty: dto.difficulty as TestDifficulty,
+    testType: 'Full Test 7 Parts',
+    durationMinutes: 120,
+    standardTotalQuestions: 200,
+    allowPartSelection: true,
+    availableDurationOptions: [15, 30, 45, 60, 90, 120],
+    thumbnail: '',
+    description: '',
+    generalInstructions: [],
+    status: dto.status,
+    attemptsCount: dto.attemptsCount,
+    activeVersionNumber: dto.activeVersionNumber,
+    conversionTableId: dto.conversionTableId,
+    conversionTableCode: dto.conversionTableCode,
+    scoreScaleVersionCode: dto.conversionTableCode ?? '',
+    totalQuestions: dto.totalQuestions,
+    validationErrorCount: dto.validationErrorCount,
+    hasWorkingDraft: dto.hasWorkingDraft,
+    versionHistory: [],
+    parts: [],
+    answerKeys: {},
+    updatedAt: dto.updatedAt,
+  }
+}
+
+function mapDetailToRecord(dto: ApiTestDetail): ManagedToeicTestRecord {
+  const versionHistory: TestVersionSnapshot[] = (dto.versionHistory ?? []).map((v) => ({
+    versionId: v.versionId,
+    versionNumber: v.versionNumber,
+    versionCode: v.versionCode,
+    publishedAt: v.publishedAt ?? '',
+    publishedBy: v.publishedBy ?? '',
+    totalQuestions: v.totalQuestions,
+    scoreScaleVersionCode: v.conversionTableCode ?? '',
+    changeNote: v.changeNote ?? '',
+  }))
+  return {
+    ...mapSummaryToRecord(dto),
+    durationMinutes: dto.durationMinutes,
+    standardTotalQuestions: dto.standardTotalQuestions,
+    allowPartSelection: dto.allowPartSelection,
+    availableDurationOptions: dto.availableDurationOptions ?? [15, 30, 45, 60, 90, 120],
+    thumbnail: dto.thumbnailUrl ?? '',
+    sampleCheckAudioUrl: dto.sampleCheckAudioUrl ?? '',
+    versionHistory,
+    parts: dto.parts?.length ? dto.parts : buildEmptyPartsTemplate(),
+    answerKeys: dto.answerKeys ?? {},
+    workingDraft: dto.workingDraft ?? undefined,
+    version: dto.version,
+  }
 }
 
 export function clonePartsDeep(parts: readonly AuthoringTestPart[]): AuthoringTestPart[] {
@@ -542,40 +178,6 @@ function isBlobMediaUrl(rawUrl: string): boolean {
   return rawUrl.trim().toLowerCase().startsWith('blob:')
 }
 
-function collectBrokenMediaErrors(test: ManagedToeicTestRecord): string[] {
-  const broken: string[] = []
-  if (isBrokenMediaUrl(test.thumbnail)) {
-    broken.push('Ảnh đại diện đề thi bị lỗi hoặc sai định dạng URL.')
-  }
-  for (const part of test.parts) {
-    for (const grp of part.groups) {
-      if (isBrokenMediaUrl(grp.audioUrl)) {
-        broken.push(
-          `${part.partName}: Tệp âm thanh nhóm "${grp.groupTitle || grp.id}" bị lỗi tải lên.`,
-        )
-      }
-      if (isBrokenMediaUrl(grp.imageUrl)) {
-        broken.push(
-          `${part.partName}: Hình ảnh nhóm "${grp.groupTitle || grp.id}" bị lỗi tải lên.`,
-        )
-      }
-      for (const q of grp.questions) {
-        if (isBrokenMediaUrl(q.audioUrl)) {
-          broken.push(
-            `Câu #${q.questionNumber} (Part ${part.partNumber}): Tệp âm thanh bị lỗi tải lên.`,
-          )
-        }
-        if (isBrokenMediaUrl(q.imageUrl)) {
-          broken.push(
-            `Câu #${q.questionNumber} (Part ${part.partNumber}): Hình ảnh bị lỗi tải lên.`,
-          )
-        }
-      }
-    }
-  }
-  return broken
-}
-
 export function buildEmptyPartsTemplate(): AuthoringTestPart[] {
   return TOEIC_PARTS_META.map((meta) => ({
     partNumber: meta.partNumber,
@@ -589,14 +191,14 @@ export function buildEmptyPartsTemplate(): AuthoringTestPart[] {
 }
 
 export function createOptionsForPart(
-  qId: string,
+  _qId: string,
   partNumber: ToeicPartNumber,
   texts?: readonly string[],
 ): AuthoringOption[] {
   const labels: readonly ('A' | 'B' | 'C' | 'D')[] =
     partNumber === 2 ? ['A', 'B', 'C'] : ['A', 'B', 'C', 'D']
   return labels.map((label, idx) => ({
-    id: `${qId}-${label.toLowerCase()}`,
+    id: crypto.randomUUID(),
     label,
     text: texts?.[idx] ?? '',
   }))
@@ -641,7 +243,8 @@ export function getAuthoringEditableTest(record: ManagedToeicTestRecord): Manage
 
 export function isImmutableVersionProtected(record: ManagedToeicTestRecord): boolean {
   return (
-    record.status === 'published' ||
+    record.status !== 'draft' ||
+    record.activeVersionNumber > 0 ||
     record.attemptsCount > 0 ||
     record.versionHistory.length > 0
   )
@@ -651,49 +254,10 @@ export function getTargetPublishVersionNumber(record: ManagedToeicTestRecord): n
   if (record.workingDraft) {
     return record.workingDraft.versionNumber
   }
-  if (record.status === 'published' || (record.attemptsCount > 0 && record.status !== 'draft')) {
+  if (record.activeVersionNumber > 0 || record.versionHistory.length > 0) {
     return record.activeVersionNumber + 1
   }
-  if (record.versionHistory.some((v) => v.versionNumber === record.activeVersionNumber)) {
-    return record.activeVersionNumber + 1
-  }
-  return record.activeVersionNumber
-}
-
-function ensureLiveVersionSnapshotPreserved(record: ManagedToeicTestRecord): TestVersionSnapshot[] {
-  if (!isImmutableVersionProtected(record)) {
-    return record.versionHistory
-  }
-  const existingIdx = record.versionHistory.findIndex(
-    (v) => v.versionNumber === record.activeVersionNumber,
-  )
-  if (existingIdx !== -1) {
-    const existing = record.versionHistory[existingIdx]!
-    if (existing.partsSnapshot && existing.answerKeysSnapshot) {
-      return record.versionHistory
-    }
-    const hydrated: TestVersionSnapshot = {
-      ...existing,
-      partsSnapshot: existing.partsSnapshot ?? clonePartsDeep(record.parts),
-      answerKeysSnapshot: existing.answerKeysSnapshot ?? cloneAnswerKeysDeep(record.answerKeys),
-    }
-    const nextHistory = [...record.versionHistory]
-    nextHistory[existingIdx] = hydrated
-    return nextHistory
-  }
-
-  const fallbackSnapshot: TestVersionSnapshot = {
-    versionNumber: record.activeVersionNumber,
-    versionCode: `${record.code}@v${record.activeVersionNumber}`,
-    publishedAt: record.updatedAt,
-    publishedBy: 'Hệ thống bảo toàn lịch sử',
-    totalQuestions: countTestQuestions(record.parts),
-    scoreScaleVersionCode: record.scoreScaleVersionCode,
-    changeNote: `Bản chụp bất biến tự động bảo vệ phiên bản v${record.activeVersionNumber}.`,
-    partsSnapshot: clonePartsDeep(record.parts),
-    answerKeysSnapshot: cloneAnswerKeysDeep(record.answerKeys),
-  }
-  return [fallbackSnapshot, ...record.versionHistory]
+  return 1
 }
 
 export function validateTestBeforePublish(
@@ -707,8 +271,7 @@ export function validateTestBeforePublish(
     errors.push({
       id: 'err-skill',
       severity: 'error',
-      message:
-        'Hệ thống khảo thí hiện chỉ phát hành định dạng TOEIC Listening & Reading.',
+      message: 'Hệ thống khảo thí hiện chỉ phát hành định dạng TOEIC Listening & Reading.',
     })
   }
 
@@ -793,13 +356,12 @@ export function validateTestBeforePublish(
 
   for (const part of test.parts) {
     const partQuestionCount = part.groups.reduce((s, g) => s + g.questions.length, 0)
-
-    if (test.testType === 'Full Test 7 Parts' && partQuestionCount === 0) {
-      errors.push({
-        id: `err-empty-part-${part.partNumber}`,
-        severity: 'error',
+    if (computedTotalQuestions > 0 && partQuestionCount === 0) {
+      warnings.push({
+        id: `warn-empty-part-${part.partNumber}`,
+        severity: 'warning',
         partNumber: part.partNumber,
-        message: `${part.partName}: Đề loại "Full Test 7 Parts" bắt buộc có ít nhất 1 câu hỏi ở mọi Part.`,
+        message: `${part.partName}: Chưa có câu hỏi nào.`,
       })
     }
 
@@ -984,14 +546,9 @@ export function validateTestBeforePublish(
 
 function mapConversionRowsToPublicPoints(
   rows?: readonly VerifiedConversionRow[],
-  conversionCode?: string,
 ): PublicScoreConversionPointDto[] {
-  const sourceRows =
-    rows && rows.length > 0
-      ? rows
-      : (getConversionTableByCodeSync(conversionCode)?.rows ?? [])
-  if (sourceRows.length > 0) {
-    return sourceRows.map((row, idx) => {
+  if (rows && rows.length > 0) {
+    return rows.map((row, idx) => {
       const raw = row.rawCorrectCount ?? idx
       const minRatio = Math.min(1, Math.max(0, raw / 100))
       return {
@@ -1001,23 +558,11 @@ function mapConversionRowsToPublicPoints(
       }
     })
   }
-
-  const fallbackRatios = [0, 0.2, 0.4, 0.6, 0.8, 1]
-  return fallbackRatios.map((minRatio) => ({
-    minRatio,
-    listeningScore:
-      minRatio === 0 ? 5 : Math.min(495, Math.max(5, Math.round((5 + minRatio * 490) / 5) * 5)),
-    readingScore:
-      minRatio === 0 ? 5 : Math.min(495, Math.max(5, Math.round((5 + minRatio * 490) / 5) * 5)),
+  return Array.from({ length: 101 }, (_, raw) => ({
+    minRatio: raw / 100,
+    listeningScore: getStandardListeningScore(raw),
+    readingScore: getStandardReadingScore(raw),
   }))
-}
-
-function mapAuthoringTestTypeToPublic(
-  testType: ManagedToeicTestRecord['testType'],
-): PublicStudentTestDto['testType'] {
-  if (testType === 'Full Test 7 Parts') return 'full_test'
-  if (testType === 'Mini Test') return 'mini_test'
-  return 'part_practice'
 }
 
 export function projectPublicStudentTestPayload(
@@ -1099,7 +644,7 @@ export function projectPublicStudentTestPayload(
     title: record.title,
     collectionGroup: record.collectionGroup,
     difficulty: record.difficulty,
-    testType: mapAuthoringTestTypeToPublic(record.testType),
+    testType: 'full_test',
     duration: record.durationMinutes,
     totalQuestions,
     standardTotalQuestions: record.standardTotalQuestions,
@@ -1119,447 +664,104 @@ export function projectPublicStudentTestPayload(
       record.versionHistory[record.versionHistory.length - 1]?.publishedAt ?? record.updatedAt,
     updatedAt: record.updatedAt,
     parts: mappedParts,
-    scoreConversionTable: mapConversionRowsToPublicPoints(
-      activeConversionRows,
-      record.scoreScaleVersionCode,
-    ),
-  }
-}
-
-function saveTests(tests: ManagedToeicTestRecord[]) {
-  const publicKey = 'ec_demo_public_tests'
-  const catalog = {
-    managed: tests.map(({ id, slug }) => ({ id, slug })),
-    published: tests.filter(test => test.status === 'published').map(test => ({
-      test: projectPublicStudentTestPayload(test), answerKeys: test.answerKeys,
-    })),
-  }
-  const storage = typeof window !== 'undefined' ? window.localStorage : undefined
-  const previousCatalog = storage?.getItem(publicKey)
-  writeMockCollection(publicKey, catalog)
-  try {
-    writeMockCollection(TOEIC_TESTS_MOCK_KEY, tests)
-  } catch (error) {
-    if (previousCatalog == null) storage?.removeItem(publicKey)
-    else storage?.setItem(publicKey, previousCatalog)
-    throw error
+    scoreConversionTable: mapConversionRowsToPublicPoints(activeConversionRows),
   }
 }
 
 export const testAuthoringApi = {
-  async listTests(): Promise<ManagedToeicTestRecord[]> {
-    await mockDelay(100)
-    return readMockCollection(TOEIC_TESTS_MOCK_KEY, buildEmptyTestsStore)
+  async listTests(params?: QueryParams): Promise<ManagedToeicTestRecord[]> {
+    const items = await staffRequest<ApiTestSummary[]>('GET', BASE, undefined, { params })
+    return items.map(mapSummaryToRecord)
   },
 
   async getTestById(id: string): Promise<ManagedToeicTestRecord> {
-    await mockDelay(80)
-    const list = readMockCollection(TOEIC_TESTS_MOCK_KEY, buildEmptyTestsStore)
-    const found = list.find((t) => t.id === id)
-    if (!found) {
-      throw new StaffApiClientError('Không tìm thấy đề thi trong ngân hàng đề.', 404)
-    }
-    return found
+    const detail = await staffRequest<ApiTestDetail>('GET', `${BASE}/${encodeURIComponent(id)}`)
+    return mapDetailToRecord(detail)
   },
 
-  async createDraftTest(input: { title: string; collectionGroup: string }): Promise<ManagedToeicTestRecord> {
-    const title = input.title.trim()
-    if (!title) throw new StaffApiClientError('Vui lòng nhập tên đề thi.', 400)
-    const id = crypto.randomUUID()
-    const slug = (slugifyVi(title).slice(0, 120).replace(/-$/, '') || 'toeic') + '-' + id
-    await mockDelay()
-    const current = readMockCollection(TOEIC_TESTS_MOCK_KEY, buildEmptyTestsStore)
-
-    const created: ManagedToeicTestRecord = {
-      id: createUniqueId('test'),
-      code: 'TOEIC-' + id.toUpperCase(),
-      slug,
-      title,
+  async createDraftTest(input: {
+    title: string
+    collectionGroup: string
+    conversionTableId?: string | null
+  }): Promise<ManagedToeicTestRecord> {
+    const detail = await staffRequest<ApiTestDetail>('POST', BASE, {
+      title: input.title.trim(),
       collectionGroup: input.collectionGroup.trim() || 'Chung',
-      skillCategory: 'listening_reading',
-      difficulty: TEST_DIFFICULTIES[0],
-      testType: 'Full Test 7 Parts',
-      durationMinutes: 120,
-      standardTotalQuestions: 200,
-      allowPartSelection: true,
-      availableDurationOptions: [15, 30, 45, 60, 90, 120],
-      thumbnail: '',
-      description: '',
-      generalInstructions: ['Đọc kỹ hướng dẫn từng Part trước khi bắt đầu làm bài.'],
-      status: 'draft',
-      attemptsCount: 0,
-      activeVersionNumber: 1,
-      scoreScaleVersionCode: getActiveConversionTableSync()?.versionCode ?? 'ETS-CONV-2026',
-      versionHistory: [],
-      parts: buildEmptyPartsTemplate(),
-      answerKeys: {},
-      updatedAt: new Date().toISOString(),
-    }
-
-    const next = [created, ...current]
-    saveTests(next)
-    return created
+      conversionTableId: input.conversionTableId ?? null,
+    })
+    return mapDetailToRecord(detail)
   },
 
   async forkWorkingDraftVersion(id: string): Promise<ManagedToeicTestRecord> {
-
-    await mockDelay()
-    const current = readMockCollection(TOEIC_TESTS_MOCK_KEY, buildEmptyTestsStore)
-    const idx = current.findIndex((t) => t.id === id)
-    if (idx === -1) {
-      throw new StaffApiClientError('Không tìm thấy đề thi.', 404)
-    }
-
-    const prev = current[idx]!
-    if (prev.workingDraft) {
-      return prev
-    }
-
-    const nowIso = new Date().toISOString()
-    const preservedHistory = ensureLiveVersionSnapshotPreserved(prev)
-    const nextVersion = prev.activeVersionNumber + 1
-
-    const updated: ManagedToeicTestRecord = {
-      ...prev,
-      versionHistory: preservedHistory,
-      workingDraft: {
-        versionNumber: nextVersion,
-        parts: clonePartsDeep(prev.parts),
-        answerKeys: cloneAnswerKeysDeep(prev.answerKeys),
-        updatedAt: nowIso,
-      },
-      updatedAt: nowIso,
-    }
-
-    const next = [...current]
-    next[idx] = updated
-    saveTests(next)
-    return updated
+    const detail = await staffRequest<ApiTestDetail>(
+      'POST',
+      `${BASE}/${encodeURIComponent(id)}/working-draft`,
+    )
+    return mapDetailToRecord(detail)
   },
 
   async discardWorkingDraft(id: string): Promise<ManagedToeicTestRecord> {
-
-    await mockDelay()
-    const current = readMockCollection(TOEIC_TESTS_MOCK_KEY, buildEmptyTestsStore)
-    const idx = current.findIndex((t) => t.id === id)
-    if (idx === -1) {
-      throw new StaffApiClientError('Không tìm thấy đề thi.', 404)
-    }
-
-    const prev = current[idx]!
-    const { workingDraft: _discarded, ...rest } = prev
-    const updated: ManagedToeicTestRecord = {
-      ...rest,
-      updatedAt: new Date().toISOString(),
-    }
-
-    const next = [...current]
-    next[idx] = updated
-    saveTests(next)
-    return updated
+    const detail = await staffRequest<ApiTestDetail>(
+      'DELETE',
+      `${BASE}/${encodeURIComponent(id)}/working-draft`,
+    )
+    return mapDetailToRecord(detail)
   },
 
   async saveTestAuthoring(
     updatedDraft: ManagedToeicTestRecord,
   ): Promise<{ saved: ManagedToeicTestRecord; forkedNewVersion: boolean }> {
-    const normalizedCode = updatedDraft.code.trim().toUpperCase()
-    const normalizedSlug = updatedDraft.slug.trim().toLowerCase()
-    if (!normalizedCode || !normalizedSlug || !updatedDraft.title.trim()) {
-      throw new StaffApiClientError('Mã đề thi, Tên đề thi và Slug không được để trống.', 400)
-    }
-    if (!isValidSlug(normalizedSlug)) {
-      throw new StaffApiClientError(
-        'Đường dẫn Slug chỉ được chứa chữ thường a-z, số 0-9 và dấu gạch ngang (-).',
-        400,
-      )
-    }
-
-    const brokenMedia = collectBrokenMediaErrors(updatedDraft)
-    if (brokenMedia.length > 0) {
-      throw new StaffApiClientError(brokenMedia[0]!, 400)
-    }
-
-    await mockDelay()
-    const current = readMockCollection(TOEIC_TESTS_MOCK_KEY, buildEmptyTestsStore)
-    const idx = current.findIndex((t) => t.id === updatedDraft.id)
-    if (idx === -1) {
-      throw new StaffApiClientError('Không tìm thấy đề thi để lưu.', 404)
-    }
-
-    if (
-      current.some(
-        (t) => t.id !== updatedDraft.id && t.code.trim().toUpperCase() === normalizedCode,
-      )
-    ) {
-      throw new StaffApiClientError(`Mã đề thi "${normalizedCode}" đã tồn tại.`, 409)
-    }
-    if (
-      current.some(
-        (t) => t.id !== updatedDraft.id && t.slug.trim().toLowerCase() === normalizedSlug,
-      )
-    ) {
-      throw new StaffApiClientError(`Đường dẫn Slug "${normalizedSlug}" đã tồn tại.`, 409)
-    }
-
-    const prev = current[idx]!
-    const renumberedParts = renumberTestQuestions(clonePartsDeep(updatedDraft.parts))
-    const clonedKeys = cloneAnswerKeysDeep(updatedDraft.answerKeys)
-    const nowIso = new Date().toISOString()
-
-    const protectLiveVersion = isImmutableVersionProtected(prev)
-
-    if (protectLiveVersion) {
-      const preservedHistory = ensureLiveVersionSnapshotPreserved(prev)
-      const draftVersionNumber = prev.workingDraft?.versionNumber ?? prev.activeVersionNumber + 1
-      const forkedNewVersion = !prev.workingDraft
-
-      const saved: ManagedToeicTestRecord = {
-        ...prev,
-        code: normalizedCode,
-        slug: normalizedSlug,
+    const hadWorkingDraft = Boolean(updatedDraft.workingDraft)
+    const detail = await staffRequest<ApiTestDetail>(
+      'PUT',
+      `${BASE}/${encodeURIComponent(updatedDraft.id)}`,
+      {
         title: updatedDraft.title.trim(),
-        collectionGroup: updatedDraft.collectionGroup.trim(),
+        collectionGroup: updatedDraft.collectionGroup.trim() || 'Chung',
         difficulty: updatedDraft.difficulty,
-        testType: updatedDraft.testType,
+        conversionTableId: updatedDraft.conversionTableId ?? null,
         durationMinutes: updatedDraft.durationMinutes,
-        standardTotalQuestions: updatedDraft.standardTotalQuestions,
         allowPartSelection: updatedDraft.allowPartSelection,
         availableDurationOptions: updatedDraft.availableDurationOptions,
-        thumbnail: updatedDraft.thumbnail,
-        description: updatedDraft.description,
-        generalInstructions: updatedDraft.generalInstructions,
-        scoreScaleVersionCode: updatedDraft.scoreScaleVersionCode,
-        status: prev.status,
-        activeVersionNumber: prev.activeVersionNumber,
-        parts: prev.parts,
-        answerKeys: prev.answerKeys,
-        versionHistory: preservedHistory,
-        workingDraft: {
-          versionNumber: draftVersionNumber,
-          parts: renumberedParts,
-          answerKeys: clonedKeys,
-          updatedAt: nowIso,
-        },
-        updatedAt: nowIso,
-      }
-
-      const next = [...current]
-      next[idx] = saved
-      saveTests(next)
-      return { saved, forkedNewVersion }
-    }
-
-    const saved: ManagedToeicTestRecord = {
-      ...updatedDraft,
-      code: normalizedCode,
-      slug: normalizedSlug,
-      title: updatedDraft.title.trim(),
-      parts: renumberedParts,
-      answerKeys: clonedKeys,
-      workingDraft: undefined,
-      status: 'draft',
-      updatedAt: nowIso,
-    }
-
-    const next = [...current]
-    next[idx] = saved
-    saveTests(next)
-    return { saved, forkedNewVersion: false }
+        thumbnailUrl: updatedDraft.thumbnail ?? '',
+        sampleCheckAudioUrl: updatedDraft.sampleCheckAudioUrl ?? '',
+        parts: updatedDraft.parts,
+        answerKeys: updatedDraft.answerKeys,
+        version: updatedDraft.version ?? 1,
+      },
+    )
+    const saved = mapDetailToRecord(detail)
+    return { saved, forkedNewVersion: !hadWorkingDraft && Boolean(saved.workingDraft) }
   },
 
   async publishTestVersion(
     id: string,
-    actorLabel: string,
+    _actorLabel: string,
     changeNote: string,
     _expectedUpdatedAt?: string,
   ): Promise<ManagedToeicTestRecord> {
-
-    await mockDelay()
-    const current = readMockCollection(TOEIC_TESTS_MOCK_KEY, buildEmptyTestsStore)
-    const idx = current.findIndex((t) => t.id === id)
-    if (idx === -1) throw new StaffApiClientError('Không tìm thấy đề thi.', 404)
-
-    const target = current[idx]!
-    const candidateParts = renumberTestQuestions(
-      clonePartsDeep(target.workingDraft ? target.workingDraft.parts : target.parts),
+    const detail = await staffRequest<ApiTestDetail>(
+      'POST',
+      `${BASE}/${encodeURIComponent(id)}/publish`,
+      { changeNote: changeNote.trim() },
     )
-    const candidateKeys = cloneAnswerKeysDeep(
-      target.workingDraft ? target.workingDraft.answerKeys : target.answerKeys,
-    )
-    const candidateRecord: ManagedToeicTestRecord = {
-      ...target,
-      parts: candidateParts,
-      answerKeys: candidateKeys,
-    }
-
-    const brokenMedia = collectBrokenMediaErrors(candidateRecord)
-    if (brokenMedia.length > 0) {
-      throw new StaffApiClientError(brokenMedia[0]!, 400)
-    }
-
-    const validation = validateTestBeforePublish(candidateRecord, current)
-    if (validation.errors.length > 0) {
-      throw new StaffApiClientError(
-        `Không thể xuất bản do còn ${validation.errors.length} lỗi bắt buộc: ${validation.errors[0]?.message ?? ''}`,
-        400,
-      )
-    }
-
-    const preservedPriorHistory = ensureLiveVersionSnapshotPreserved(target)
-    const nextVersionNumber = getTargetPublishVersionNumber(target)
-    const nowIso = new Date().toISOString()
-
-    const versionSnapshot: TestVersionSnapshot = {
-      versionNumber: nextVersionNumber,
-      versionCode: `${target.code}@v${nextVersionNumber}`,
-      publishedAt: nowIso,
-      publishedBy: actorLabel,
-      totalQuestions: validation.computedTotalQuestions,
-      scoreScaleVersionCode: target.scoreScaleVersionCode,
-      changeNote: changeNote.trim() || `Xuất bản phiên bản v${nextVersionNumber}.`,
-      partsSnapshot: clonePartsDeep(candidateParts),
-      answerKeysSnapshot: cloneAnswerKeysDeep(candidateKeys),
-    }
-
-    const { workingDraft: _promotedDraft, ...targetWithoutDraft } = target
-    const updated: ManagedToeicTestRecord = {
-      ...targetWithoutDraft,
-      status: 'published',
-      activeVersionNumber: nextVersionNumber,
-      parts: candidateParts,
-      answerKeys: candidateKeys,
-      versionHistory: [
-        versionSnapshot,
-        ...preservedPriorHistory.filter((v) => v.versionNumber !== nextVersionNumber),
-      ],
-      updatedAt: nowIso,
-    }
-
-    const next = [...current]
-    next[idx] = updated
-    saveTests(next)
-    return updated
+    return mapDetailToRecord(detail)
   },
 
   async setTestStatus(id: string, status: AuthoringTestStatus): Promise<ManagedToeicTestRecord> {
-
-    await mockDelay()
-    const current = readMockCollection(TOEIC_TESTS_MOCK_KEY, buildEmptyTestsStore)
-    const idx = current.findIndex((t) => t.id === id)
-    if (idx === -1) throw new StaffApiClientError('Không tìm thấy đề thi.', 404)
-
-    const target = current[idx]!
-    if (status === 'published') {
-      const check = validateTestBeforePublish(target, current)
-      if (check.errors.length > 0) {
-        throw new StaffApiClientError(
-          `Đề thi còn ${check.errors.length} lỗi chưa đạt điều kiện xuất bản: ${check.errors[0]?.message ?? ''}`,
-          400,
-        )
-      }
-    }
-
-    const updated: ManagedToeicTestRecord = {
-      ...target,
-      status,
-      updatedAt: new Date().toISOString(),
-    }
-    const next = [...current]
-    next[idx] = updated
-    saveTests(next)
-    return updated
+    const summary = await staffRequest<ApiTestSummary>(
+      'PATCH',
+      `${BASE}/${encodeURIComponent(id)}/status`,
+      { status },
+    )
+    return mapSummaryToRecord(summary)
   },
 
   async cloneTest(id: string): Promise<ManagedToeicTestRecord> {
-
-    await mockDelay()
-    const current = readMockCollection(TOEIC_TESTS_MOCK_KEY, buildEmptyTestsStore)
-    const source = current.find((t) => t.id === id)
-    if (!source) throw new StaffApiClientError('Không tìm thấy đề thi gốc.', 404)
-
-    const sourceParts = source.workingDraft ? source.workingDraft.parts : source.parts
-    const sourceKeys = source.workingDraft ? source.workingDraft.answerKeys : source.answerKeys
-
-    const newAnswerKeys: Record<string, AuthoringAnswerKey> = {}
-    const clonedParts: AuthoringTestPart[] = sourceParts.map((part) => ({
-      ...part,
-      groups: part.groups.map((grp): AuthoringQuestionGroup => {
-        const newGroupId = createUniqueId('grp')
-        const clonedQuestions: AuthoringQuestion[] = grp.questions.map((q) => {
-          const newQuestionId = createUniqueId('q')
-          const optionIdMap = new Map<string, string>()
-          const newOptions: AuthoringOption[] = q.options.map((opt) => {
-            const newOptionId = createUniqueId(`opt-${opt.label.toLowerCase()}`)
-            optionIdMap.set(opt.id, newOptionId)
-            return {
-              ...opt,
-              id: newOptionId,
-            }
-          })
-
-          const oldKey = sourceKeys[q.id]
-          if (oldKey) {
-            const mappedCorrectId =
-              optionIdMap.get(oldKey.correctOptionId) ?? newOptions[0]?.id ?? ''
-            newAnswerKeys[newQuestionId] = {
-              ...oldKey,
-              questionId: newQuestionId,
-              correctOptionId: mappedCorrectId,
-            }
-          }
-
-          return {
-            ...q,
-            id: newQuestionId,
-            groupId: newGroupId,
-            options: newOptions,
-          }
-        })
-
-        return {
-          ...grp,
-          id: newGroupId,
-          passages: grp.passages ? [...grp.passages] : undefined,
-          questions: clonedQuestions,
-        }
-      }),
-    }))
-
-    const uniqueSuffix = createUniqueId('cp').split('-').slice(-1)[0]?.toUpperCase() ?? 'COPY'
-    let candidateCode = `${source.code}-COPY-${uniqueSuffix}`
-    let candidateSlug = `${source.slug}-copy-${uniqueSuffix.toLowerCase()}`
-    while (
-      current.some(
-        (t) =>
-          t.code.toUpperCase() === candidateCode.toUpperCase() ||
-          t.slug.toLowerCase() === candidateSlug.toLowerCase(),
-      )
-    ) {
-      const retrySuffix = createUniqueId('cp').split('-').slice(-1)[0]?.toUpperCase() ?? 'X'
-      candidateCode = `${source.code}-COPY-${retrySuffix}`
-      candidateSlug = `${source.slug}-copy-${retrySuffix.toLowerCase()}`
-    }
-
-    const { workingDraft: _ignoredDraft, ...sourceRest } = source
-    const cloned: ManagedToeicTestRecord = {
-      ...sourceRest,
-      id: createUniqueId('test'),
-      code: candidateCode,
-      slug: candidateSlug,
-      title: `${source.title} (Bản nhân bản)`,
-      generalInstructions: [...source.generalInstructions],
-      availableDurationOptions: [...source.availableDurationOptions],
-      status: 'draft',
-      attemptsCount: 0,
-      activeVersionNumber: 1,
-      versionHistory: [],
-      parts: renumberTestQuestions(clonedParts),
-      answerKeys: newAnswerKeys,
-      updatedAt: new Date().toISOString(),
-    }
-
-    const next = [cloned, ...current]
-    saveTests(next)
-    return cloned
+    const detail = await staffRequest<ApiTestDetail>(
+      'POST',
+      `${BASE}/${encodeURIComponent(id)}/clone`,
+    )
+    return mapDetailToRecord(detail)
   },
 }

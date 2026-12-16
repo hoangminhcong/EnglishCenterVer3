@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { parseVocabularyTextWithAi } from "./dictionary";
 import { parsePastedEntry, parsePhotoEntry } from "./vocabulary";
 
 async function preparePhoto(file) {
@@ -55,9 +56,16 @@ export default function ImageScan({ busy, scanning, setScanning, add }) {
         add(entries);
         setMessage("Đã đọc " + entries.length + " mục. Kiểm tra lại trước khi lưu.");
       } else {
-        setDraft(lines.join("\n"));
-        setReviewText(true);
-        setMessage("Kiểm tra văn bản đã nhận dạng và ngăn cách từ với nghĩa trước khi thêm.");
+        const aiEntries = await parseVocabularyTextWithAi(lines.join("\n")).catch(() => []);
+        if (controller.signal.aborted) return;
+        if (aiEntries.length > 0) {
+          add(aiEntries);
+          setMessage("Đã đọc " + aiEntries.length + " mục. Kiểm tra lại trước khi lưu.");
+        } else {
+          setDraft(lines.join("\n"));
+          setReviewText(true);
+          setMessage("Kiểm tra văn bản đã nhận dạng và ngăn cách từ với nghĩa trước khi thêm.");
+        }
       }
     } catch (ex) {
       if (!controller.signal.aborted) {
@@ -69,18 +77,35 @@ export default function ImageScan({ busy, scanning, setScanning, add }) {
       if (!controller.signal.aborted) setScanning(false);
     }
   }
-  function addDraft() {
+  async function addDraft() {
     const lines = draft.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+    if (!lines.length) return;
     const entries = [];
+    let failedIndex = -1;
     for (const [index, line] of lines.entries()) {
       const entry = parsePastedEntry(line);
       if (!entry) {
-        setPasteError("Kiểm tra dòng " + (index + 1) + ". Dùng dấu hai chấm hoặc Tab để ngăn cách từ và nghĩa.");
-        return;
+        failedIndex = index;
+        break;
       }
       entries.push(entry);
     }
-    if (!entries.length) return;
+    if (failedIndex >= 0) {
+      setScanning(true);
+      try {
+        const aiEntries = await parseVocabularyTextWithAi(lines.join("\n")).catch(() => []);
+        if (aiEntries.length > 0) {
+          add(aiEntries);
+          setDraft(""); setError(""); setRetryFile(null); setPasteError("");
+          setMessage("Đã đọc " + aiEntries.length + " dòng. Kiểm tra danh sách bên dưới trước khi lưu.");
+          return;
+        }
+      } finally {
+        setScanning(false);
+      }
+      setPasteError("Kiểm tra dòng " + (failedIndex + 1) + ". Dùng dấu hai chấm hoặc Tab để ngăn cách từ và nghĩa.");
+      return;
+    }
     add(entries);
     setDraft(""); setError(""); setRetryFile(null); setPasteError("");
     setMessage("Đã đọc " + entries.length + " dòng. Kiểm tra danh sách bên dưới trước khi lưu.");

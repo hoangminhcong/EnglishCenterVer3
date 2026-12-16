@@ -1,9 +1,12 @@
+import { useAcademicCourses } from '@/features/courses/hooks/useAcademicCourses'
 import { useStaffAuth } from '@/features/auth/hooks/useStaffAuth'
 import { useState } from 'react'
 import { Plus } from 'lucide-react'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { ThemedSection } from '@/shared/components/ThemedSection'
-import { localWorkflow, useResource, useSave, rows, text, keyOf, routeId } from '@/services/api/workflow'
+import { trainingApi } from '@/features/training/api/trainingApi'
+import { useTrainingQuery, useTrainingSave } from '@/features/training/hooks/useTraining'
+import { rows } from '@/services/api/workflowData'
 import {
   tabs,
   table,
@@ -16,21 +19,23 @@ import {
   values,
   feedback,
 } from '@/shared/workflow'
+const approvalLabels = { PENDING: 'Chờ duyệt', APPROVED: 'Đã duyệt', REJECTED: 'Từ chối' }
+
 export function AcademicClassesPage() {
   const { can } = useStaffAuth()
-  const base = '/staff/academic/classes',
-    [tab, setTab] = useState('CLASSES'),
+  const [tab, setTab] = useState('CLASSES'),
     [month, setMonth] = useState(''),
     [year, setYear] = useState(''),
     [branch, setBranch] = useState(''),
     [open, setOpen] = useState(false)
-  const query = useResource(base, { tab, month, year, branchId: branch }),
-    branches = useResource('/public/branches'),
-    courses = useResource('/staff/courses', { context: 'CLASS_CREATE' }, open),
-    refs = useResource('/public/schedules/references', {}, open),
-    save = useSave(),
+  const params = { tab, month: month || undefined, year: year || undefined, branchId: branch || undefined }
+  const query = useTrainingQuery(['classes', params], () => trainingApi.academicClasses(params)),
+    branches = useTrainingQuery(['branches'], trainingApi.branches),
+    courses = useAcademicCourses('CLASS_CREATE', open),
+    refs = useTrainingQuery(['slots'], trainingApi.slots, open),
+    save = useTrainingSave(),
     approval = tab === 'APPROVAL'
-  const shifts = choices(rows(refs.data, 'schedules'), 'scheduleId', 'label', 'name')
+  const shifts = choices(rows(refs.data), 'scheduleId', 'label')
   return (
     <ThemedSection as="section" theme="indigo" className="wf academic-page">
       <PageHeader
@@ -88,19 +93,18 @@ export function AcademicClassesPage() {
             { label: 'Ngày khai giảng', tone: 'support' },
             { label: 'Lịch học', tone: 'support' },
             'Giảng viên',
-            ...(approval ? ['Duyệt'] : []),
+            ...(approval ? ['Duyệt'] : ['Sĩ số', 'Trạng thái']),
           ],
-          rows(query.data).map((r) => {
-            const id = keyOf(r, 'classId')
+          (query.data ?? []).map((r) => {
             return {
-              key: id + text(r, 'applicationId'),
+              key: r.classId + (r.applicationId ?? ''),
               cells: [
-                text(r, 'courseName', 'course'),
-                text(r, 'code', 'classCode'),
-                text(r, 'branch'),
-                text(r, 'startDate', 'startsOn'),
-                text(r, 'schedule'),
-                text(r, 'teacher', 'teacherName'),
+                r.courseName,
+                r.classCode,
+                r.branchName,
+                r.startDate,
+                r.scheduleLabel,
+                r.teacherName || 'Chưa phân công',
                 ...(approval
                   ? [
                       <button
@@ -109,18 +113,13 @@ export function AcademicClassesPage() {
                         className="section-row-action"
                         disabled={!can('classes.update') || !r.canApprove || save.isPending}
                         onClick={() =>
-                          save.mutate(() =>
-                            localWorkflow.post(base + '/' + routeId(id) + '/approve', {
-                              version: r.version,
-                              applicationId: r.applicationId,
-                            }),
-                          )
+                          save.mutate(() => trainingApi.approve(r.classId, r.version, r.applicationId))
                         }
                       >
-                        {r.approvalStatus === 'APPROVED' ? 'Đã duyệt' : 'Duyệt'}
+                        {r.applicationId ? 'Duyệt đơn' : 'Duyệt mở lớp'}
                       </button>,
                     ]
-                  : []),
+                  : [r.enrolledCount + '/' + r.capacity, approvalLabels[r.approvalStatus]]),
               ],
             }
           }),
@@ -134,28 +133,33 @@ export function AcademicClassesPage() {
           <form
             onSubmit={(e) => {
               const f = values(e)
-              save.mutate(() => localWorkflow.post(base, f), { onSuccess: () => setOpen(false) })
+              save.mutate(() => trainingApi.createClass({ ...f, capacity: Number(f.capacity) }), {
+                onSuccess: () => {
+                  setOpen(false)
+                  setMonth('')
+                  setYear('')
+                  setBranch('')
+                },
+              })
             }}
           >
             <div className="wf-grid">
-              {formSelect('Khóa học', 'courseId', choices(rows(courses.data), 'courseId', 'name'))}
+              {formSelect('Khóa học', 'courseId', choices(rows(courses.data), 'id', 'name'))}
               {formSelect('Cơ sở', 'branchId', choices(rows(branches.data), 'id', 'name'))}
-              {formSelect(
-                'Lịch học',
-                'scheduleId',
-                shifts.length
-                  ? shifts
-                  : [
-                      ['246-18', 'Thứ 2–4–6 · 18h'],
-                      ['246-20', 'Thứ 2–4–6 · 20h'],
-                      ['357-18', 'Thứ 3–5–7 · 18h'],
-                      ['357-20', 'Thứ 3–5–7 · 20h'],
-                    ],
-              )}
+              {formSelect('Lịch học', 'scheduleId', shifts)}
               {field('Ngày khai giảng', 'startDate', '', 'date', true)}
+              {field('Phòng học', 'roomLabel', '', 'text', false, { maxLength: 80 })}
+              {field('Sĩ số tối đa', 'capacity', 18, 'number', true, { min: 1 })}
             </div>
-            {feedback(courses, refs, save)}
-            {formActions(() => setOpen(false), save.isPending, 'Tạo lớp')}
+            {feedback(courses, branches, refs, save)}
+            {refs.isSuccess && !shifts.length && <p role="status">Chưa có ca học đang hoạt động.</p>}
+            {courses.isSuccess && !courses.data.length && <p role="status">Chưa có khóa học đang hoạt động.</p>}
+            {branches.isSuccess && !branches.data.length && <p role="status">Chưa có cơ sở đang hoạt động.</p>}
+            {formActions(
+              () => setOpen(false),
+              save.isPending || !shifts.length || !branches.data?.length || !courses.data?.length,
+              'Tạo lớp',
+            )}
           </form>,
         )}
     </ThemedSection>

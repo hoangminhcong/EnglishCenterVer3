@@ -3,18 +3,18 @@ import { AdminKpiCard, AnimatedNumber } from '@/components/ui/AdminMotionKit'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { ThemedSection } from '@/shared/components/ThemedSection'
 import { useState } from 'react'
+import { Pagination } from '@english-center/ui'
+import { useMutation } from '@tanstack/react-query'
+import { salesApi } from '../services/salesApi'
+import { useSalesLeads, useSalesQuery, useSalesSave } from '../hooks/useSalesCrm'
 import {
-  localWorkflow,
   rows,
   object,
   text,
   keyOf,
-  routeId,
-  useResource,
-  useSave,
   type Row,
-} from '@/services/api/workflow'
-import { tabs, table, dialog, field, formActions, values, feedback } from '@/shared/workflow'
+} from '@/services/api/workflowData'
+import { search, tabs, table, dialog, field, formActions, values, feedback } from '@/shared/workflow'
 
 const customerMetrics = [
   { key: 'customersInMonth', label: 'Khách hàng trong tháng', accent: 'sky', suffix: '' },
@@ -25,10 +25,13 @@ const customerMetrics = [
 export function SalesDashboardPage() {
   const { can } = useStaffAuth()
   const [bucket, setBucket] = useState('MINE'),
-    [item, setItem] = useState<Row | null>(null)
-  const list = useResource('/staff/sales/leads', { bucket }),
-    stats = useResource('/staff/sales/dashboard'),
-    save = useSave()
+    [item, setItem] = useState<Row | null>(null),
+    [page, setPage] = useState(1),
+    [q, setQ] = useState('')
+  const list = useSalesLeads(bucket, q, page),
+    stats = useSalesQuery(['dashboard'], salesApi.dashboard, can('sales.dashboard.view')),
+    save = useSalesSave()
+  const detail = useMutation({ mutationFn: salesApi.lead, onSuccess: setItem })
   const mine = bucket === 'MINE',
     totals = object(stats.data)
   const close = () => setItem(null)
@@ -38,17 +41,11 @@ export function SalesDashboardPage() {
     const id = keyOf(item ?? {}, 'leadId')
     save.mutate(
       async () => {
-        const match = object(
-          await localWorkflow.get('/staff/sales/leads/duplicates', {
-            email: f.email,
-            phone: f.phone,
-            excludeLeadId: id,
-          }),
-        )
+        const match = await salesApi.duplicates({ email: f.email, phone: f.phone, excludeLeadId: id })
         if (match.emailMatch) throw new Error('Gmail đã gắn với hồ sơ khách hàng khác.')
         return id
-          ? localWorkflow.patch('/staff/sales/leads/' + routeId(id), { ...payload, version: item?.version })
-          : localWorkflow.post('/staff/sales/leads', payload)
+          ? salesApi.updateLead(id, { ...payload, version: item?.version })
+          : salesApi.createLead(payload)
       },
       { onSuccess: close },
     )
@@ -91,11 +88,22 @@ export function SalesDashboardPage() {
           ['MINE', 'Khách hàng của tôi'],
         ],
         bucket,
-        setBucket,
+        (next) => {
+          setBucket(next)
+          setQ('')
+          setPage(1)
+          save.reset()
+          detail.reset()
+        },
         'Nhóm khách hàng',
       )}
       <div key={bucket} className="tab-panel">
-        {feedback(list, stats, ...(item ? [] : [save]))}
+        <div className="wf-bar staff-filter-panel">
+          {search('Tìm kiếm khách hàng', q, (value) => { setQ(value); setPage(1) }, {
+            placeholder: 'Họ tên, số điện thoại hoặc email',
+          })}
+        </div>
+        {feedback(list, stats, detail, ...(item ? [] : [save]))}
         {table(
           mine
             ? [
@@ -136,35 +144,37 @@ export function SalesDashboardPage() {
                 ) : (
                   '—'
                 ),
-                text(r, 'school'),
+                text(r, 'schoolOrWork', 'school'),
                 text(r, mine ? 'email' : 'purpose'),
                 text(r, 'currentLevel'),
-                text(r, 'target'),
+                text(r, 'targetScoreText', 'target'),
                 ...(mine
                   ? [text(r, 'entryTestScore') || '—']
                   : [
-                      text(r, 'interestedCourse', 'route', 'interest'),
+                      text(r, 'interestedCourseLabel', 'interestedCourse', 'route', 'interest'),
                       text(r, 'preferredContactTime'),
                     ]),
                 mine ? (
                   <button
                     className="section-row-action"
-                    disabled={!can('sales.leads.update') || save.isPending}
-                    onClick={() =>
-                      save.mutate(() => localWorkflow.get('/staff/sales/leads/' + routeId(id)), {
-                        onSuccess: (response) => setItem({ ...r, ...object(response) }),
-                      })
-                    }
+                    disabled={!can('sales.leads.update') || save.isPending || detail.isPending}
+                    onClick={() => {
+                      save.reset()
+                      detail.mutate(id)
+                    }}
                   >
                     Sửa
                   </button>
                 ) : (
                   <button
                     className="section-row-action"
-                    disabled={save.isPending}
-                    onClick={() =>
-                      save.mutate(() => localWorkflow.post('/staff/sales/leads/' + routeId(id) + '/claim'))
-                    }
+                    disabled={!can('sales.leads.update') || save.isPending}
+                    onClick={() => save.mutate(() => salesApi.claim(id), {
+                      onSuccess: () => {
+                        if (page > 1 && list.data?.items.length === 1) setPage(page - 1)
+                      },
+                      onError: () => { void list.refetch() },
+                    })}
                   >
                     Tư vấn
                   </button>
@@ -173,6 +183,7 @@ export function SalesDashboardPage() {
             }
           }),
         )}
+        <Pagination page={page} totalPages={list.data?.pagination.totalPages ?? 0} onChange={setPage} />
       </div>
       {item &&
         dialog(
@@ -183,10 +194,10 @@ export function SalesDashboardPage() {
               {field('Họ tên', 'fullName', item.fullName, 'text', true)}
               {field('SĐT', 'phone', item.phone, 'tel')}
               {field('Link Facebook', 'facebookUrl', item.facebookUrl, 'url')}
-              {field('Trường', 'school', item.school)}
+              {field('Trường', 'schoolOrWork', item.schoolOrWork ?? item.school)}
               {field('Gmail', 'email', item.email, 'email', true)}
               {field('Trình độ hiện tại', 'currentLevel', item.currentLevel)}
-              {field('Mục tiêu', 'target', item.target)}
+              {field('Mục tiêu', 'targetScoreText', item.targetScoreText ?? item.target)}
               {field('Điểm test đầu vào', 'entryTestScore', item.entryTestScore, 'number', false, {
                 min: 0,
                 max: 990,

@@ -189,8 +189,8 @@ export {
 } from './public/clientSync.types'
 
 export {
-  DEMO_STUDENT_ACCOUNTS_KEY, DEMO_STUDENT_SUPERVISION_KEY, DEMO_ENROLLMENTS_PREFIX,
-  demoStudentIdentity, type DemoStudentIdentity, type DemoStudentEnrollment,
+  DEMO_STUDENT_ACCOUNTS_KEY, DEMO_STUDENT_SUPERVISION_KEY,
+  demoStudentIdentity, type DemoStudentIdentity,
 } from './demo/student'
 export type { NewsPublishStatus, ManagedNewsRecord, StructuredContentBlock, AchievementInput, AchievementVisibilityStatus, ManagedAchievementRecord } from './public/editorial.types'
 export { buildSeedNews, buildSeedAchievements } from './demo/editorial'

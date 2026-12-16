@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Phase 11 — TOEIC Conversion Tables & Test Authoring
-  version: 1.0.0
+  version: 1.1.0
   description: >
     14 APIs quản trị Bảng quy đổi điểm TOEIC (0–100 câu đúng -> 5–495 điểm) và soạn thảo/xuất bản
     đề thi TOEIC Online (#74–87 trong SYSTEM_API_OVERVIEW.md).
@@ -155,7 +155,7 @@ paths:
         - $ref: './common-schemas.yaml#/components/parameters/SearchQuery'
       responses:
         '200':
-          description: Danh sách đề thi TOEIC.
+          description: Danh sách đề thi TOEIC kèm số lỗi kiểm định (validationErrorCount).
           content:
             application/json:
               schema:
@@ -165,7 +165,7 @@ paths:
     post:
       tags: [TestAuthoring]
       operationId: createDraftToeicTest
-      summary: "#81 Tạo bản nháp đề thi TOEIC L&R mới (Tên đề thi & Bộ sưu tập)"
+      summary: "#81 Tạo bản nháp đề thi TOEIC L&R mới (chỉ bắt buộc Tên đề thi; Bộ sưu tập tùy chọn)"
       security:
         - bearerAuth: []
       x-permission: tests.create
@@ -176,12 +176,15 @@ paths:
           application/json:
             schema:
               type: object
-              required: [title, collectionGroup]
+              required: [title]
               properties:
                 title:
                   type: string
+                  minLength: 1
+                  maxLength: 220
                 collectionGroup:
                   type: string
+                  default: "Chung"
                 conversionTableId:
                   type: [string, "null"]
                   format: uuid
@@ -197,7 +200,7 @@ paths:
     get:
       tags: [TestAuthoring]
       operationId: getAuthoringTestDetail
-      summary: "#80 Xem chi tiết cấu trúc 7 Part, nhóm câu hỏi, câu hỏi, đáp án và phiên bản đề thi"
+      summary: "#80 Xem chi tiết cấu trúc 7 Part, nhóm câu hỏi, câu hỏi, đáp án, lịch sử phiên bản & working draft"
       security:
         - bearerAuth: []
       x-permission: tests.view
@@ -210,7 +213,7 @@ paths:
             $ref: './common-schemas.yaml#/components/schemas/Uuid'
       responses:
         '200':
-          description: Chi tiết biên tập đề thi (bao gồm answerKeys và workingDraft nếu có).
+          description: Chi tiết biên tập đề thi (bao gồm answerKeys, versionHistory và workingDraft nếu có).
           content:
             application/json:
               schema:
@@ -220,7 +223,7 @@ paths:
     put:
       tags: [TestAuthoring]
       operationId: updateAuthoringTest
-      summary: "#82 Lưu nội dung biên tập đề thi (metadata, bảng quy đổi, 7 Part, câu hỏi, media, đáp án)"
+      summary: "#82 Lưu nội dung biên tập đề thi (metadata, conversionTableId, 7 Part, câu hỏi, media, đáp án)"
       security:
         - bearerAuth: []
       x-permission: tests.update
@@ -236,7 +239,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ToeicTestDetailDto'
+              $ref: '#/components/schemas/UpdateToeicTestRequest'
       responses:
         '200':
           description: Đề thi sau khi lưu.
@@ -295,7 +298,7 @@ paths:
     delete:
       tags: [TestAuthoring]
       operationId: discardTestWorkingDraft
-      summary: "#85 Hủy bỏ bản nháp chỉnh sửa đang mở của đề thi"
+      summary: "#85 Hủy bỏ bản nháp chỉnh sửa đang mở và trả lại trạng thái đề hiện tại"
       security:
         - bearerAuth: []
       x-permission: tests.update
@@ -307,8 +310,12 @@ paths:
           schema:
             $ref: './common-schemas.yaml#/components/schemas/Uuid'
       responses:
-        '204':
-          description: Đã hủy working draft.
+        '200':
+          description: Đề thi sau khi hủy working draft.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ToeicTestDetailDto'
 
   /staff/learning/tests/{id}/publish:
     post:
@@ -440,9 +447,176 @@ components:
           items:
             $ref: '#/components/schemas/ToeicConversionRowDto'
 
+    AuthoringOptionDto:
+      type: object
+      required: [id, label, text]
+      properties:
+        id:
+          type: string
+          description: UUID của phương án (client sinh UUID bằng crypto.randomUUID() khi thêm mới).
+        label:
+          type: string
+          enum: [A, B, C, D]
+        text:
+          type: string
+        imageUrl:
+          type: string
+
+    AuthoringQuestionDto:
+      type: object
+      required: [id, questionNumber, partNumber, groupId, questionText, audioUrl, imageUrl, options, displayOrder]
+      properties:
+        id:
+          type: string
+        questionNumber:
+          type: integer
+          minimum: 1
+        partNumber:
+          type: integer
+          minimum: 1
+          maximum: 7
+        groupId:
+          type: string
+        questionText:
+          type: string
+        audioUrl:
+          type: string
+        audioDurationSeconds:
+          type: [integer, "null"]
+          minimum: 0
+        imageUrl:
+          type: string
+        imageAlt:
+          type: string
+        options:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuthoringOptionDto'
+        displayOrder:
+          type: integer
+
+    AuthoringQuestionGroupDto:
+      type: object
+      required: [id, partNumber, groupTitle, passageText, audioUrl, imageUrl, displayOrder, questions]
+      properties:
+        id:
+          type: string
+        partNumber:
+          type: integer
+          minimum: 1
+          maximum: 7
+        groupTitle:
+          type: string
+        audioGroupId:
+          type: [string, "null"]
+        passageText:
+          type: string
+        passages:
+          type: array
+          items:
+            type: string
+        audioUrl:
+          type: string
+        audioDurationSeconds:
+          type: [integer, "null"]
+          minimum: 0
+        imageUrl:
+          type: string
+        imageAlt:
+          type: string
+        displayOrder:
+          type: integer
+        questions:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuthoringQuestionDto'
+
+    AuthoringTestPartDto:
+      type: object
+      required: [partNumber, partName, section, groupedMode, allowStandaloneSelection, instructions, groups]
+      properties:
+        partNumber:
+          type: integer
+          minimum: 1
+          maximum: 7
+        partName:
+          type: string
+        section:
+          type: string
+          enum: [listening, reading]
+        groupedMode:
+          type: boolean
+        allowStandaloneSelection:
+          type: boolean
+        instructions:
+          type: string
+        groups:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuthoringQuestionGroupDto'
+
+    AuthoringAnswerKeyDto:
+      type: object
+      required: [questionId, correctOptionId]
+      properties:
+        questionId:
+          type: string
+        correctOptionId:
+          type: string
+        explanation:
+          type: string
+        transcript:
+          type: string
+        translation:
+          type: string
+
+    ToeicTestVersionSummaryDto:
+      type: object
+      required: [versionId, versionNumber, versionCode, totalQuestions, isPublished, changeNote]
+      properties:
+        versionId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        versionNumber:
+          type: integer
+        versionCode:
+          type: string
+        conversionTableId:
+          type: [string, "null"]
+          format: uuid
+        conversionTableCode:
+          type: [string, "null"]
+        totalQuestions:
+          type: integer
+        isPublished:
+          type: boolean
+        publishedBy:
+          type: [string, "null"]
+        publishedAt:
+          type: [string, "null"]
+          format: date-time
+        changeNote:
+          type: string
+
+    TestWorkingDraftDto:
+      type: object
+      required: [versionNumber, parts, answerKeys, updatedAt]
+      properties:
+        versionNumber:
+          type: integer
+        parts:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuthoringTestPartDto'
+        answerKeys:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/AuthoringAnswerKeyDto'
+        updatedAt:
+          $ref: './common-schemas.yaml#/components/schemas/IsoDateTime'
+
     ToeicTestSummaryDto:
       type: object
-      required: [id, code, slug, title, collectionGroup, status, activeVersionNumber, attemptsCount, totalQuestions]
+      required: [id, code, slug, title, collectionGroup, skillCategory, difficulty, status, activeVersionNumber, attemptsCount, totalQuestions, validationErrorCount, hasWorkingDraft, updatedAt]
       properties:
         id:
           $ref: './common-schemas.yaml#/components/schemas/Uuid'
@@ -454,9 +628,16 @@ components:
           type: string
         collectionGroup:
           type: string
+        skillCategory:
+          type: string
+          enum: [listening_reading]
+        difficulty:
+          type: string
         conversionTableId:
           type: [string, "null"]
           format: uuid
+        conversionTableCode:
+          type: [string, "null"]
         status:
           type: string
           enum: [draft, published, hidden, archived]
@@ -466,6 +647,9 @@ components:
           type: integer
         totalQuestions:
           type: integer
+        validationErrorCount:
+          type: integer
+          minimum: 0
         hasWorkingDraft:
           type: boolean
         updatedAt:
@@ -475,8 +659,11 @@ components:
       allOf:
         - $ref: '#/components/schemas/ToeicTestSummaryDto'
         - type: object
+          required: [durationMinutes, standardTotalQuestions, allowPartSelection, availableDurationOptions, thumbnailUrl, sampleCheckAudioUrl, versionHistory, parts, answerKeys, version]
           properties:
             durationMinutes:
+              type: integer
+            standardTotalQuestions:
               type: integer
             allowPartSelection:
               type: boolean
@@ -486,27 +673,60 @@ components:
                 type: integer
             thumbnailUrl:
               type: string
+            sampleCheckAudioUrl:
+              type: string
+            versionHistory:
+              type: array
+              items:
+                $ref: '#/components/schemas/ToeicTestVersionSummaryDto'
             parts:
               type: array
               items:
-                type: object
+                $ref: '#/components/schemas/AuthoringTestPartDto'
             answerKeys:
               type: object
               additionalProperties:
-                type: object
-                required: [questionId, correctOptionId]
-                properties:
-                  questionId:
-                    type: string
-                  correctOptionId:
-                    type: string
-                  explanation:
-                    type: string
-                  transcript:
-                    type: string
-                  translation:
-                    type: string
+                $ref: '#/components/schemas/AuthoringAnswerKeyDto'
             workingDraft:
-              type: [object, "null"]
+              oneOf:
+                - $ref: '#/components/schemas/TestWorkingDraftDto'
+                - type: "null"
             version:
               $ref: './common-schemas.yaml#/components/schemas/OptimisticVersion'
+
+    UpdateToeicTestRequest:
+      type: object
+      required: [title, parts, answerKeys, version]
+      properties:
+        title:
+          type: string
+        collectionGroup:
+          type: string
+        difficulty:
+          type: string
+        conversionTableId:
+          type: [string, "null"]
+          format: uuid
+        durationMinutes:
+          type: integer
+          minimum: 1
+        allowPartSelection:
+          type: boolean
+        availableDurationOptions:
+          type: array
+          items:
+            type: integer
+        thumbnailUrl:
+          type: string
+        sampleCheckAudioUrl:
+          type: string
+        parts:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuthoringTestPartDto'
+        answerKeys:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/AuthoringAnswerKeyDto'
+        version:
+          $ref: './common-schemas.yaml#/components/schemas/OptimisticVersion'

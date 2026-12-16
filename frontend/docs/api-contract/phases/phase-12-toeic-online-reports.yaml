@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Phase 12 — TOEIC Online Attempts, Test History & Admin Reports
-  version: 1.0.0
+  version: 1.1.0
   description: >
     14 APIs gồm 12 API Học viên thi TOEIC Online & xem lịch sử bài làm (#21–32)
     và 2 API Admin Dashboard & Báo cáo thống kê tổng hợp (#92–93 trong SYSTEM_API_OVERVIEW.md).
@@ -34,7 +34,7 @@ paths:
         - $ref: './common-schemas.yaml#/components/parameters/SearchQuery'
       responses:
         '200':
-          description: Danh sách đề thi (không chứa đáp án).
+          description: Danh sách đề thi (kèm skillCategory, không chứa đáp án).
           content:
             application/json:
               schema:
@@ -71,7 +71,7 @@ paths:
     get:
       tags: [StudentTestOnline]
       operationId: getPublishedTestById
-      summary: "#23 Lấy chi tiết phiên bản đề thi theo ID (tải lại đề khi làm bài hoặc xem lịch sử)"
+      summary: "#23 Lấy chi tiết phiên bản đề thi theo ID (hỗ trợ versionId để tải đúng phiên bản bất biến)"
       security:
         - bearerAuth: []
       x-permission: student.authenticated
@@ -80,6 +80,12 @@ paths:
         - name: id
           in: path
           required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        - name: versionId
+          in: query
+          required: false
+          description: UUID của toeic_test_versions để tải đúng phiên bản đề lúc học viên làm bài.
           schema:
             $ref: './common-schemas.yaml#/components/schemas/Uuid'
       responses:
@@ -135,7 +141,7 @@ paths:
           application/json:
             schema:
               type: object
-              required: [testId, practiceMode, selectedParts, selectedDuration]
+              required: [testId, practiceMode, selectedParts, selectedDurationMinutes]
               properties:
                 testId:
                   $ref: './common-schemas.yaml#/components/schemas/Uuid'
@@ -149,7 +155,7 @@ paths:
                     type: integer
                     minimum: 1
                     maximum: 7
-                selectedDuration:
+                selectedDurationMinutes:
                   type: integer
                   minimum: 5
                   maximum: 180
@@ -192,7 +198,7 @@ paths:
     patch:
       tags: [StudentTestOnline]
       operationId: saveTestAttemptProgress
-      summary: "#27 Lưu nháp đáp án, cờ xem lại, xác nhận Part Intro và trạng thái audio one-shot"
+      summary: "#27 Lưu nháp đáp án (upsert từng phần), cờ xem lại, Part Intro và trạng thái audio one-shot"
       security:
         - bearerAuth: []
       x-permission: student.authenticated
@@ -243,8 +249,8 @@ paths:
               properties:
                 reason:
                   type: string
-                  enum: [manual, expired]
-                  default: manual
+                  enum: [submitted, expired]
+                  default: submitted
       responses:
         '200':
           description: Kết quả chấm điểm chi tiết.
@@ -257,7 +263,7 @@ paths:
     post:
       tags: [StudentTestOnline]
       operationId: discardTestAttempt
-      summary: "#29 Hủy bỏ lượt thi đang làm dở"
+      summary: "#29 Hủy bỏ lượt thi đang làm dở (chuyển status=discarded, ẩn khỏi lịch sử thi)"
       security:
         - bearerAuth: []
       x-permission: student.authenticated
@@ -305,7 +311,7 @@ paths:
     get:
       tags: [StudentTestHistory]
       operationId: listStudentTestHistory
-      summary: "#31 Xem danh sách lịch sử các lượt thi TOEIC của học viên"
+      summary: "#31 Xem danh sách lịch sử các lượt thi TOEIC (gồm cả in_progress, submitted, expired)"
       security:
         - bearerAuth: []
       x-permission: student.authenticated
@@ -319,7 +325,7 @@ paths:
           in: query
           schema:
             type: string
-            enum: [submitted, expired]
+            enum: [in_progress, submitted, expired]
         - name: fromDate
           in: query
           schema:
@@ -328,21 +334,27 @@ paths:
           in: query
           schema:
             $ref: './common-schemas.yaml#/components/schemas/IsoDate'
+        - name: sortOrder
+          in: query
+          schema:
+            type: string
+            enum: [newest, oldest]
+            default: newest
       responses:
         '200':
-          description: Danh sách lịch sử thi.
+          description: Danh sách lịch sử thi gồm cả attempt đang làm dở (result=null) và đã nộp.
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/TestAttemptResultDto'
+                  $ref: '#/components/schemas/TestHistoryRecordDto'
 
   /public/test-history/{id}:
     get:
       tags: [StudentTestHistory]
       operationId: getStudentTestHistoryDetail
-      summary: "#32 Xem chi tiết đáp án, lời giải, nghe lại audio của 1 lượt thi trong lịch sử"
+      summary: "#32 Xem chi tiết đáp án, lời giải, nghe lại audio theo đúng phiên bản đề của lượt thi"
       security:
         - bearerAuth: []
       x-permission: student.authenticated
@@ -355,11 +367,11 @@ paths:
             $ref: './common-schemas.yaml#/components/schemas/Uuid'
       responses:
         '200':
-          description: Chi tiết bài làm, đáp án chuẩn, transcript & giải thích.
+          description: Gồm attempt, result và test (hydrated từ attempt.test_version_id bất biến).
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TestAttemptResultDto'
+                $ref: '#/components/schemas/TestHistoryDetailDto'
         '404':
           $ref: './common-schemas.yaml#/components/responses/NotFound'
 
@@ -378,27 +390,20 @@ paths:
           schema:
             type: string
             enum: ["3m", "6m"]
-            default: "3m"
+            default: "6m"
       responses:
         '200':
-          description: Các KPI tổng hợp và dữ liệu biểu đồ theo tháng.
+          description: Các KPI tổng hợp và dữ liệu biểu đồ theo tháng (doanh thu tính từ enrollments.agreed_tuition_vnd).
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  kpis:
-                    type: object
-                  series:
-                    type: array
-                    items:
-                      type: object
+                $ref: '#/components/schemas/AdminDashboardOverviewDto'
 
   /staff/reports/summary:
     get:
       tags: [AdminDashboardReports]
       operationId: getAdminReportsSummary
-      summary: "#93 Xem báo cáo thống kê tổng hợp (tuyển sinh, đào tạo, chuyên cần, lượt thi TOEIC Online)"
+      summary: "#93 Xem báo cáo thống kê tổng hợp (tuyển sinh, doanh thu ghi danh, chuyên cần, lượt thi TOEIC Online)"
       security:
         - bearerAuth: []
       x-permission: reports.view
@@ -412,24 +417,15 @@ paths:
           in: query
           schema:
             type: string
-            enum: ["3m", "6m", "12m"]
-            default: "3m"
+            enum: ["3m", "6m"]
+            default: "6m"
       responses:
         '200':
           description: Báo cáo tổng hợp theo cơ sở và kỳ thống kê.
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  enrollmentSummary:
-                    type: object
-                  trainingSummary:
-                    type: object
-                  attendanceRatePercent:
-                    type: number
-                  onlineTestAttemptsCount:
-                    type: integer
+                $ref: '#/components/schemas/AdminReportsSummaryDto'
 
 components:
   securitySchemes:
@@ -437,9 +433,119 @@ components:
       $ref: './common-schemas.yaml#/components/securitySchemes/bearerAuth'
 
   schemas:
+    PublicTestOptionDto:
+      type: object
+      required: [id, label, text]
+      properties:
+        id:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        label:
+          type: string
+          enum: [A, B, C, D]
+        text:
+          type: string
+        imageUrl:
+          type: string
+
+    PublicTestQuestionDto:
+      type: object
+      required: [id, questionNumber, partNumber, groupId, questionText, audioUrl, imageUrl, options, displayOrder]
+      properties:
+        id:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        questionNumber:
+          type: integer
+        partNumber:
+          type: integer
+          minimum: 1
+          maximum: 7
+        groupId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        questionText:
+          type: string
+        audioUrl:
+          type: string
+        audioDurationSeconds:
+          type: [integer, "null"]
+        imageUrl:
+          type: string
+        imageAlt:
+          type: string
+        options:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicTestOptionDto'
+        displayOrder:
+          type: integer
+
+    PublicQuestionGroupDto:
+      type: object
+      required: [id, partNumber, groupTitle, audioGroupId, passageText, passages, audioUrl, imageUrl, questions, displayOrder]
+      properties:
+        id:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        partNumber:
+          type: integer
+          minimum: 1
+          maximum: 7
+        groupTitle:
+          type: string
+        audioGroupId:
+          type: [string, "null"]
+        passageText:
+          type: string
+        passages:
+          type: array
+          items:
+            type: string
+        audioUrl:
+          type: string
+        audioDurationSeconds:
+          type: [integer, "null"]
+        imageUrl:
+          type: string
+        imageAlt:
+          type: string
+        questions:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicTestQuestionDto'
+        displayOrder:
+          type: integer
+
+    PublicTestPartDto:
+      type: object
+      required: [id, partNumber, section, partName, instructions, questionCount, allowStandaloneSelection, questionGroups, displayOrder]
+      properties:
+        id:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        partNumber:
+          type: integer
+          minimum: 1
+          maximum: 7
+        section:
+          type: string
+          enum: [listening, reading]
+        partName:
+          type: string
+        instructions:
+          type: array
+          items:
+            type: string
+        questionCount:
+          type: integer
+        allowStandaloneSelection:
+          type: boolean
+        questionGroups:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicQuestionGroupDto'
+        displayOrder:
+          type: integer
+
     PublicTestCatalogItemDto:
       type: object
-      required: [id, code, slug, title, collectionGroup, durationMinutes, totalQuestions, attemptsCount]
+      required: [id, code, slug, title, collectionGroup, skillCategory, difficulty, durationMinutes, totalQuestions, standardTotalQuestions, attemptsCount, status, activeVersionNumber, thumbnailUrl]
       properties:
         id:
           $ref: './common-schemas.yaml#/components/schemas/Uuid'
@@ -451,11 +557,23 @@ components:
           type: string
         collectionGroup:
           type: string
+        skillCategory:
+          type: string
+          enum: [listening_reading]
+        difficulty:
+          type: string
         durationMinutes:
           type: integer
         totalQuestions:
           type: integer
+        standardTotalQuestions:
+          type: integer
         attemptsCount:
+          type: integer
+        status:
+          type: string
+          enum: [published, draft, hidden]
+        activeVersionNumber:
           type: integer
         thumbnailUrl:
           type: string
@@ -464,7 +582,10 @@ components:
       allOf:
         - $ref: '#/components/schemas/PublicTestCatalogItemDto'
         - type: object
+          required: [testVersionId, allowPartSelection, availableDurationOptions, sampleCheckAudioUrl, parts]
           properties:
+            testVersionId:
+              $ref: './common-schemas.yaml#/components/schemas/Uuid'
             allowPartSelection:
               type: boolean
             availableDurationOptions:
@@ -476,11 +597,54 @@ components:
             parts:
               type: array
               items:
-                type: object
+                $ref: '#/components/schemas/PublicTestPartDto'
+
+    AudioGroupStateDto:
+      type: object
+      required: [audioGroupId, partNumber, audioUrl, status]
+      properties:
+        audioGroupId:
+          type: string
+        partNumber:
+          type: integer
+          minimum: 1
+          maximum: 4
+        audioUrl:
+          type: string
+        status:
+          type: string
+          enum: [NOT_PLAYED, PLAYING, COMPLETED, LOCKED]
+        startedAt:
+          type: [string, "null"]
+          format: date-time
+        completedAt:
+          type: [string, "null"]
+          format: date-time
 
     TestAttemptDto:
       type: object
-      required: [id, studentId, testId, testVersionId, practiceMode, selectedParts, selectedDurationMinutes, startedAt, deadlineAt, status, answers, flaggedQuestionIds, audioStates, introducedParts, currentPartNumber, currentStage]
+      required:
+        - id
+        - studentId
+        - testId
+        - testVersionId
+        - testSlug
+        - testCode
+        - testTitle
+        - practiceMode
+        - selectedParts
+        - selectedDurationMinutes
+        - startedAt
+        - deadlineAt
+        - status
+        - answers
+        - flaggedQuestionIds
+        - audioStates
+        - introducedParts
+        - currentPartNumber
+        - currentStage
+        - listeningCompleted
+        - listeningJustCompletedNotice
       properties:
         id:
           $ref: './common-schemas.yaml#/components/schemas/Uuid'
@@ -490,6 +654,12 @@ components:
           $ref: './common-schemas.yaml#/components/schemas/Uuid'
         testVersionId:
           $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        testSlug:
+          type: string
+        testCode:
+          type: string
+        testTitle:
+          type: string
         practiceMode:
           type: string
           enum: [full, custom_parts]
@@ -523,7 +693,7 @@ components:
         audioStates:
           type: object
           additionalProperties:
-            type: object
+            $ref: '#/components/schemas/AudioGroupStateDto'
         introducedParts:
           type: array
           items:
@@ -537,12 +707,15 @@ components:
           type: [string, "null"]
         listeningCompleted:
           type: boolean
+        listeningJustCompletedNotice:
+          type: boolean
 
     SaveAttemptProgressRequest:
       type: object
       properties:
         answers:
           type: object
+          description: Bản đồ questionId -> optionId (upsert từng phần).
           additionalProperties:
             type: string
         flaggedQuestionIds:
@@ -552,7 +725,7 @@ components:
         audioStates:
           type: object
           additionalProperties:
-            type: object
+            $ref: '#/components/schemas/AudioGroupStateDto'
         introducedParts:
           type: array
           items:
@@ -566,20 +739,109 @@ components:
           enum: [part_intro, questions]
         currentQuestionId:
           type: [string, "null"]
-        timerPausedAt:
-          type: [string, "null"]
-          format: date-time
         listeningCompleted:
           type: boolean
+        listeningJustCompletedNotice:
+          type: boolean
+
+    PartPerformanceStatDto:
+      type: object
+      required: [partNumber, partTitle, englishTitle, section, totalQuestions, correctCount, incorrectCount, unansweredCount, accuracyPercent, evaluation]
+      properties:
+        partNumber:
+          type: integer
+          minimum: 1
+          maximum: 7
+        partTitle:
+          type: string
+        englishTitle:
+          type: string
+        section:
+          type: string
+          enum: [listening, reading]
+        totalQuestions:
+          type: integer
+        correctCount:
+          type: integer
+        incorrectCount:
+          type: integer
+        unansweredCount:
+          type: integer
+        accuracyPercent:
+          type: number
+        evaluation:
+          type: string
+          enum: ["Tốt", "Khá", "Cần cải thiện"]
+
+    QuestionReviewDetailDto:
+      type: object
+      required: [questionId, questionNumber, partNumber, selectedOptionId, correctOptionId, isCorrect, isFlagged, explanation]
+      properties:
+        questionId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        questionNumber:
+          type: integer
+        partNumber:
+          type: integer
+        selectedOptionId:
+          type: [string, "null"]
+          format: uuid
+        correctOptionId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        isCorrect:
+          type: boolean
+        isFlagged:
+          type: boolean
+        explanation:
+          type: string
+        transcript:
+          type: string
+        translation:
+          type: string
 
     TestAttemptResultDto:
       type: object
-      required: [attemptId, testId, practiceMode, isFullTestScoreEligible, status, totalQuestions, answeredCount, correctCount, incorrectCount, unansweredCount, accuracyPercent, listeningCorrect, listeningTotal, readingCorrect, readingTotal]
+      required:
+        - attemptId
+        - testId
+        - testVersionId
+        - testSlug
+        - testCode
+        - testTitle
+        - practiceMode
+        - isFullTestScoreEligible
+        - selectedParts
+        - selectedDurationMinutes
+        - startedAt
+        - deadlineAt
+        - submittedAt
+        - actualDurationSeconds
+        - status
+        - totalQuestions
+        - answeredCount
+        - correctCount
+        - incorrectCount
+        - unansweredCount
+        - accuracyPercent
+        - listeningCorrect
+        - listeningTotal
+        - readingCorrect
+        - readingTotal
+        - partStats
+        - strongParts
+        - improvementParts
+        - reviews
       properties:
         attemptId:
           $ref: './common-schemas.yaml#/components/schemas/Uuid'
         testId:
           $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        testVersionId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        testSlug:
+          type: string
+        testCode:
+          type: string
         testTitle:
           type: string
         practiceMode:
@@ -587,11 +849,23 @@ components:
           enum: [full, custom_parts]
         isFullTestScoreEligible:
           type: boolean
+        selectedParts:
+          type: array
+          items:
+            type: integer
+        selectedDurationMinutes:
+          type: integer
+        startedAt:
+          $ref: './common-schemas.yaml#/components/schemas/IsoDateTime'
+        deadlineAt:
+          $ref: './common-schemas.yaml#/components/schemas/IsoDateTime'
+        submittedAt:
+          $ref: './common-schemas.yaml#/components/schemas/IsoDateTime'
+        actualDurationSeconds:
+          type: integer
         status:
           type: string
           enum: [submitted, expired]
-        actualDurationSeconds:
-          type: integer
         totalQuestions:
           type: integer
         answeredCount:
@@ -621,8 +895,176 @@ components:
         partStats:
           type: array
           items:
-            type: object
+            $ref: '#/components/schemas/PartPerformanceStatDto'
+        strongParts:
+          type: array
+          items:
+            type: integer
+        improvementParts:
+          type: array
+          items:
+            type: integer
         reviews:
           type: object
           additionalProperties:
+            $ref: '#/components/schemas/QuestionReviewDetailDto'
+
+    TestHistoryRecordDto:
+      type: object
+      required: [attempt, result, attemptSequenceNumber]
+      properties:
+        attempt:
+          $ref: '#/components/schemas/TestAttemptDto'
+        result:
+          oneOf:
+            - $ref: '#/components/schemas/TestAttemptResultDto'
+            - type: "null"
+        attemptSequenceNumber:
+          type: integer
+          minimum: 1
+
+    TestHistoryDetailDto:
+      type: object
+      required: [attempt, result, test]
+      properties:
+        attempt:
+          $ref: '#/components/schemas/TestAttemptDto'
+        result:
+          oneOf:
+            - $ref: '#/components/schemas/TestAttemptResultDto'
+            - type: "null"
+        test:
+          oneOf:
+            - $ref: '#/components/schemas/PublicTestDetailDto'
+            - type: "null"
+
+    ChartPointDto:
+      type: object
+      required: [label, value]
+      properties:
+        label:
+          type: string
+        value:
+          type: number
+        formattedValue:
+          type: string
+        color:
+          type: string
+
+    AdminDashboardOverviewDto:
+      type: object
+      required: [period, kpis, monthlyEnrollments6M, monthlyRevenueMln6M, studentsByCourse, classStatusBreakdown]
+      properties:
+        period:
+          type: string
+          enum: ["3m", "6m"]
+        kpis:
+          type: array
+          items:
             type: object
+            required: [id, label, value, accentColor, subLabel, targetPath, requiredPermission]
+            properties:
+              id:
+                type: string
+              label:
+                type: string
+              value:
+                type: number
+              suffix:
+                type: string
+              formatCurrency:
+                type: boolean
+              accentColor:
+                type: string
+                enum: [sky, indigo, emerald, amber]
+              subLabel:
+                type: string
+              targetPath:
+                type: string
+              requiredPermission:
+                type: string
+        monthlyEnrollments6M:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChartPointDto'
+        monthlyRevenueMln6M:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChartPointDto'
+        studentsByCourse:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChartPointDto'
+        classStatusBreakdown:
+          type: array
+          items:
+            type: object
+            required: [status, statusLabel, count, tone]
+            properties:
+              status:
+                type: string
+                enum: [ongoing, upcoming, completed]
+              statusLabel:
+                type: string
+              count:
+                type: integer
+              tone:
+                type: string
+                enum: [info, success, warning, neutral]
+
+    AdminReportsSummaryDto:
+      type: object
+      required: [period, enrollmentTrend6M, revenueByMonth6M, netRevenueVnd, attendanceByBranch, testOnlineAttemptsByCollection, topTestsTable]
+      properties:
+        period:
+          type: string
+          enum: ["3m", "6m"]
+        enrollmentTrend6M:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChartPointDto'
+        revenueByMonth6M:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChartPointDto'
+        netRevenueVnd:
+          type: integer
+          description: Tổng agreed_tuition_vnd của các ghi danh ENROLLED trong kỳ.
+        attendanceByBranch:
+          type: array
+          items:
+            type: object
+            required: [label, value, formattedValue, markedCount]
+            properties:
+              label:
+                type: string
+              value:
+                type: number
+              formattedValue:
+                type: string
+              markedCount:
+                type: integer
+        testOnlineAttemptsByCollection:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChartPointDto'
+        topTestsTable:
+          type: array
+          items:
+            type: object
+            required: [id, code, title, attempts, totalQuestions, versionNumber, status]
+            properties:
+              id:
+                $ref: './common-schemas.yaml#/components/schemas/Uuid'
+              code:
+                type: string
+              title:
+                type: string
+              attempts:
+                type: integer
+              totalQuestions:
+                type: integer
+              versionNumber:
+                type: integer
+              status:
+                type: string

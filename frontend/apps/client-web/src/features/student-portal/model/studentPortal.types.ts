@@ -138,6 +138,7 @@ export interface StudentCommitmentSummary {
 
 export interface StudentProfile {
   id: string;
+  userId?: string;
   studentCode: string;
   fullName: string;
   email: string;
@@ -278,11 +279,12 @@ export interface SubmitHomeworkInput {
   assignmentId: string;
   driveLink: string;
   studentAnswerNote?: string;
-  lcCorrect: number;
-  rcCorrect: number;
+  lcCorrect?: number | null;
+  rcCorrect?: number | null;
 }
 
 export interface SubmitDemoScoreInput {
+  version?: number;
   assignmentId: string;
   lcScore: number;
   rcScore: number;
@@ -414,6 +416,7 @@ export interface CreateSupportRequestInput {
 
 export interface StudentPortalDataset {
   hasEnrollment: boolean;
+  enrollmentId?: string | null;
   student: StudentProfile;
   classInfo: StudentClassInfo | null;
   enrollments?: StudentEnrollmentRecordDto[];
@@ -434,4 +437,6 @@ export interface CourseRequest {
   shift?: string
   dayPattern?: string
   resumeMode?: string
+  reason?: string
+  detailNote?: string
 }

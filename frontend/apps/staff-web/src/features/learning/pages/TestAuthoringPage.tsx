@@ -53,7 +53,6 @@ import { PageHeader } from '@/shared/components/PageHeader'
 import { ThemedSection } from '@/shared/components/ThemedSection'
 import { ConfirmDialog } from '@/shared/feedback/ConfirmDialog'
 import { useToast } from '@/shared/feedback/useToast'
-import { createUniqueId } from '@/shared/utils/staffFormatters'
 import './TestAuthoringPage.css'
 
 export function TestAuthoringPage() {
@@ -214,25 +213,28 @@ export function TestAuthoringPage() {
     const opts =
       conversionTables.length > 0
         ? conversionTables.map((cv) => ({
-            value: cv.versionCode,
+            value: cv.id,
             label: `${cv.title}${cv.status === 'active' ? ' (Đang áp dụng)' : ''}`,
           }))
         : [{ value: '', label: 'Chưa có bảng quy đổi điểm nào' }]
     if (
-      draft.scoreScaleVersionCode &&
-      !opts.some((o) => o.value === draft.scoreScaleVersionCode)
+      draft.conversionTableId &&
+      !opts.some((o) => o.value === draft.conversionTableId)
     ) {
       opts.unshift({
-        value: draft.scoreScaleVersionCode,
-        label: `${draft.scoreScaleVersionCode} (Hiện gắn kèm)`,
+        value: draft.conversionTableId,
+        label: `${draft.conversionTableCode || draft.conversionTableId} (Hiện gắn kèm)`,
       })
     }
     return opts
   })()
 
+  const activeConversion =
+    conversionTables.find((cv) => cv.id === draft.conversionTableId) ??
+    conversionTables.find((cv) => cv.versionCode === draft.scoreScaleVersionCode) ??
+    conversionTables.find((cv) => cv.status === 'active')
   const activeConversionTitle =
-    conversionTables.find((cv) => cv.versionCode === draft.scoreScaleVersionCode)?.title ??
-    draft.scoreScaleVersionCode
+    activeConversion?.title ?? draft.conversionTableCode ?? draft.scoreScaleVersionCode ?? 'Mặc định'
 
   const rejectFailedMedia = (mediaStatus?: string): boolean => {
     if (mediaStatus === 'failed') {
@@ -258,8 +260,8 @@ export function TestAuthoringPage() {
   }
 
   const handleAddGroup = (partNumber: ToeicPartNumber) => {
-    const grpId = createUniqueId('grp')
-    const qId = createUniqueId('q')
+    const grpId = crypto.randomUUID()
+    const qId = crypto.randomUUID()
     const opts = createOptionsForPart(qId, partNumber)
 
     const newGroup: AuthoringQuestionGroup = {
@@ -310,7 +312,7 @@ export function TestAuthoringPage() {
   }
 
   const handleAddQuestionToGroup = (partNumber: ToeicPartNumber, groupId: string) => {
-    const qId = createUniqueId('q')
+    const qId = crypto.randomUUID()
     const opts = createOptionsForPart(qId, partNumber)
     const newQ: AuthoringQuestion = {
       id: qId,
@@ -351,12 +353,12 @@ export function TestAuthoringPage() {
     groupId: string,
     q: AuthoringQuestion,
   ) => {
-    const qId = createUniqueId('q')
+    const qId = crypto.randomUUID()
     const prevKey = draft.answerKeys[q.id]
     const prevIdx = q.options.findIndex((o) => o.id === prevKey?.correctOptionId)
     const clonedOptions = q.options.map((o) => ({
       ...o,
-      id: createUniqueId(`opt-${o.label.toLowerCase()}`),
+      id: crypto.randomUUID(),
     }))
     const clonedQ: AuthoringQuestion = {
       ...q,
@@ -367,7 +369,7 @@ export function TestAuthoringPage() {
     const nextParts = draft.parts.map((p) => {
       if (p.partNumber !== partNumber) return p
       if (!p.groupedMode) {
-        const newGrpId = createUniqueId('grp')
+        const newGrpId = crypto.randomUUID()
         return {
           ...p,
           groups: [
@@ -487,7 +489,9 @@ export function TestAuthoringPage() {
               {draft.status === 'published'
                 ? `Đang xuất bản (v${draft.activeVersionNumber})`
                 : draft.status === 'draft'
-                  ? `Bản nháp (v${draft.activeVersionNumber})`
+                  ? draft.activeVersionNumber > 0
+                    ? `Bản nháp (v${draft.activeVersionNumber})`
+                    : 'Bản nháp'
                   : draft.status === 'hidden'
                     ? `Đang ẩn (v${draft.activeVersionNumber})`
                     : `Lưu trữ (v${draft.activeVersionNumber})`}
@@ -588,10 +592,17 @@ export function TestAuthoringPage() {
                 <SelectField
                   label="Bảng quy đổi điểm TOEIC gắn kèm"
                   disabled={!canUpdate}
-                  value={draft.scoreScaleVersionCode}
-                  onChange={(e) =>
-                    setDraft({ ...draft, scoreScaleVersionCode: e.target.value })
-                  }
+                  value={draft.conversionTableId ?? ''}
+                  onChange={(e) => {
+                    const selectedId = e.target.value || null
+                    const matched = conversionTables.find((cv) => cv.id === selectedId)
+                    setDraft({
+                      ...draft,
+                      conversionTableId: selectedId,
+                      conversionTableCode: matched?.versionCode ?? null,
+                      scoreScaleVersionCode: matched?.versionCode ?? '',
+                    })
+                  }}
                   options={conversionOptions}
                 />
               </div>
@@ -1358,6 +1369,7 @@ export function TestAuthoringPage() {
       <TestPreviewModal
         open={previewOpen}
         test={draft}
+        conversionRows={activeConversion?.rows}
         onClose={() => setPreviewOpen(false)}
       />
 

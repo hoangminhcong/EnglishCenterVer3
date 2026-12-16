@@ -1,12 +1,8 @@
-import { useMatch } from 'react-router-dom'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import fixture from '../demo/studentCourse.json'
 import { useStudentPortalData } from '../hooks/useStudentPortal'
 import { resolveStudentAttendanceStatus } from './studentPortal.schema'
 import {
   ATTENDANCE_STATUS_LABELS,
   STUDENT_LEARNING_STATUS_LABELS,
-  type CourseRequest,
   type AssignmentWithSubmission,
   type StudentPortalDataset,
   type OfficialExamRecord,
@@ -37,46 +33,6 @@ interface CourseView {
   grades: { name: string; values: (number | null)[] | null }[]
   assignments: CourseAssignment[]
   enrollmentId?: string
-}
-
-const demoKey = 'ec.student-course.demo.v1'
-type DemoChanges = {
-  links: Record<string, string>
-  requests: Partial<Record<CourseRequest['type'], CourseRequest>>
-}
-
-function readChanges(): DemoChanges {
-  let saved: string | null
-  try {
-    saved = localStorage.getItem(demoKey)
-  } catch {
-    return { links: {}, requests: {} }
-  }
-  if (saved) {
-    try {
-      const changes = JSON.parse(saved)
-      if (changes?.links && changes?.requests) return changes
-    } catch {
-      /* An older or interrupted demo save can be recreated. */
-    }
-  }
-  return { links: {}, requests: {} }
-}
-
-function demoView(): CourseView {
-  const { links } = readChanges()
-  const assignments = fixture.assignments.map((a) => ({
-    ...a,
-    instructions: '',
-    id: a.code,
-    driveLink: links[a.code] ?? a.driveLink,
-    status: links[a.code] ? 'submitted' : a.status,
-  }))
-  const totals = assignmentTotals(assignments)
-  const dashboard = fixture.dashboard.map((c) => [...c])
-  dashboard[1][1] = totals[1] + '/' + totals[0]
-  dashboard[1][2] = `Đạt ${totals[2]}, chưa đạt ${totals[3]}, còn thiếu ${totals[4]}`
-  return { ...fixture, enrollmentId: 'EC-S01-demo', totals, dashboard, assignments }
 }
 
 function gradeRow(data: StudentPortalDataset, type: 'mid' | 'final') {
@@ -198,31 +154,17 @@ function liveView(data: StudentPortalDataset): CourseView | undefined {
     attendance,
     grades,
     assignments,
-    enrollmentId: enrollment?.id,
+    enrollmentId: data.enrollmentId ?? enrollment?.id,
   }
 }
 
 export function useCourseView() {
-  const demo = Boolean(useMatch('/demo/student/*'))
-  const real = useStudentPortalData(!demo)
-  const client = useQueryClient()
-  const queryKey = ['student-course-preview'] as const
-  const preview = useQuery({ queryKey, queryFn: demoView, enabled: demo })
-  const selected = demo ? preview : real
+  const portal = useStudentPortalData()
   return {
-    demo,
-    view: demo ? preview.data : real.data && liveView(real.data),
-    loading: selected.isPending,
-    error: selected.isError,
-    retry: selected.refetch,
-    studentName: real.data?.student.fullName ?? '',
-    demoBranches: fixture.branches,
-    saveDemo(change: (state: DemoChanges) => void) {
-      if (!demo) throw new Error('Thao tác chỉ dành cho bản mẫu.')
-      const state = readChanges()
-      change(state)
-      localStorage.setItem(demoKey, JSON.stringify(state))
-      client.setQueryData(queryKey, demoView())
-    },
+    view: portal.data && liveView(portal.data),
+    loading: portal.isPending,
+    error: portal.isError,
+    retry: portal.refetch,
+    studentName: portal.data?.student.fullName ?? '',
   }
 }

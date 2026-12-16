@@ -3,16 +3,9 @@ import { useEffect, useRef, useState } from 'react'
 import { ChevronDown, Pencil, Plus, Search } from 'lucide-react'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { ThemedSection } from '@/shared/components/ThemedSection'
-import {
-  localWorkflow,
-  useResource,
-  useSave,
-  keyOf,
-  routeId,
-  rows,
-  text,
-  type Row,
-} from '@/services/api/workflow'
+import { trainingApi } from '@/features/training/api/trainingApi'
+import { useTrainingQuery, useTrainingSave } from '@/features/training/hooks/useTraining'
+import { keyOf, rows, text, type Row } from '@/services/api/workflowData'
 import {
   tabs,
   feedback,
@@ -24,7 +17,7 @@ import {
   formActions,
   values,
 } from '@/shared/workflow'
-import { teacherPath, useClassPicker, safeLink } from '../api/teacherWorkflow'
+import { useClassPicker, safeLink } from '../api/teacherWorkflow'
 import {
   cleanHomeworkRoot,
   insertHtmlAtEditorSelection,
@@ -74,9 +67,9 @@ export function TeacherAssignmentsPage() {
     [customColor, setCustomColor] = useState('#cc0000'),
     selection = useRef<Range | null>(null)
 
-  const catalog = useResource(
-    teacherPath + 'assignments',
-    { classId: picker.classId },
+  const catalog = useTrainingQuery(
+    ['teacher-assignments', picker.classId],
+    () => trainingApi.assignments(picker.classId),
     !!picker.classId,
   )
   const list = rows(catalog.data, 'assignments').sort(
@@ -87,12 +80,12 @@ export function TeacherAssignmentsPage() {
     ? chosen
     : keyOf(list[0] ?? {}, 'assignmentId')
 
-  const data = useResource(
-      teacherPath + 'assignments',
-      { classId: picker.classId, assignmentId: assignment },
+  const data = useTrainingQuery(
+      ['teacher-assignment-roster', picker.classId, assignment],
+      () => trainingApi.assignments(picker.classId, assignment),
       subTab === 'students' && !!picker.classId && !!assignment,
     ),
-    save = useSave(),
+    save = useTrainingSave(),
     roster = rows(data.data, 'roster')
 
   useEffect(() => {
@@ -270,14 +263,10 @@ export function TeacherAssignmentsPage() {
                       onSubmit={(e) => {
                         const f = values(e)
                         save.mutate(() =>
-                          localWorkflow.put(
-                            teacherPath +
-                              'assignments/' +
-                              routeId(assignment) +
-                              '/grades/' +
-                              routeId(id),
-                            { ...f, version: r.version },
-                          ),
+                          trainingApi.gradeSubmission(assignment, id, {
+                            ...f,
+                            version: r.version,
+                          }),
                         )
                       }}
                     >
@@ -408,7 +397,7 @@ export function TeacherAssignmentsPage() {
                 const editId = keyOf(editingRow, 'assignmentId')
                 save.mutate(
                   () =>
-                    localWorkflow.put(teacherPath + 'assignments/' + routeId(editId), {
+                    trainingApi.updateAssignment(editId, {
                       assignmentNumber,
                       richContent,
                       version: editingRow.version,
@@ -423,7 +412,7 @@ export function TeacherAssignmentsPage() {
               }
               save.mutate(
                 () =>
-                  localWorkflow.post(teacherPath + 'assignments', {
+                  trainingApi.createAssignment({
                     classId: picker.classId,
                     assignmentNumber,
                     richContent,

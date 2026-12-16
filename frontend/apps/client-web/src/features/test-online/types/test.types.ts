@@ -153,6 +153,7 @@ export interface ScoreConversionPoint {
 
 export interface Test {
   id: string
+  testVersionId?: string
   code: string
   title: string
   slug: string
@@ -203,6 +204,7 @@ export interface TestAttempt {
   /** ID học viên thực hiện lượt thi (phân tách dữ liệu giữa các tài khoản) */
   studentId: string
   testId: string
+  testVersionId?: string
   testSlug: string
   testCode: string
   testTitle: string
@@ -264,6 +266,7 @@ export interface QuestionReviewDetail {
 export interface TestAttemptResult {
   attemptId: string
   testId: string
+  testVersionId?: string
   testSlug: string
   testCode: string
   testTitle: string

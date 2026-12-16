@@ -7,21 +7,25 @@ import type {
   ManagedToeicTestRecord,
   ToeicPartNumber,
 } from '@/features/learning/types/testAuthoring.types'
+import type { VerifiedConversionRow } from '@/features/toeic-config/types/toeicConfig.types'
 
 export interface TestPreviewModalProps {
   open: boolean
   test: ManagedToeicTestRecord | null
+  conversionRows?: readonly VerifiedConversionRow[]
   onClose: () => void
 }
 
 function TestPreviewModalBody({
   test,
+  conversionRows,
   onClose,
 }: {
   test: ManagedToeicTestRecord
+  conversionRows?: readonly VerifiedConversionRow[]
   onClose: () => void
 }) {
-  const publicPayload = projectPublicStudentTestPayload(test)
+  const publicPayload = projectPublicStudentTestPayload(test, conversionRows)
   const defaultPart =
     (publicPayload.parts.find((p) =>
       p.questionGroups.some((g) => g.questions.length > 0),
@@ -329,7 +333,7 @@ function TestPreviewModalBody({
   )
 }
 
-export function TestPreviewModal({ open, test, onClose }: TestPreviewModalProps) {
+export function TestPreviewModal({ open, test, conversionRows, onClose }: TestPreviewModalProps) {
   if (!open || !test) return null
-  return <TestPreviewModalBody key={test.id} test={test} onClose={onClose} />
+  return <TestPreviewModalBody key={test.id} test={test} conversionRows={conversionRows} onClose={onClose} />
 }

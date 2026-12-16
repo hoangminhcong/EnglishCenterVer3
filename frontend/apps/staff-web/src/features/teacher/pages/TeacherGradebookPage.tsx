@@ -3,17 +3,9 @@ import { useState } from 'react'
 import { Search } from 'lucide-react'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { ThemedSection } from '@/shared/components/ThemedSection'
-import {
-  localWorkflow,
-  useResource,
-  useSave,
-  object,
-  rows,
-  keyOf,
-  text,
-  routeId,
-  type Row,
-} from '@/services/api/workflow'
+import { trainingApi } from '@/features/training/api/trainingApi'
+import { useTrainingQuery, useTrainingSave } from '@/features/training/hooks/useTraining'
+import { object, rows, keyOf, text, type Row } from '@/services/api/workflowData'
 import {
   feedback,
   table,
@@ -25,7 +17,7 @@ import {
   values,
   formActions,
 } from '@/shared/workflow'
-import { teacherPath, useClassPicker, localDate } from '../api/teacherWorkflow'
+import { useClassPicker, localDate } from '../api/teacherWorkflow'
 import './TeacherPortal.css'
 const parts = [
   ['p1', 'P1', 6],
@@ -50,12 +42,12 @@ export function TeacherGradebookPage() {
   const picker = useClassPicker()
   const [category, setCategory] = useState<'MID' | 'FINAL'>('MID')
   const [edit, setEdit] = useState<{ row: Row; category: 'MID' | 'FINAL' } | null>(null)
-  const grades = useResource(
-    teacherPath + 'grades',
-    { classId: picker.classId, category },
+  const grades = useTrainingQuery(
+    ['teacher-grades', picker.classId, category],
+    () => trainingApi.grades(picker.classId, category),
     !!picker.classId,
   )
-  const save = useSave()
+  const save = useTrainingSave()
   return (
     <ThemedSection as="section" theme="violet" className="wf teacher-page">
       <PageHeader title="Bảng điểm" />
@@ -135,12 +127,12 @@ export function TeacherGradebookPage() {
               save.mutate(
                 () =>
                   row.gradeId
-                    ? localWorkflow.put(teacherPath + 'grades/' + routeId(String(row.gradeId)), {
+                    ? trainingApi.updateGrade(String(row.gradeId), {
                         partBreakdown,
                         version: row.version,
                         changeReason: f.changeReason,
                       })
-                    : localWorkflow.post(teacherPath + 'grades', {
+                    : trainingApi.createGrades({
                         classId: picker.classId,
                         category: edit.category,
                         examDate: f.examDate,

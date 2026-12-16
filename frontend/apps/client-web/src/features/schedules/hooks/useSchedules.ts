@@ -10,9 +10,10 @@ export function useScheduleBranches() {
   })
 }
 
-export function useScheduleReferences(month: number) {
-  const fetcher = useCallback(() => scheduleApi.getReferences(month), [month])
-  return useAsync(fetcher, [month], { queryKey: CLIENT_QUERY_KEYS.schedules.references(month) })
+export function useScheduleSlots() {
+  return useAsync(scheduleApi.getScheduleSlots, [], {
+    queryKey: ['schedules', 'slots'] as const,
+  })
 }
 
 export function usePublicSchedules(filters: ScheduleFilterParams, enabled = true) {

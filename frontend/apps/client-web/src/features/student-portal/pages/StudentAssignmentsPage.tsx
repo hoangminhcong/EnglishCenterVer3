@@ -15,6 +15,7 @@ import {
   validateHomeworkSubmission,
   validateDemoScoreSubmission,
 } from '../model/studentPortal.schema'
+import { isRichHomeworkHtml, sanitizeStudentHomeworkHtml } from '../utils/homeworkHtml'
 
 const filters = [
   ['all', 'Tất cả', 'slate'],
@@ -47,7 +48,7 @@ const fold = (s: string) =>
     .toLowerCase()
 
 export function StudentAssignmentsPage() {
-  const { demo, view, loading, error, retry, studentName, saveDemo } = useCourseView()
+  const { view, loading, error, retry, studentName } = useCourseView()
   const [params, setParams] = useSearchParams()
   const attendance = params.get('tab') === 'attendance'
   const [filter, setFilter] = useState('all'),
@@ -81,17 +82,12 @@ export function StudentAssignmentsPage() {
     const original = item.original
     try {
       setFailure('')
-      if (demo) {
-        if (!/^https?:\/\//i.test(link) || !toSafeHttpUrl(link))
-          throw new Error('Nhập liên kết bắt đầu bằng https:// hoặc http://.')
-        saveDemo((s) => {
-          s.links[item.code] = link
-        })
-      } else if (original?.isDemoTest) {
+      if (original?.isDemoTest) {
         const entry = {
           assignmentId: item.id,
           lcScore: Number(form.get('lc')),
           rcScore: Number(form.get('rc')),
+          version: original.submission.version,
         }
         const invalid = validateDemoScoreSubmission(entry)
         if (invalid) throw new Error(invalid)
@@ -101,8 +97,9 @@ export function StudentAssignmentsPage() {
           assignmentId: item.id,
           driveLink: link,
           studentAnswerNote: String(form.get('note') ?? ''),
-          lcCorrect: Number(form.get('lc') ?? original.submission.partScores?.lc ?? 0),
-          rcCorrect: Number(form.get('rc') ?? original.submission.partScores?.rc ?? 0),
+          lcCorrect: form.has('lc') ? Number(form.get('lc')) : null,
+          rcCorrect: form.has('rc') ? Number(form.get('rc')) : null,
+          version: original.submission.version,
         }
         const invalid = validateHomeworkSubmission(original, entry)
         if (invalid) throw new Error(invalid)
@@ -264,7 +261,7 @@ export function StudentAssignmentsPage() {
                 const summary = (
                   <span className="sc-work-summary">
                     <span className="sc-code">{a.code}</span>
-                    {a.title && <span className="sc-work-title">{a.title}</span>}
+                    {a.title && a.title !== a.code && <span className="sc-work-title">{a.title}</span>}
                     <span className="sc-badge">
                       {a.missing
                         ? 'Thiếu'
@@ -363,25 +360,34 @@ export function StudentAssignmentsPage() {
                               </div>
                             )}
                             {a.instructions && (
-                              <div className="sc-sheet">
-                                {a.instructions
-                                  .split(/\r?\n/)
-                                  .filter(Boolean)
-                                  .map((p, i) =>
-                                    /^I{1,2}\. (?:LC|RC)/.test(p) ? (
-                                      <h3 key={i}>{p}</h3>
-                                    ) : (
-                                      <p
-                                        key={i}
-                                        className={
-                                          /^[+-]/.test(p) ? 'sc-step' : /^\d+\./.test(p) ? 'sc-task' : ''
-                                        }
-                                      >
-                                        {p}
-                                      </p>
-                                    ),
-                                  )}
-                              </div>
+                              isRichHomeworkHtml(a.instructions) ? (
+                                <div
+                                  className="sc-sheet sc-sheet-rich"
+                                  dangerouslySetInnerHTML={{
+                                    __html: sanitizeStudentHomeworkHtml(a.instructions),
+                                  }}
+                                />
+                              ) : (
+                                <div className="sc-sheet">
+                                  {a.instructions
+                                    .split(/\r?\n/)
+                                    .filter(Boolean)
+                                    .map((p, i) =>
+                                      /^I{1,2}\. (?:LC|RC)/.test(p) ? (
+                                        <h3 key={i}>{p}</h3>
+                                      ) : (
+                                        <p
+                                          key={i}
+                                          className={
+                                            /^[+-]/.test(p) ? 'sc-step' : /^\d+\./.test(p) ? 'sc-task' : ''
+                                          }
+                                        >
+                                          {p}
+                                        </p>
+                                      ),
+                                    )}
+                                </div>
+                              )
                             )}
                             {attachment && (
                               <a className="sc-resource" href={attachment} target="_blank" rel="noreferrer">
@@ -398,9 +404,7 @@ export function StudentAssignmentsPage() {
               })}
               {!rows.length && (
                 <div className="sc-card sc-empty">
-                  {demo && filter === 'passed' && !query
-                    ? 'Bản mẫu có 2 bài đã đạt. Nội dung chi tiết trong mẫu chỉ có BTVN03 và BTVN04.'
-                    : 'Không có bài tập phù hợp.'}
+                  Không có bài tập phù hợp.
                 </div>
               )}
             </div>
@@ -440,7 +444,6 @@ export function StudentAssignmentsPage() {
                     name="link"
                     type="url"
                     required={
-                      demo ||
                       !original?.submissionFormat ||
                       ['drive_link', 'file_url'].includes(original.submissionFormat)
                     }

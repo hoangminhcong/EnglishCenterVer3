@@ -1,4 +1,4 @@
-export type ActualClassStatus = 'ongoing' | 'upcoming' | 'completed' | 'paused'
+export type ActualClassStatus = 'ongoing' | 'upcoming' | 'completed' | 'open' | 'full' | 'cancelled'
 
 export interface ActualTrainingClassRecord {
   id: string
@@ -8,23 +8,37 @@ export interface ActualTrainingClassRecord {
   branchId: string
   branchName: string
   studyMode: 'Offline' | 'Online'
-  teacherName: string
-  teacherCode: string
+  classId: string
+  teacherId: string | null
+  teacherName: string | null
+  teacherCode: string | null
+  scheduleId: string
+  scheduleLabel: string
+  applicationId: string | null
+  requestStatus: 'PENDING' | 'APPROVED' | 'REJECTED' | null
+  canApply: boolean
+  canApprove: boolean
+  approvalStatus: 'PENDING' | 'APPROVED' | 'REJECTED'
+  recruitmentStatus: 'OPEN' | 'CLOSED'
+  teachingStatus: 'UPCOMING' | 'TEACHING' | 'COMPLETED'
+  isPublished: boolean
+  version: number
   roomLabel: string
   scheduleDays: string
   timeSlot: string
   startDate: string
-  endDate: string
+  endDate: string | null
   completedSessions: number
   totalSessions: number
   enrolledCount: number
-  maxCapacity: number
+  capacity: number
+  attendanceCount: number
   attendanceRatePercent: number
   homeworkCompletionPercent: number
   status: ActualClassStatus
 }
 
-export type PublicScheduleStatus = 'open' | 'upcoming' | 'full' | 'started' | 'cancelled'
+export type PublicScheduleStatus = ActualClassStatus
 
 export interface PublicOpeningScheduleRecord {
   id: string
@@ -38,8 +52,8 @@ export interface PublicOpeningScheduleRecord {
   studyDays: string
   timeSlot: string
   startDate: string
-  enrolledStudents: number
-  maxStudents: number
+  enrolledCount: number
+  capacity: number
   status: PublicScheduleStatus
   isPublished: boolean
 }

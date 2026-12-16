@@ -1,26 +1,20 @@
 import { uploadMedia } from '@/features/content/api/mediaApi'
-import { coursesApi } from '../api/coursesApi'
-import type { CourseVisibilityStatus } from '@english-center/contracts'
+import { coursesApi, type CourseStatus } from '../api/coursesApi'
 import { matchText, slugifyVi } from '@english-center/utils'
-import { readMockCollection, writeMockCollection } from '@/services/mock/mockStorage'
-type CourseCombo = { id: string; name: string; priceVnd: number; status: string; courseIds: string[] }
-const comboKey = 'ec_staff_course_combos_v1'
 import '@/styles/workflow.css'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { ThemedSection } from '@/shared/components/ThemedSection'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useStaffAuth } from '@/features/auth/hooks/useStaffAuth'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Search } from 'lucide-react'
 import {
-  useSave,
   rows,
   text,
-  keyOf,
   asMoney,
   type Row,
-} from '@/services/api/workflow'
+} from '@/services/api/workflowData'
 import {
   select,
   tabs,
@@ -50,56 +44,99 @@ export function CoursesPage() {
     [error, setError] = useState('')
   const combo = tab === 'combo',
     states = combo ? comboStates : courseStates
-  const catalog = useQuery({ queryKey: ['staff', 'courses'], queryFn: coursesApi.listCourses })
-  const combos = useQuery({ queryKey: ['staff', 'course-combos'], queryFn: () => readMockCollection<CourseCombo[]>(comboKey, () => []) })
-  const options = (catalog.data ?? []).map((course) => ({ ...course, status: course.status.toUpperCase() }))
+  const catalog = useQuery({
+    queryKey: ['staff', 'courses', 'catalog'],
+    queryFn: () => coursesApi.listCourses(),
+  })
+  const combos = useQuery({
+    queryKey: ['staff', 'course-combos'],
+    queryFn: coursesApi.listCombos,
+    enabled: combo,
+  })
+  const options = catalog.data ?? []
   const comboRows = (combos.data ?? []).map((record) => ({ ...record,
     orderedCourses: record.courseIds.map((id) => options.find((c) => c.id === id) ?? { id, name: id }) }))
-  const filtered: Row[] = (combo ? comboRows : options).filter((row) => matchText(row.name, q) && (!status || row.status === status))
+  const filtered: Row[] = (combo ? comboRows : options).filter((row) => matchText(row.name + ' ' + row.code, q) && (!status || row.status === status))
   const data = filtered.slice((page - 1) * 25, page * 25)
-  const save = useSave()
+  const cache = useQueryClient()
+  const save = useMutation({
+    mutationFn: (operation: () => Promise<unknown>) => operation(),
+    onSuccess: async () => {
+      await cache.invalidateQueries()
+    },
+  })
   const close = () => setItem(null)
   const open = (r: Row = {}) => {
     setError('')
     setPick('')
     save.reset()
     setItem(r)
-    setOrder(
-      Array.isArray(r.courseIds)
-        ? r.courseIds.map(String)
-        : rows(r.orderedCourses).map((c) => keyOf(c, 'courseId')),
-    )
+    setOrder(Array.isArray(r.courseIds) ? r.courseIds.map(String) : [])
   }
   const edit = Boolean(item && item.id)
   const submit = (e: React.FormEvent<HTMLFormElement>) => {
+    const form = e.currentTarget
     const f = values(e)
     if (combo && order.length < 2) {
       setError('Chọn ít nhất hai khóa khác nhau.')
       return
     }
+    const minEntryScore = f.minEntryScore ? Number(f.minEntryScore) : null
+    const passingScore = f.passingScore ? Number(f.passingScore) : null
+    if (minEntryScore != null && passingScore != null && passingScore < minEntryScore) {
+      setError('Điểm đầu ra không được thấp hơn điểm đầu vào.')
+      return
+    }
+    setError('')
+    // Giữ phiên bản tại thời điểm mở form, kể cả khi danh sách được tải lại.
+    const identity = edit ? { id: String(item?.id), version: Number(item?.version) } : {}
+    const name = f.name.trim()
+    if (!name) {
+      setError(combo ? 'Nhập tên combo.' : 'Nhập tên khóa học.')
+      return
+    }
+    const status = f.status as CourseStatus
     save.mutate(
       async () => {
         if (combo) {
-          const records = readMockCollection<CourseCombo[]>(comboKey, () => [])
-          const record = { id: String(item?.id || crypto.randomUUID()), name: f.name.trim(),
-            priceVnd: Number(f.priceVnd), status: f.status, courseIds: [...order] }
-          writeMockCollection(comboKey, [...records.filter((c) => c.id !== record.id), record])
-          return
+          return coursesApi.upsertCombo({
+            ...identity, name, status, code: f.code.trim() || undefined,
+            priceVnd: Number(f.priceVnd), courseIds: [...order],
+          })
         }
-        const original = catalog.data?.find((c) => c.id === item?.id)
         const suffix = crypto.randomUUID().slice(0, 8)
-        const file = f.image as unknown as File
-        const thumbnail = file?.size ? (await uploadMedia(file, 'COURSE')).url : original?.thumbnail ?? ''
-        await coursesApi.upsertCourse({
-          scheduleTitle: f.name.trim(), scheduleSubtitle: '', milestoneId: '', targetScoreLabel: '', level: '',
-          duration: '', description: '', highlights: [], isFeatured: false, ...original,
-          slug: original?.slug ?? (slugifyVi(f.name) || 'toeic') + '-' + suffix, code: original?.code ?? 'KH-' + suffix,
-          name: f.name, minEntryScore: Number(f.minEntryScore), passingScore: Number(f.passingScore),
-          sessionsCount: Number(f.sessionsCount), listedTuitionVnd: Number(f.listedTuitionVnd),
-          shortDescription: f.shortDescription, thumbnail, status: (f.status || 'DRAFT').toLowerCase() as CourseVisibilityStatus,
+        const image = form.elements.namedItem('image')
+        const file = image instanceof HTMLInputElement && image.files?.[0]
+        let thumbnailUrl = f.thumbnailUrl.trim()
+        if (file) {
+          thumbnailUrl = (await uploadMedia(file, 'COURSE')).url
+          // Giữ URL để có thể sửa và gửi lại form mà không tải trùng tệp.
+          const url = form.elements.namedItem('thumbnailUrl')
+          if (url instanceof HTMLInputElement) url.value = thumbnailUrl
+          image.value = ''
+        }
+        return coursesApi.upsertCourse({
+          ...identity, name, status, thumbnailUrl, minEntryScore, passingScore,
+          slug: f.slug.trim() || (slugifyVi(name).slice(0, 150).replace(/-+$/, '') || 'toeic') + '-' + suffix,
+          code: f.code.trim() || 'KH-' + suffix,
+          scheduleTitle: f.scheduleTitle.trim() || (edit ? '' : name),
+          scheduleSubtitle: f.scheduleSubtitle,
+          targetScoreLabel: f.targetScoreLabel,
+          levelLabel: f.levelLabel,
+          durationLabel: f.durationLabel,
+          sessionsCount: Number(f.sessionsCount),
+          listedTuitionVnd: Number(f.listedTuitionVnd),
+          shortDescription: f.shortDescription,
+          description: f.description,
+          highlights: f.highlights.split(/\r?\n/).map((line) => line.trim()).filter(Boolean),
+          isFeatured: f.isFeatured === 'on',
+          displayOrder: Number(f.displayOrder),
         })
       },
-      { onSuccess: close },
+      {
+        onSuccess: close,
+        onError: () => { void (combo ? combos : catalog).refetch() },
+      },
     )
   }
   const move = (idx: number, by: number) => {
@@ -119,7 +156,7 @@ export function CoursesPage() {
         }
         actions={
           <>
-            <button className="primary staff-action-shine" disabled={!can('courses.create')} onClick={() => open()}>
+            <button className="primary staff-action-shine" disabled={!can('courses.create') || (combo && !catalog.data)} onClick={() => open()}>
               + Thêm {combo ? 'combo' : 'khóa học'}
             </button>
           </>
@@ -160,7 +197,7 @@ export function CoursesPage() {
             'Tất cả',
           )}
         </div>
-        {feedback(catalog, combos)}
+        {combo ? feedback(catalog, combos) : feedback(catalog)}
         {table(
           combo
             ? [
@@ -200,7 +237,7 @@ export function CoursesPage() {
                     ]),
                 translated(text(r, 'status'), states),
                 <button key="edit"
-                  disabled={!can('courses.update')}
+                  disabled={!can('courses.update') || (combo && !catalog.data)}
                   onClick={() => open(r)}
                 >
                   Sửa
@@ -226,14 +263,18 @@ export function CoursesPage() {
           <form onSubmit={submit}>
             <div className="wf-grid course-form">
               {field(combo ? 'Tên combo' : 'Tên khóa học', 'name', item.name, 'text', true, {
-                readOnly: edit && !combo,
+                maxLength: combo ? 200 : 180,
+              })}
+              {field(combo ? 'Mã combo' : 'Mã khóa học', 'code', item.code, 'text', edit, {
+                maxLength: combo ? 60 : 40,
+                placeholder: 'Tự tạo nếu bỏ trống',
               })}
               {combo ? (
                 <>
                   {field('Học phí combo (VNĐ)', 'priceVnd', item.priceVnd, 'number', true, {
                     min: 0,
                   })}
-                  {formSelect('Trạng thái', 'status', states, text(item, 'status') || 'ACTIVE')}
+                  {formSelect('Trạng thái', 'status', states, text(item, 'status') || 'ACTIVE', true)}
                   <div className="wf-wide combo-sequence">
                     {select(
                       'Chọn khóa',
@@ -294,13 +335,12 @@ export function CoursesPage() {
                     'minEntryScore',
                     item.minEntryScore,
                     'number',
-                    true,
-                    { min: 0, max: 990, readOnly: edit },
+                    false,
+                    { min: 0, max: 990 },
                   )}
-                  {field('Điểm đầu ra', 'passingScore', item.passingScore, 'number', true, {
-                    min: 0,
+                  {field('Điểm đầu ra', 'passingScore', item.passingScore, 'number', false, {
+                    min: 10,
                     max: 990,
-                    readOnly: edit,
                   })}
                   {field('Tổng số buổi', 'sessionsCount', item.sessionsCount, 'number', true, {
                     min: 1,
@@ -310,10 +350,16 @@ export function CoursesPage() {
                     'listedTuitionVnd',
                     item.listedTuitionVnd,
                     'number',
-                    false,
+                    true,
                     { min: 0 },
                   )}
-                  {edit && formSelect('Trạng thái', 'status', states, text(item, 'status'))}
+                  {formSelect('Trạng thái', 'status', states, text(item, 'status') || 'DRAFT', true)}
+                  {field('Đường dẫn (slug)', 'slug', item.slug, 'text', edit, {
+                    maxLength: 160,
+                    pattern: '[a-z0-9]+(-[a-z0-9]+)*',
+                    title: 'Dùng chữ thường, số và dấu gạch ngang giữa các từ',
+                    placeholder: 'Tự tạo theo tên khóa học',
+                  })}
                   <label className="wf-field wf-wide">
                     Mô tả tóm tắt
                     <textarea
@@ -322,9 +368,32 @@ export function CoursesPage() {
                     />
                   </label>
                   <label className="wf-field wf-wide upload-field">
-                    Ảnh đại diện khóa học
+                    Ảnh đại diện khóa học (chọn tệp để thay ảnh hiện tại)
                     <input name="image" type="file" accept="image/png,image/jpeg,image/webp,image/gif" />
                   </label>
+                  {field('Đường dẫn ảnh', 'thumbnailUrl', item.thumbnailUrl)}
+                  {field('Thứ tự hiển thị', 'displayOrder', item.displayOrder ?? 1, 'number', true, { min: 0 })}
+                  <label className="wf-wide">
+                    <input type="checkbox" name="isFeatured" defaultChecked={Boolean(item.isFeatured)} /> Khóa học nổi bật
+                  </label>
+                  <details className="wf-wide">
+                    <summary>Thông tin lịch học và giới thiệu khóa học</summary>
+                    <div className="wf-grid course-form">
+                      {field('Tiêu đề lịch học', 'scheduleTitle', item.scheduleTitle, 'text', false, { maxLength: 180 })}
+                      {field('Phụ đề lịch học', 'scheduleSubtitle', item.scheduleSubtitle, 'text', false, { maxLength: 240 })}
+                      {field('Mục tiêu điểm', 'targetScoreLabel', item.targetScoreLabel, 'text', false, { maxLength: 120 })}
+                      {field('Trình độ', 'levelLabel', item.levelLabel, 'text', false, { maxLength: 120 })}
+                      {field('Thời lượng', 'durationLabel', item.durationLabel, 'text', false, { maxLength: 80 })}
+                      <label className="wf-field wf-wide">
+                        Mô tả chi tiết
+                        <textarea name="description" defaultValue={text(item, 'description')} />
+                      </label>
+                      <label className="wf-field wf-wide">
+                        Điểm nổi bật (mỗi dòng một ý)
+                        <textarea name="highlights" defaultValue={Array.isArray(item.highlights) ? item.highlights.join('\n') : ''} />
+                      </label>
+                    </div>
+                  </details>
                 </>
               )}
             </div>

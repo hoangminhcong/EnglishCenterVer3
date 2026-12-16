@@ -33,8 +33,8 @@ export interface ScoreConversionTableVersion {
   id: string
   versionCode: string
   title: string
-  scaleVersionId: string
-  verifiedSourceUrlOrCitation: string
+  scaleVersionId?: string
+  verifiedSourceUrlOrCitation?: string
   effectiveFrom: string
   status: ConfigVersionStatus
   rows: VerifiedConversionRow[]

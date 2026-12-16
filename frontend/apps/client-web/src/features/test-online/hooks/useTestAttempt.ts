@@ -17,7 +17,7 @@ export function useTestAttemptSession(attemptId: string) {
     if (!attemptId) return null
     const attempt = await attemptApi.getAttemptById(attemptId)
     if (!attempt) return null
-    const test = await testApi.getTestById(attempt.testId)
+    const test = await testApi.getTestById(attempt.testId, attempt.testVersionId)
     if (!test) return null
     return { attempt, test }
   }, [attemptId])
@@ -35,7 +35,7 @@ export function useTestAttemptResult(attemptId: string) {
     if (!attemptId) return null
     const result = await attemptApi.getAttemptResult(attemptId)
     if (!result) return null
-    const test = await testApi.getTestById(result.testId)
+    const test = await testApi.getTestById(result.testId, result.testVersionId)
     const attempt = await attemptApi.getAttemptById(attemptId)
     return { result, test, attempt }
   }, [attemptId])

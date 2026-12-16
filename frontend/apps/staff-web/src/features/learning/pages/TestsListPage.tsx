@@ -25,13 +25,9 @@ import { useStaffAuth } from '@/features/auth/hooks/useStaffAuth'
 import {
   countTestQuestions,
   testAuthoringApi,
-  validateTestBeforePublish,
 } from '@/features/learning/api/testAuthoringApi'
 import { TestPreviewModal } from '@/features/learning/components/TestPreviewModal'
-import type {
-  AuthoringTestStatus,
-  ManagedToeicTestRecord,
-} from '@/features/learning/types/testAuthoring.types'
+import type { AuthoringTestStatus } from '@/features/learning/types/testAuthoring.types'
 import { hasPermission } from '@/services/permissions/permissions.config'
 import { ActionGuard } from '@/app/guards/ActionGuard'
 import { PageHeader } from '@/shared/components/PageHeader'
@@ -63,7 +59,7 @@ export function TestsListPage() {
   const [statusFilter, setStatusFilter] = useState<'ALL' | AuthoringTestStatus>('ALL')
   const [collectionFilter, setCollectionFilter] = useState('ALL')
   const [page, setPage] = useState(1)
-  const [previewTarget, setPreviewTarget] = useState<ManagedToeicTestRecord | null>(null)
+  const [previewTestId, setPreviewTestId] = useState<string | null>(null)
   const [createOpen, setCreateOpen] = useState(false)
   const [createError, setCreateError] = useState<string | null>(null)
 
@@ -72,6 +68,12 @@ export function TestsListPage() {
   const { data: tests = [], isLoading, error, refetch } = useQuery({
     queryKey: ['staff', 'learning', 'tests'],
     queryFn: () => testAuthoringApi.listTests(),
+  })
+
+  const { data: previewTarget = null } = useQuery({
+    queryKey: ['staff', 'learning', 'test', previewTestId],
+    queryFn: () => testAuthoringApi.getTestById(previewTestId!),
+    enabled: Boolean(previewTestId),
   })
 
   const createMutation = useMutation({
@@ -114,7 +116,7 @@ export function TestsListPage() {
     mutationFn: ({ id, status }: { id: string; status: AuthoringTestStatus }) =>
       testAuthoringApi.setTestStatus(id, status),
     onSuccess: (saved) => {
-      queryClient.setQueryData(['staff', 'learning', 'test', saved.id], saved)
+      void queryClient.invalidateQueries({ queryKey: ['staff', 'learning', 'test', saved.id] })
       void queryClient.invalidateQueries({ queryKey: ['staff', 'learning', 'tests'] })
       notify({
         tone: 'success',
@@ -262,8 +264,8 @@ export function TestsListPage() {
               </DataTableHead>
               <tbody>
                 {paginated.items.map((test) => {
-                  const qCount = countTestQuestions(test.parts)
-                  const check = validateTestBeforePublish(test, tests)
+                  const qCount = test.totalQuestions ?? countTestQuestions(test.parts)
+                  const errorCount = test.validationErrorCount ?? 0
                   const st = STATUS_BADGE[test.status]
                   return (
                     <DataTableRow key={test.id}>
@@ -278,8 +280,8 @@ export function TestsListPage() {
                           <p className="text-xs font-bold text-[#243B53]">
                             {qCount} câu đang áp dụng
                           </p>
-                          {check.errors.length > 0 ? (
-                            <Badge tone="danger">{check.errors.length} lỗi chặn xuất bản</Badge>
+                          {errorCount > 0 ? (
+                            <Badge tone="danger">{errorCount} lỗi chặn xuất bản</Badge>
                           ) : (
                             <Badge tone="success">Đạt chuẩn xuất bản</Badge>
                           )}
@@ -296,7 +298,7 @@ export function TestsListPage() {
                           <Button
                             size="sm"
                             variant="ghost"
-                            onClick={() => setPreviewTarget(test)}
+                            onClick={() => setPreviewTestId(test.id)}
                           >
                             <Eye className="h-3.5 w-3.5" />
                             <span>Xem thử</span>
@@ -419,9 +421,9 @@ export function TestsListPage() {
       </Modal>
 
       <TestPreviewModal
-        open={Boolean(previewTarget)}
+        open={Boolean(previewTestId && previewTarget)}
         test={previewTarget}
-        onClose={() => setPreviewTarget(null)}
+        onClose={() => setPreviewTestId(null)}
       />
     </ThemedSection>
   )

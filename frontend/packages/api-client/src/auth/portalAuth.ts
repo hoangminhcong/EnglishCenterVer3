@@ -1,5 +1,5 @@
 import type { AuthSessionResponse, PortalType } from '@english-center/contracts'
-import { createApiClient, type HttpMethod } from '../client/createApiClient'
+import { createApiClient, type HttpMethod, type RequestOptions } from '../client/createApiClient'
 import { ApiClientError } from '../errors/apiError'
 import { createSessionRefresher } from './refreshSession'
 
@@ -62,11 +62,14 @@ export function createPortalAuth(baseUrl: string, portal: PortalType, expired: (
     return next
   }
 
-  async function authorized<T>(method: HttpMethod, path: string, body?: unknown): Promise<T> {
+  async function authorized<T>(method: HttpMethod, path: string, body?: unknown,
+    options?: Pick<RequestOptions, 'params' | 'headers'>): Promise<T> {
     if (!access) await refresh()
     const started = epoch
     const token = access
-    const send = () => http.request<T>(method, path, { body, headers: { Authorization: 'Bearer ' + access } })
+    const send = () => http.request<T>(method, path, {
+      body, params: options?.params, headers: { ...options?.headers, Authorization: 'Bearer ' + access },
+    })
     try {
       return await send()
     } catch (error) {

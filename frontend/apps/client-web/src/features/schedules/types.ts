@@ -51,6 +51,14 @@ export interface ScheduleReference {
   timeLabel: string
 }
 
+export interface ScheduleSlotDto {
+  scheduleId: string
+  label: string
+  studyDays: string
+  startTime: string
+  endTime: string
+}
+
 export interface ScheduleFilterParams {
   branchId: string
   month: number
@@ -59,11 +67,12 @@ export interface ScheduleFilterParams {
 }
 
 export interface ScheduleConsultationPayload {
-  scheduleId: string
   fullName: string
   phone: string
   email?: string
+  courseId?: string
   courseName: string
+  branchId?: string
   branchName: string
   note?: string
 }

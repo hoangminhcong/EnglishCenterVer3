@@ -3,20 +3,22 @@ import { useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { ThemedSection } from '@/shared/components/ThemedSection'
-import { useResource, useSave, localWorkflow, rows, keyOf, text } from '@/services/api/workflow'
+import { keyOf, text } from '@/services/api/workflowData'
+import { trainingApi } from '@/features/training/api/trainingApi'
+import { useTrainingQuery, useTrainingSave } from '@/features/training/hooks/useTraining'
 import { feedback, tabs, table } from '@/shared/workflow'
-import { localDate, teacherPath } from '../api/teacherWorkflow'
+import { getTodayIsoInVietnam } from '@english-center/utils'
 import { TeacherMonthPicker } from './TeacherMonthPicker'
 import './TeacherPortal.css'
 export function TeacherSchedulePage() {
   const { can } = useStaffAuth()
-  const [month, setMonth] = useState(localDate().slice(0, 7)),
+  const today = getTodayIsoInVietnam()
+  const [month, setMonth] = useState(today.slice(0, 7)),
     [tab, setTab] = useState('MINE'),
     [year, number] = month.split('-').map(Number)
-  const schedule = useResource(teacherPath + 'schedule', { year, month: number, tab }, !!number),
-    save = useSave()
-  const records = rows(schedule.data, tab === 'MINE' ? 'sessions' : 'classes'),
-    list = records.length ? records : rows(schedule.data)
+  const schedule = useTrainingQuery(['schedule', tab, month],
+    () => trainingApi.schedule({ year, month: number, tab }), !!number),
+    save = useTrainingSave()
   const offset = (new Date(year, number - 1, 1).getDay() + 6) % 7,
     days = new Date(year, number, 0).getDate()
   const trailingDays = (7 - ((offset + days) % 7)) % 7
@@ -59,17 +61,17 @@ export function TeacherSchedulePage() {
               {Array.from({ length: days }, (_, i) => {
                 const date = month + '-' + String(i + 1).padStart(2, '0')
                 return (
-                  <div key={date} aria-current={date === localDate() ? 'date' : undefined}>
+                  <div key={date} aria-current={date === today ? 'date' : undefined}>
                     <b>{i + 1}</b>
-                    {list
+                    {(schedule.data?.sessions ?? [])
                       .filter((r) => text(r, 'date', 'startsAt').slice(0, 10) === date)
                       .map((r, j) => (
                         <small key={keyOf(r, 'sessionId') || j}>
-                          <strong>{text(r, 'time', 'schedule')}</strong>
+                          <strong>{text(r, 'time', 'scheduleLabel', 'schedule')}</strong>
                           <br />
                           {text(r, 'classCode', 'code')}
                           <br />
-                          {text(r, 'room')}
+                          {text(r, 'roomLabel', 'room')}
                         </small>
                       ))}
                   </div>
@@ -89,16 +91,15 @@ export function TeacherSchedulePage() {
               { label: 'Ngày khai giảng', tone: 'support' },
               { label: 'Nộp đơn', tone: 'status' },
             ],
-            list.map((r) => {
-              const id = keyOf(r, 'classId'),
-                status = text(r, 'requestStatus', 'applicationStatus')
+            (schedule.data?.classes ?? []).map((r) => {
+              const id = r.classId, status = r.requestStatus
               return {
                 key: id,
                 cells: [
-                  text(r, 'courseName', 'course'),
-                  text(r, 'branch', 'branchName'),
-                  text(r, 'schedule', 'shift'),
-                  text(r, 'startDate', 'startsOn'),
+                  r.classCode + ' · ' + r.courseName,
+                  r.branchName,
+                  r.scheduleLabel,
+                  r.startDate,
                   status === 'PENDING' ? (
                     'Đang chờ duyệt'
                   ) : status === 'APPROVED' ? (
@@ -110,13 +111,9 @@ export function TeacherSchedulePage() {
                       type="button"
                       className="section-row-action"
                       disabled={
-                        !can('teacher.schedule.request') || save.isPending || r.canApply === false
+                        !can('teacher.schedule.request') || save.isPending || !r.canApply
                       }
-                      onClick={() =>
-                        save.mutate(() =>
-                          localWorkflow.post(teacherPath + 'teaching-requests', { classId: id }),
-                        )
-                      }
+                      onClick={() => save.mutate(() => trainingApi.apply(id))}
                     >
                       Nộp đơn
                     </button>

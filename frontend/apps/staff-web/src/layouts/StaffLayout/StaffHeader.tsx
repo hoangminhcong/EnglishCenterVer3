@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { localWorkflow, rows } from '@/services/api/workflow'
+import { rows } from '@/services/api/workflowData'
+import { salesApi } from '@/features/sales/services/salesApi'
+import { trainingApi } from '@/features/training/api/trainingApi'
 import { localDate } from '@/features/teacher/api/teacherWorkflow'
 import { useQuery } from '@tanstack/react-query'
 import {
@@ -87,46 +89,23 @@ export function StaffHeader({
     queryFn: async (): Promise<HeaderNotificationItem[]> => {
       if (!session) return []
       const items: HeaderNotificationItem[] = []
-      async function reminder(
-        path: string,
-        to: string,
-        label: string,
-        params = {},
-        key = 'items',
-        filter = (_r: Record<string, unknown>) => true,
-      ) {
-        const result = path === '/staff/learning/tests'
-          ? { items: await (await import('@/features/learning/api/testAuthoringApi')).testAuthoringApi.listTests() }
-          : await localWorkflow.get(path, params)
-        const count = rows(result, key).filter(filter).length
-        if (count) items.push({ id: to, title: count + ' ' + label, to })
-      }
       if (session.role === 'ADMIN' && hasPermission(session, 'tests.view')) {
-        await reminder(
-          '/staff/learning/tests',
-          '/learning/tests',
-          'đề thi đang ở bản nháp',
-          {},
-          'items',
-          (r) => String(r.status).toLowerCase() === 'draft',
-        )
+        const tests = await (await import('@/features/learning/api/testAuthoringApi')).testAuthoringApi.listTests()
+        const count = rows({ items: tests }, 'items').filter((r) => String(r.status).toLowerCase() === 'draft').length
+        if (count) items.push({ id: '/learning/tests', title: count + ' đề thi đang ở bản nháp', to: '/learning/tests' })
       }
-      if (session.role === 'SALES' && hasPermission(session, 'sales.dashboard.view')) {
-        await reminder('/staff/sales/leads', '/sales/dashboard', 'khách hàng từ web chờ tư vấn', {
-          bucket: 'WEB_UNASSIGNED',
-        })
+      if (session.role === 'SALES' && hasPermission(session, 'sales.leads.view')) {
+        const { total } = await salesApi.leads({ bucket: 'WEB_UNASSIGNED', pageSize: 1 })
+        if (total) items.push({ id: 'web-leads', to: '/sales/dashboard', title: total + ' khách hàng từ web chờ tư vấn' })
       }
-      if (session.role === 'ACADEMIC' && hasPermission(session, 'students.view')) {
-        await reminder('/staff/academic/placement-queue', '/academic/students', 'hồ sơ chờ xếp lớp')
+      if (session.role === 'ACADEMIC' && hasPermission(session, 'class-placement.view')) {
+        const { total } = await trainingApi.placementQueue({ pageSize: 1 })
+        if (total) items.push({ id: '/academic/students', to: '/academic/students', title: total + ' hồ sơ chờ xếp lớp' })
       }
       if (session.role === 'TEACHER' && hasPermission(session, 'teacher.dashboard.view')) {
-        await reminder(
-          '/staff/teacher/dashboard',
-          '/teacher/dashboard',
-          'buổi dạy hôm nay',
-          { today: localDate() },
-          'todaySessions',
-        )
+        const dashboard = await trainingApi.teacherDashboard(localDate())
+        const count = dashboard.todaySessions.length
+        if (count) items.push({ id: '/teacher/dashboard', to: '/teacher/dashboard', title: count + ' buổi dạy hôm nay' })
       }
       return items
     },

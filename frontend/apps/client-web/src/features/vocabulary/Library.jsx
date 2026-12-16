@@ -3,7 +3,7 @@ import { ArrowRight, BookOpen, Pencil, Plus, Sprout, Trash2, Trophy, X, Zap } fr
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { getTodayIsoInVietnam, shiftIsoYmd } from "@english-center/utils";
 import { useGarden } from "./gardenContext";
-import { lookupReadings } from "./dictionary";
+import { lookupWordMeta } from "./dictionary";
 import { example } from "./learning";
 import Study from "./Study";
 import ImageScan from "./ImageScan";
@@ -17,20 +17,20 @@ import "./style.css";
 function usePronunciations(rows) {
   const [known, setKnown] = useState(() => new Map());
   const missing = new Set(rows.map(w => w.en.trim()).filter(en => en && !known.has(en)));
-  const batch = JSON.stringify([...missing].slice(0, 500));
+  const batch = JSON.stringify([...missing].slice(0, 100));
   useEffect(() => {
     const words = JSON.parse(batch);
     if (!words.length) return;
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
-        const found = await lookupReadings(words);
+        const found = await lookupWordMeta(words);
         if (!controller.signal.aborted)
           setKnown(prev => new Map([...prev, ...Object.entries(found)]));
       } catch {
         // The learner can still enter a reading manually.
       }
-    }, 300);
+    }, 350);
     return () => {
       clearTimeout(timer);
       controller.abort();
@@ -92,11 +92,21 @@ function Creator({ type, course, pot, initialTitle, existing = [], close, create
     setBusy(true);
     error("");
     const title = new FormData(e.target).get("title");
+    const preparedRows = wordForm
+      ? rows.map(w => {
+          const meta = pronunciations.get(w.en.trim());
+          return {
+            ...w,
+            ipa: w.ipa ?? meta?.ipa ?? "",
+            pos: w.pos?.trim() ? w.pos : (meta?.pos ?? ""),
+          };
+        })
+      : rows;
     try {
       const id = append
-        ? await garden.appendWords(pot.id, rows)
+        ? await garden.appendWords(pot.id, preparedRows)
         : wordForm
-          ? await garden.createPot(course.id, title, rows)
+          ? await garden.createPot(course.id, title, preparedRows)
           : await garden.createCourse(title);
       created(id);
     } catch (ex) {
@@ -208,8 +218,8 @@ function Creator({ type, course, pot, initialTitle, existing = [], close, create
                         Phiên âm (IPA)
                         <input
                           aria-label={"IPA " + (i + 1)}
-                          value={word.ipa ?? pronunciations.get(word.en.trim()) ?? ""}
-                          placeholder={pronunciations.get(word.en.trim()) === ""
+                          value={word.ipa ?? pronunciations.get(word.en.trim())?.ipa ?? ""}
+                          placeholder={pronunciations.get(word.en.trim())?.ipa === ""
                             ? "Chưa có trong từ điển"
                             : "Tự điền theo từ tiếng Anh"}
                           maxLength={180}
@@ -313,12 +323,12 @@ export default function Library({ account }) {
     [now, setNow] = useState(Date.now),
     [imported, setImported] = useState(null),
     [error, setError] = useState("");
-  const courseId = Number(path[1]),
-    potId = Number(path[3]),
+  const courseId = path[1] || "",
+    potId = path[3] || "",
     mode = path[4];
   const courses = library?.courses;
-  const course = courses?.find((x) => x.id === courseId),
-    pot = course?.pots.find((p) => p.id === potId);
+  const course = courses?.find((x) => String(x.id) === String(courseId)),
+    pot = course?.pots.find((p) => String(p.id) === String(potId));
   useEffect(() => {
     const refreshClock = () => setNow(Date.now());
     const deadlines = (courses || []).flatMap((c) =>

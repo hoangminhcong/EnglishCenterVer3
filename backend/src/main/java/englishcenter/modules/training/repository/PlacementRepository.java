@@ -1,0 +1,363 @@
+package englishcenter.modules.training.repository;
+
+import java.time.LocalDate;
+import java.util.HashMap;
+import java.util.Optional;
+import java.util.UUID;
+
+import englishcenter.common.pagination.PageQuery;
+import englishcenter.common.pagination.PaginationMeta;
+import englishcenter.modules.training.dto.PlacementDtos.*;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Sort;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+@Repository
+public class PlacementRepository {
+    private static final String STUDENT_SELECT = """
+            SELECT e.id AS enrollment_id, e.student_id,
+                   COALESCE(NULLIF(sp.student_code,''), NULLIF(l.student_code,''), '') AS student_code,
+                   COALESCE(NULLIF(sp.full_name,''), NULLIF(l.full_name,''), '') AS full_name,
+                   COALESCE(NULLIF(sp.phone,''), NULLIF(l.phone,''), '') AS phone,
+                   COALESCE(NULLIF(sp.email,''), NULLIF(l.email,''), '') AS email,
+                   e.class_id, c.class_code, e.course_id, k.name AS course_name,
+                   e.branch_id, b.name AS branch_name, e.academic_status,
+                   e.commitment_status AS commitment,
+                   (:canTransfer AND e.registration_status='ENROLLED' AND e.academic_status='STUDYING') AS can_reassign,
+                   e.version
+            FROM enrollments e
+            JOIN classes c ON c.id=e.class_id
+            JOIN courses k ON k.id=e.course_id
+            JOIN branches b ON b.id=e.branch_id
+            LEFT JOIN student_profiles sp ON sp.id=e.student_id
+            LEFT JOIN leads l ON l.id=e.lead_id
+            """;
+
+    private static final String QUEUE_SELECT = """
+            SELECT pq.id AS queue_id, pq.enrollment_id, pq.source_request_id AS request_id,
+                   req.version AS request_version, COALESCE(pq.student_id, e.student_id) AS student_id,
+                   COALESCE(NULLIF(sp.full_name,''), NULLIF(l.full_name,''), '') AS full_name,
+                   COALESCE(NULLIF(sp.phone,''), NULLIF(l.phone,''), '') AS phone,
+                   COALESCE(NULLIF(sp.email,''), NULLIF(l.email,''), '') AS email,
+                   pq.queue_type, to_jsonb(req)->>'resume_mode' AS resume_mode,
+                   pq.target_course_id, tk.name AS target_course_name,
+                   pb.name AS previous_branch, pq.desired_branch_id, db.name AS desired_branch_name,
+                   slot_ref.schedule_id,
+                   COALESCE(ds.label, NULLIF(concat_ws(' · ', req.desired_schedule_days, req.desired_shift), ''))
+                       AS schedule_label,
+                   pq.commitment_status AS commitment,
+                   (:canApprove AND pq.queue_type='HOLD' AND pq.source_request_id IS NOT NULL
+                    AND req.status='PENDING') AS can_approve,
+                   (:canPlace AND pq.queue_type<>'HOLD') AS can_place,
+                   pq.version
+            FROM placement_queue pq
+            JOIN enrollments e ON e.id=pq.enrollment_id
+            JOIN courses tk ON tk.id=pq.target_course_id
+            JOIN branches pb ON pb.id=e.branch_id
+            LEFT JOIN branches db ON db.id=pq.desired_branch_id
+            LEFT JOIN student_profiles sp ON sp.id=COALESCE(pq.student_id, e.student_id)
+            LEFT JOIN leads l ON l.id=e.lead_id
+            LEFT JOIN student_academic_requests req ON req.id=pq.source_request_id
+            CROSS JOIN LATERAL (
+                SELECT CASE
+                    WHEN req.desired_schedule_days IS NOT NULL AND req.desired_shift IS NOT NULL
+                        THEN replace(req.desired_schedule_days,'-','') || '-' || replace(req.desired_shift,'h','')
+                    WHEN req.desired_schedule_days IS NOT NULL
+                        THEN replace(req.desired_schedule_days,'-','')
+                    WHEN req.desired_shift IS NOT NULL
+                        THEN replace(req.desired_shift,'h',':00')
+                    END AS schedule_id
+            ) slot_ref
+            LEFT JOIN schedule_slots ds ON ds.id=slot_ref.schedule_id
+            """;
+
+    private final JdbcClient jdbc;
+
+    public PlacementRepository(JdbcClient jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    public record QueueState(UUID queueId, UUID enrollmentId, UUID requestId, UUID studentId, UUID leadId,
+            UUID fromClassId, UUID sourceCourseId, UUID targetCourseId, String queueType, String resumeMode,
+            String commitment, String status, String kind, UUID comboId, UUID ownerSaleUserId,
+            int offerVersionSnapshot, String sourceRegistrationStatus, String sourceAcademicStatus,
+            String fullName, String email, int version) {}
+
+    public record EnrollmentState(UUID enrollmentId, UUID studentId, UUID leadId, UUID classId, UUID courseId,
+            UUID branchId, String registrationStatus, String academicStatus, String commitment,
+            String fullName, String email, int version) {}
+
+    public record HoldRequestState(UUID requestId, UUID enrollmentId, UUID studentId, String requestType,
+            String status, int version, String enrollmentRegistrationStatus, String enrollmentAcademicStatus,
+            String enrollmentCommitment) {}
+
+    public record TargetClass(UUID classId, String classCode, UUID courseId, String courseName,
+            long listedTuitionVnd, UUID branchId, String branch, String schedule, String teacher,
+            int occupancy, int capacity, boolean recruiting) {}
+
+    public StudentPage students(StudentFilter filter, PageQuery page, boolean canTransfer) {
+        var args = new HashMap<String, Object>();
+        args.put("canTransfer", canTransfer);
+        String where = " WHERE e.registration_status='ENROLLED'";
+        if (filter.status() != null) {
+            where += " AND e.academic_status=:status";
+            args.put("status", filter.status().name());
+        } else {
+            where += " AND e.academic_status IN ('STUDYING','ON_HOLD','STOPPED')";
+        }
+        if (filter.branchId() != null) {
+            where += " AND e.branch_id=:branch";
+            args.put("branch", filter.branchId());
+        }
+        if (filter.q() != null && !filter.q().isBlank()) {
+            where += """
+                     AND strpos(lower(concat_ws(' ', sp.full_name, l.full_name, sp.phone, l.phone,
+                                                sp.email, l.email, sp.student_code, l.student_code,
+                                                c.class_code, k.name)), lower(:q))>0
+                    """;
+            args.put("q", filter.q().strip());
+        }
+        long total = jdbc.sql("""
+                SELECT count(*) FROM enrollments e
+                JOIN classes c ON c.id=e.class_id JOIN courses k ON k.id=e.course_id
+                LEFT JOIN student_profiles sp ON sp.id=e.student_id LEFT JOIN leads l ON l.id=e.lead_id
+                """ + where).params(args).query(Long.class).single();
+        var request = page.toPageRequest(Sort.by(Sort.Order.desc("registered_at"), Sort.Order.desc("created_at"),
+                Sort.Order.asc("id")));
+        var items = jdbc.sql(STUDENT_SELECT + where
+                + " ORDER BY e.registered_at DESC, e.created_at DESC, e.id LIMIT :size OFFSET :offset")
+                .params(args).param("size", request.getPageSize()).param("offset", request.getOffset())
+                .query(StudentEnrollment.class).list();
+        return new StudentPage(items, total, PaginationMeta.from(new PageImpl<>(items, request, total)));
+    }
+
+    public Optional<StudentEnrollment> findStudentEnrollment(UUID enrollmentId, boolean canTransfer) {
+        return jdbc.sql(STUDENT_SELECT + " WHERE e.id=:id")
+                .param("canTransfer", canTransfer).param("id", enrollmentId)
+                .query(StudentEnrollment.class).optional();
+    }
+
+    public QueuePage queue(QueueFilter filter, PageQuery page, boolean canApprove, boolean canPlace) {
+        var args = new HashMap<String, Object>();
+        args.put("canApprove", canApprove);
+        args.put("canPlace", canPlace);
+        String where = " WHERE pq.status='WAITING'";
+        if (filter.branchId() != null) {
+            where += " AND pq.desired_branch_id=:branch";
+            args.put("branch", filter.branchId());
+        }
+        if (filter.commitment() != null) {
+            where += " AND pq.commitment_status=:commitment";
+            args.put("commitment", filter.commitment().name());
+        }
+        if (filter.q() != null && !filter.q().isBlank()) {
+            where += """
+                     AND strpos(lower(concat_ws(' ', sp.full_name, l.full_name, sp.phone, l.phone,
+                                                sp.email, l.email, tk.name)), lower(:q))>0
+                    """;
+            args.put("q", filter.q().strip());
+        }
+        long total = jdbc.sql("""
+                SELECT count(*) FROM placement_queue pq
+                JOIN enrollments e ON e.id=pq.enrollment_id JOIN courses tk ON tk.id=pq.target_course_id
+                LEFT JOIN student_profiles sp ON sp.id=COALESCE(pq.student_id, e.student_id)
+                LEFT JOIN leads l ON l.id=e.lead_id
+                """ + where).params(args).query(Long.class).single();
+        var request = page.toPageRequest(Sort.by(Sort.Order.desc("created_at"), Sort.Order.asc("id")));
+        var items = jdbc.sql(QUEUE_SELECT + where + " ORDER BY pq.created_at DESC, pq.id LIMIT :size OFFSET :offset")
+                .params(args).param("size", request.getPageSize()).param("offset", request.getOffset())
+                .query(QueueItem.class).list();
+        return new QueuePage(items, total, PaginationMeta.from(new PageImpl<>(items, request, total)));
+    }
+
+    public Optional<QueueItem> findQueueItem(UUID queueId, boolean canApprove, boolean canPlace) {
+        return jdbc.sql(QUEUE_SELECT + " WHERE pq.id=:id")
+                .param("canApprove", canApprove).param("canPlace", canPlace).param("id", queueId)
+                .query(QueueItem.class).optional();
+    }
+
+    public Optional<QueueState> loadQueueState(UUID queueId, boolean lock) {
+        return jdbc.sql("""
+                SELECT pq.id AS queue_id, pq.enrollment_id, pq.source_request_id AS request_id,
+                       COALESCE(pq.student_id, e.student_id) AS student_id, e.lead_id,
+                       e.class_id AS from_class_id, e.course_id AS source_course_id, pq.target_course_id,
+                       pq.queue_type, to_jsonb(req)->>'resume_mode' AS resume_mode,
+                       pq.commitment_status AS commitment, pq.status, e.kind, e.combo_id,
+                       e.owner_sale_user_id, e.offer_version_snapshot,
+                       e.registration_status AS source_registration_status,
+                       e.academic_status AS source_academic_status,
+                       COALESCE(NULLIF(sp.full_name,''), NULLIF(l.full_name,''), '') AS full_name,
+                       COALESCE(NULLIF(sp.email,''), NULLIF(l.email,''), '') AS email,
+                       pq.version
+                FROM placement_queue pq
+                JOIN enrollments e ON e.id=pq.enrollment_id
+                LEFT JOIN student_profiles sp ON sp.id=COALESCE(pq.student_id, e.student_id)
+                LEFT JOIN leads l ON l.id=e.lead_id
+                LEFT JOIN student_academic_requests req ON req.id=pq.source_request_id
+                WHERE pq.id=?
+                """ + (lock ? " FOR UPDATE OF pq, e" : "")).param(queueId).query(QueueState.class).optional();
+    }
+
+    public Optional<EnrollmentState> loadEnrollmentState(UUID enrollmentId, boolean lock) {
+        return jdbc.sql("""
+                SELECT e.id AS enrollment_id, e.student_id, e.lead_id, e.class_id, e.course_id, e.branch_id,
+                       e.registration_status, e.academic_status, e.commitment_status AS commitment,
+                       COALESCE(NULLIF(sp.full_name,''), NULLIF(l.full_name,''), '') AS full_name,
+                       COALESCE(NULLIF(sp.email,''), NULLIF(l.email,''), '') AS email,
+                       e.version
+                FROM enrollments e
+                LEFT JOIN student_profiles sp ON sp.id=e.student_id
+                LEFT JOIN leads l ON l.id=e.lead_id
+                WHERE e.id=?
+                """ + (lock ? " FOR UPDATE OF e" : "")).param(enrollmentId).query(EnrollmentState.class).optional();
+    }
+
+    public int updateQueueCommitment(UUID queueId, QueueCommitment commitment, int version) {
+        return jdbc.sql("""
+                UPDATE placement_queue SET commitment_status=?, version=version+1
+                WHERE id=? AND status='WAITING' AND version=?
+                """).params(commitment.name(), queueId, version).update();
+    }
+
+    public Optional<HoldRequestState> lockHoldRequest(UUID requestId) {
+        return jdbc.sql("""
+                SELECT r.id AS request_id, r.enrollment_id, COALESCE(r.student_id, e.student_id) AS student_id,
+                       r.request_type, r.status, r.version,
+                       e.registration_status AS enrollment_registration_status,
+                       e.academic_status AS enrollment_academic_status,
+                       e.commitment_status AS enrollment_commitment
+                FROM student_academic_requests r
+                JOIN enrollments e ON e.id=r.enrollment_id
+                WHERE r.id=? FOR UPDATE OF r, e
+                """).param(requestId).query(HoldRequestState.class).optional();
+    }
+
+    public Optional<String> lockQueueCommitmentByRequest(UUID requestId) {
+        return jdbc.sql("""
+                SELECT commitment_status FROM placement_queue
+                WHERE source_request_id=? AND status='WAITING' FOR UPDATE
+                """).param(requestId).query(String.class).optional();
+    }
+
+    public int approveHoldRequest(UUID requestId, UUID reviewerId, String note, int version) {
+        return jdbc.sql("""
+                UPDATE student_academic_requests
+                SET status='APPROVED', reviewed_by_user_id=?, reviewed_at=now(),
+                    resolution_note=?, version=version+1
+                WHERE id=? AND status='PENDING' AND version=?
+                """).params(reviewerId, note == null ? "" : note.strip(), requestId, version).update();
+    }
+
+    public void setEnrollmentOnHold(UUID enrollmentId, String commitment) {
+        jdbc.sql("""
+                UPDATE enrollments SET academic_status='ON_HOLD', commitment_status=?, version=version+1
+                WHERE id=?
+                """).params(commitment, enrollmentId).update();
+    }
+
+    public void resolveQueueByRequest(UUID requestId) {
+        jdbc.sql("""
+                UPDATE placement_queue SET status='RESOLVED', version=version+1
+                WHERE source_request_id=? AND status='WAITING'
+                """).param(requestId).update();
+    }
+
+    public void syncStudentHoldStatus(UUID studentId) {
+        jdbc.sql("""
+                UPDATE student_profiles SET learning_status='ON_HOLD', version=version+1
+                WHERE id=? AND NOT EXISTS (
+                    SELECT 1 FROM enrollments
+                    WHERE student_id=? AND registration_status='ENROLLED' AND academic_status='STUDYING'
+                )
+                """).params(studentId, studentId).update();
+    }
+
+    public Optional<TargetClass> targetClass(UUID classId, boolean lock) {
+        if (lock && jdbc.sql("SELECT id FROM classes WHERE id=? FOR UPDATE")
+                .param(classId).query(UUID.class).optional().isEmpty()) {
+            return Optional.empty();
+        }
+        return jdbc.sql("""
+                SELECT c.id AS class_id, c.class_code, c.course_id, k.name AS course_name,
+                       k.listed_tuition_vnd, c.branch_id, b.name AS branch, s.label AS schedule,
+                       u.full_name AS teacher,
+                       (SELECT count(*)::int FROM enrollments e
+                        WHERE e.class_id=c.id AND e.registration_status='ENROLLED') AS occupancy,
+                       c.capacity,
+                       (c.approval_status='APPROVED' AND c.recruitment_status='OPEN'
+                        AND c.status NOT IN ('completed','cancelled') AND c.teaching_status<>'COMPLETED'
+                        AND k.status='ACTIVE' AND b.is_active AND s.is_active) AS recruiting
+                FROM classes c
+                JOIN courses k ON k.id=c.course_id
+                JOIN branches b ON b.id=c.branch_id
+                JOIN schedule_slots s ON s.id=c.schedule_slot_id
+                LEFT JOIN employee_profiles t ON t.id=c.teacher_id
+                LEFT JOIN user_accounts u ON u.id=t.user_id
+                WHERE c.id=?
+                """).param(classId).query(TargetClass.class).optional();
+    }
+
+    public void completeSourceEnrollmentIfActive(UUID enrollmentId) {
+        jdbc.sql("""
+                UPDATE enrollments SET academic_status='COMPLETED', ended_at=COALESCE(ended_at, now()), version=version+1
+                WHERE id=? AND academic_status IN ('STUDYING','ON_HOLD')
+                """).param(enrollmentId).update();
+    }
+
+    public void insertPlacedEnrollment(UUID newId, QueueState queue, TargetClass target, long feeVnd, LocalDate today) {
+        jdbc.sql("""
+                INSERT INTO enrollments(id, enrollment_code, lead_id, student_id, class_id, course_id, branch_id,
+                    kind, combo_id, owner_sale_user_id, previous_enrollment_id, commitment_status,
+                    agreed_tuition_vnd, offer_version_snapshot, registration_status, academic_status, registered_at)
+                VALUES (:id,:code,:lead,:student,:classId,:course,:branch,:kind,:combo,:owner,:prev,:commitment,
+                    :fee,:offer,'ENROLLED','STUDYING',:today)
+                """).param("id", newId).param("code", "PLC-" + newId).param("lead", queue.leadId())
+                .param("student", queue.studentId()).param("classId", target.classId())
+                .param("course", queue.targetCourseId()).param("branch", target.branchId())
+                .param("kind", queue.kind()).param("combo", queue.comboId())
+                .param("owner", queue.ownerSaleUserId()).param("prev", queue.enrollmentId())
+                .param("commitment", queue.commitment()).param("fee", feeVnd)
+                .param("offer", queue.offerVersionSnapshot()).param("today", today).update();
+    }
+
+    public void resolveQueuePlacement(UUID queueId, UUID resolvedEnrollmentId) {
+        jdbc.sql("""
+                UPDATE placement_queue SET status='RESOLVED', resolved_enrollment_id=?, version=version+1
+                WHERE id=? AND status='WAITING'
+                """).params(resolvedEnrollmentId, queueId).update();
+    }
+
+    public void completeAcademicRequest(UUID requestId, UUID reviewerId) {
+        jdbc.sql("""
+                UPDATE student_academic_requests
+                SET status='COMPLETED', reviewed_by_user_id=COALESCE(reviewed_by_user_id, ?),
+                    reviewed_at=COALESCE(reviewed_at, now()), version=version+1
+                WHERE id=? AND status IN ('PENDING','APPROVED')
+                """).params(reviewerId, requestId).update();
+    }
+
+    public void syncStudentStudying(UUID studentId, UUID branchId) {
+        jdbc.sql("""
+                UPDATE student_profiles SET learning_status='STUDYING', branch_id=?, version=version+1
+                WHERE id=?
+                """).params(branchId, studentId).update();
+    }
+
+    public void transferEnrollment(UUID enrollmentId, UUID toClassId, UUID toBranchId) {
+        jdbc.sql("""
+                UPDATE enrollments SET class_id=?, branch_id=?, version=version+1
+                WHERE id=? AND registration_status='ENROLLED' AND academic_status='STUDYING'
+                """).params(toClassId, toBranchId, enrollmentId).update();
+    }
+
+    public void recordTransferHistory(UUID enrollmentId, UUID studentId, UUID courseId, UUID fromClassId,
+            UUID toClassId, String reason, UUID actorUserId) {
+        jdbc.sql("""
+                INSERT INTO class_transfer_history(enrollment_id, student_id, course_id, from_class_id,
+                    to_class_id, reason, transferred_by_user_id)
+                VALUES (?,?,?,?,?,?,?)
+                """).params(enrollmentId, studentId, courseId, fromClassId, toClassId,
+                        reason == null ? "" : reason.strip(), actorUserId).update();
+    }
+}

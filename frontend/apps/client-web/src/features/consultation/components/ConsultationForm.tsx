@@ -70,8 +70,10 @@ export default function ConsultationForm() {
     setFeedback(null)
 
     try {
+      const matchedCourse = (courses ?? []).find(
+        (c) => `${c.scheduleTitle || c.name} ${c.scheduleSubtitle ?? ''}`.trim() === values.route,
+      )
       const res = await consultationApi.submit({
-        source: 'footer-form',
         fullName: values.fullName.trim(),
         phone: values.phone.replace(/\s/g, ''),
         facebook: values.facebook.trim() || undefined,
@@ -79,6 +81,7 @@ export default function ConsultationForm() {
         purpose: values.purpose.trim(),
         currentLevel: values.level,
         targetGoal: values.goal,
+        courseId: matchedCourse?.id,
         courseName: values.route,
         preferredTime: values.time,
       })

@@ -1,7 +1,6 @@
 package englishcenter.modules.cms.service;
 
 import java.math.BigDecimal;
-import java.net.URI;
 import java.text.Normalizer;
 import java.time.Clock;
 import java.time.Instant;
@@ -18,6 +17,7 @@ import englishcenter.modules.iam.dto.AuthUserSession;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import static englishcenter.common.validation.WebUrls.url;
 import static englishcenter.modules.cms.service.CmsAccess.requireAny;
 import static org.springframework.http.HttpStatus.*;
 
@@ -30,6 +30,34 @@ public class CmsService {
     public CmsService(CmsRepository cms, Clock clock) {
         this.cms = cms;
         this.clock = clock;
+    }
+
+    public CenterInfoSettings publicCenter() {
+        var row = cms.center(false).orElseThrow(CmsService::missing);
+        return new CenterInfoSettings(row.name(), row.slogan(), row.intro(), row.hotline(), row.email(), row.address(),
+                row.workingHours(), row.socialLinks(), row.copyrightText(), row.updatedAt(), null);
+    }
+
+    public List<BranchRecord> publicBranches(String scope) {
+        return cms.publicBranches(scope);
+    }
+
+    public List<NewsRecord> publishedNews() {
+        return cms.publishedNews(LocalDate.now(clock));
+    }
+
+    public NewsRecord publishedNews(String key) {
+        return cms.publishedNews(key, LocalDate.now(clock)).orElseThrow(CmsService::missing);
+    }
+
+    public List<AchievementRecord> publishedAchievements() {
+        return cms.publishedAchievements(LocalDate.now(clock)).stream().map(row -> {
+            if (!row.anonymizeName()) return row;
+            // Slug cũ và ảnh chứng chỉ cũng có thể chứa tên thật.
+            return new AchievementRecord(row.id(), "toeic-" + row.id(), "Học viên ẩn danh", true,
+                    row.courseId(), row.courseName(), row.examYear(), row.listeningScore(), row.readingScore(),
+                    row.totalScore(), "", row.shareQuote(), true, row.status(), row.publishedDate(), row.updatedAt());
+        }).toList();
     }
 
     public List<BranchRecord> branches(AuthUserSession user) {
@@ -150,22 +178,6 @@ public class CmsService {
                 throw new ApiException(BAD_REQUEST, "Khối nội dung bị trùng mã hoặc thiếu dữ liệu.");
             }
         }
-    }
-
-    private static String url(String raw, boolean allowLocal) {
-        String value = clean(raw);
-        if (value.isEmpty()) return "";
-        try {
-            URI uri = URI.create(value);
-            if (allowLocal && value.startsWith("/") && !value.startsWith("//")) return value;
-            if (uri.getHost() != null && uri.getUserInfo() == null
-                    && ("https".equalsIgnoreCase(uri.getScheme()) || "http".equalsIgnoreCase(uri.getScheme()))) {
-                return value;
-            }
-        } catch (IllegalArgumentException ignored) {
-            // Return a validation message without exposing the submitted URL.
-        }
-        throw new ApiException(BAD_REQUEST, "Đường dẫn không hợp lệ. Vui lòng kiểm tra lại URL.");
     }
 
     private static String slug(String title, UUID id) {

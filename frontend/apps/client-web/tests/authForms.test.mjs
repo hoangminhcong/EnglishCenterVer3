@@ -24,9 +24,8 @@ const { RequireStudent } = await import('../src/app/router/RequireStudent.tsx')
 const { default: UserAccountDropdown } = await import('../src/features/auth/components/UserAccountDropdown.tsx')
 const { AuthPage } = await import('../src/features/auth/pages/AuthPage.tsx')
 const { authService, authSessionStore } = await import('../src/features/auth/services/authService.ts')
-const { demoStudentIdentity, DEMO_ENROLLMENTS_PREFIX } = await import('@english-center/contracts')
+const { demoStudentIdentity } = await import('@english-center/contracts')
 const { consultationApi } = await import('../src/features/consultation/api/consultationApi.ts')
-const { runWorkflow, getStudentEnrollments } = await import('../../staff-web/src/services/mock/roleWorkflows/store.mjs')
 
 let root
 let router
@@ -220,11 +219,12 @@ test('register opens a session, login checks credentials and logout prevents res
 })
 
 test('consultation, account, confirmed registration and cancellation grant distinct access', async () => {
-  await consultationApi.submit({
-    source: 'footer-form', fullName: registration['reg-fullname'], phone: registration['reg-phone'],
+  const lead = await consultationApi.submit({
+    fullName: registration['reg-fullname'], phone: registration['reg-phone'],
     courseName: 'TOEIC Nền tảng',
   })
-  const [lead] = JSON.parse(localStorage.getItem('ec_client_sample_consultations'))
+  assert.equal(lead.leadId, 'web-lead')
+  assert.equal(localStorage.getItem('ec_client_sample_consultations'), null)
   assert.equal(authSessionStore.getCurrentUser(), null)
   await openForm('/test-online/toeic-test-01-2026?part=1')
   assert.equal(router.state.location.pathname, '/login')
@@ -245,37 +245,16 @@ test('consultation, account, confirmed registration and cancellation grant disti
   assert.match(document.body.textContent, /Lịch sử bài làm/)
   assert.doesNotMatch(document.body.textContent, /Khóa học của tôi/)
 
-  const sales = (method, path, body) => runWorkflow(
-    { role: 'SALES', user: { id: 'acc-stf-002', displayName: 'Tư vấn' } },
-    method, '/staff/sales/' + path, {}, body,
-  )
-  const sync = async () => {
-    localStorage.setItem(DEMO_ENROLLMENTS_PREFIX + user.id, JSON.stringify(getStudentEnrollments(user.id)))
+  const sync = async (enrolled) => {
+    api.setEnrolled(enrolled)
     await act(async () => { await queryClient.resetQueries({ queryKey: ['student-portal'] }) })
   }
-  await sales('POST', 'leads/' + lead.id + '/claim')
-  const payload = { leadId: lead.id, courseId: 'foundation', classId: 'f01', kind: 'SINGLE' }
-  const duplicate = { ...user, id: 'duplicate', email: 'another@example.com' }
-  localStorage.setItem('ec_demo_student_directory', JSON.stringify([user, duplicate]))
-  assert.equal((await sales('POST', 'registrations/preview', payload)).clientStudentId, null)
-  localStorage.setItem('ec_demo_student_directory', JSON.stringify([user]))
-  const preview = await sales('POST', 'registrations/preview', payload)
-  assert.equal(preview.clientStudentId, user.id)
-  assert.deepEqual(getStudentEnrollments(user.id), [])
-  await assert.rejects(async () => sales('POST', 'registrations', {
-    ...payload, clientStudentId: 'another-student', offerVersion: preview.offerVersion,
-  }), /Tài khoản học viên vừa thay đổi/)
-  const saved = await sales('POST', 'registrations', {
-    ...payload, clientStudentId: preview.clientStudentId, offerVersion: preview.offerVersion,
-  })
-  assert.deepEqual(getStudentEnrollments('another-student'), [])
-  await sync()
+  await sync(true)
   await waitFor(() => document.body.textContent.includes('Khóa học của tôi'))
   assert.equal(queryClient.getQueryData(['student-portal', 'dataset', user.id]).classInfo.classCode, 'FD-01')
   await act(async () => { await router.navigate('/student/dashboard') })
   assert.equal(router.state.location.pathname, '/student/dashboard')
-  await sales('POST', 'registrations/' + saved.id + '/status', { version: saved.version })
-  await sync()
+  await sync(false)
   await waitFor(() => router.state.location.pathname === '/test-online')
   await act(async () => { await authService.logout() })
   assert.equal(router.state.location.pathname, '/login')

@@ -2,7 +2,7 @@ import { createElement, type CSSProperties, type ReactNode } from 'react'
 import { Check } from 'lucide-react'
 import { Modal } from '@english-center/ui'
 import { formatDate, formatDateTimeVi } from '@english-center/utils'
-import { keyOf, text, type Row } from '@/services/api/workflow'
+import { keyOf, text, type Row } from '@/services/api/workflowData'
 
 export type Option = readonly [string, string]
 export const choice = (values: string[]): Option[] => values.map((v) => [v, v])
@@ -303,8 +303,10 @@ export const courseStates: Option[] = [
   ['ARCHIVED', 'Lưu trữ'],
 ]
 export const comboStates: Option[] = [
+  ['DRAFT', 'Bản nháp'],
   ['ACTIVE', 'Đang mở'],
   ['PAUSED', 'Tạm dừng'],
+  ['ARCHIVED', 'Lưu trữ'],
 ]
 export const translated = (v: string, options: readonly Option[]) =>
   options.find((o) => o[0] === v)?.[1] ?? (v || '—')

@@ -9,6 +9,7 @@ import type {
 
 export const sessionKey = 'ec_client_auth_changed'
 const api = createPortalAuth(import.meta.env?.VITE_API_BASE_URL || '/api/v1', 'CLIENT', () => setUser(null))
+export const clientRequest = api.authorized
 let revision = 0
 
 function student(user: AuthSessionResponse['user']): AuthUser {

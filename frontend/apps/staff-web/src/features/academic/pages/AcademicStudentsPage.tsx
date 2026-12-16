@@ -1,19 +1,12 @@
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { Search } from 'lucide-react'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { ThemedSection } from '@/shared/components/ThemedSection'
-import {
-  localWorkflow,
-  useResource,
-  useSave,
-  keyOf,
-  routeId,
-  rows,
-  object,
-  text,
-  asMoney,
-  type Row,
-} from '@/services/api/workflow'
+import { useAcademicCourses } from '@/features/courses/hooks/useAcademicCourses'
+import { trainingApi } from '@/features/training/api/trainingApi'
+import { useTrainingQuery, useTrainingSave } from '@/features/training/hooks/useTraining'
+import { keyOf, rows, object, text, asMoney, type Row } from '@/services/api/workflowData'
 import {
   feedback,
   table,
@@ -25,13 +18,22 @@ import {
   formActions,
   translated,
 } from '@/shared/workflow'
-const base = '/staff/academic/',
-  commitments = [
-    ['VALID', 'Còn'],
-    ['LOST', 'Mất'],
-  ] as const
+
+const commitments = [
+  ['VALID', 'Còn'],
+  ['LOST', 'Mất'],
+] as const
+
+const commitmentLabels = [
+  ['VALID', 'Còn'],
+  ['LOST', 'Mất'],
+  ['UNDETERMINED', 'Chưa xác định'],
+] as const
+
 export function AcademicStudentsPage() {
-  const [tab, setTab] = useState('queue'),
+  const [searchParams] = useSearchParams()
+  const initialTab = searchParams.get('tab') === 'students' ? 'students' : 'queue'
+  const [tab, setTab] = useState(initialTab),
     [q, setQ] = useState(''),
     [branch, setBranch] = useState(''),
     [filter, setFilter] = useState(''),
@@ -45,27 +47,40 @@ export function AcademicStudentsPage() {
     [shift, setShift] = useState(''),
     [preview, setPreview] = useState<Row | null>(null),
     [token, setToken] = useState('')
-  const queue = tab === 'queue',
-    branches = useResource('/public/branches'),
-    list = useResource(base + (queue ? 'placement-queue' : 'students'), {
-      q,
-      branchId: branch,
-      [queue ? 'commitment' : 'status']: filter,
-      page,
-      pageSize: 25,
-    })
-  const courseOptions = useResource(
-    '/staff/courses',
-    { context: 'CLASS_CREATE' },
-    action === 'place',
+
+  const queue = tab === 'queue'
+  const queryParams = {
+    q: q || undefined,
+    branchId: branch || undefined,
+    ...(queue ? { commitment: filter || undefined } : { status: filter || undefined }),
+    page,
+    pageSize: 25,
+  }
+  const list = useTrainingQuery(
+    [queue ? 'placement-queue' : 'students', queryParams],
+    () => (queue ? trainingApi.placementQueue(queryParams) : trainingApi.academicStudents(queryParams)),
   )
-  const available = useResource(
-    base + 'classes',
-    { courseId: course, branchId: campus, scheduleId: shift, availableOnly: true },
-    action === 'place' && !!row,
+  const placing = action === 'place' && !!row
+  const branches = useTrainingQuery(['branches'], trainingApi.branches, queue || placing)
+  const courses = useAcademicCourses('CLASS_CREATE', placing)
+  const slots = useTrainingQuery(['slots'], trainingApi.slots, placing)
+  const availableParams = {
+    tab: 'CLASSES',
+    courseId: course || undefined,
+    branchId: campus || undefined,
+    scheduleId: shift || undefined,
+    availableOnly: true,
+  }
+  const available = useTrainingQuery(
+    ['placement-classes', availableParams],
+    () => trainingApi.academicClasses(availableParams),
+    placing && !preview,
   )
-  const data = rows(list.data),
-    save = useSave()
+
+  const data = rows(list.data)
+  const totalPages = Math.max(1, list.data?.pagination?.totalPages ?? 1)
+  const save = useTrainingSave()
+
   function switchTab(next: string) {
     setTab(next)
     setFilter('')
@@ -73,22 +88,26 @@ export function AcademicStudentsPage() {
     setBranch('')
     setPage(1)
   }
+
   function open(r: Row, mode: string) {
     setRow(r)
     setAction(mode)
     setCommit(text(r, 'commitment'))
     setTarget('')
-    setCourse(text(r, 'targetCourseId', 'desiredCourseId', 'courseId'))
+    setCourse(text(r, 'targetCourseId', 'courseId'))
     setCampus(text(r, 'desiredBranchId', 'branchId'))
     setShift(text(r, 'scheduleId'))
     setPreview(null)
     setToken(crypto.randomUUID())
     save.reset()
   }
+
   const close = () => {
     setRow(null)
     setAction('')
+    setPreview(null)
   }
+
   const submit = () => {
     if (!row) return
     const queueId = keyOf(row, 'queueId'),
@@ -96,7 +115,7 @@ export function AcademicStudentsPage() {
     if (action === 'commit') {
       save.mutate(
         () =>
-          localWorkflow.patch(base + 'placement-queue/' + routeId(queueId) + '/commitment', {
+          trainingApi.updateQueueCommitment(queueId, {
             commitment: commit,
             version: row.version,
           }),
@@ -107,9 +126,9 @@ export function AcademicStudentsPage() {
     if (action === 'hold') {
       save.mutate(
         () =>
-          localWorkflow.post(base + 'student-requests/' + routeId(text(row, 'requestId')) + '/status', {
+          trainingApi.resolveHoldRequest(text(row, 'requestId'), {
             decision: 'APPROVE_HOLD',
-            version: row.version,
+            version: row.requestVersion ?? row.version,
           }),
         { onSuccess: close },
       )
@@ -118,7 +137,7 @@ export function AcademicStudentsPage() {
     if (!preview) {
       save.mutate(
         () =>
-          localWorkflow.post(base + 'placement-preview', {
+          trainingApi.previewPlacement({
             ...(queue ? { queueId } : { enrollmentId }),
             targetClassId: target,
           }),
@@ -129,20 +148,20 @@ export function AcademicStudentsPage() {
     save.mutate(
       () =>
         queue
-          ? localWorkflow.post(
-              base + 'placement-confirm',
+          ? trainingApi.confirmPlacement(
               { queueId, targetClassId: target, version: preview.version },
-              { 'Idempotency-Key': token },
+              token,
             )
-          : localWorkflow.post(base + 'class-transfers', {
+          : trainingApi.transferClass({
               enrollmentId,
-              fromClassId: text(preview, 'fromClassId') || text(row, 'classId', 'fromClassId'),
+              fromClassId: text(preview, 'fromClassId') || text(row, 'classId'),
               toClassId: target,
               version: preview.version,
             }),
       { onSuccess: close },
     )
   }
+
   return (
     <ThemedSection as="section" theme="teal" className="wf academic-page">
       <PageHeader title="Quản lý học viên" />
@@ -157,16 +176,15 @@ export function AcademicStudentsPage() {
       )}
       <div key={tab} className="tab-panel">
         <div className="wf-bar staff-filter-panel">
-          {queue &&
-            search(
-              'Tìm học viên theo tên',
-              q,
-              (v) => {
-                setQ(v)
-                setPage(1)
-              },
-              { icon: <Search size={16} aria-hidden="true" /> },
-            )}
+          {search(
+            'Tìm học viên theo tên',
+            q,
+            (v) => {
+              setQ(v)
+              setPage(1)
+            },
+            { icon: <Search size={16} aria-hidden="true" /> },
+          )}
           {queue &&
             select(
               'Cơ sở',
@@ -225,7 +243,8 @@ export function AcademicStudentsPage() {
                 'Hành động',
               ],
           data.map((r) => {
-            const hold = text(r, 'type', 'requestType') === 'HOLD'
+            const queueKind = text(r, 'queueType')
+            const hold = queueKind === 'HOLD'
             return {
               key: keyOf(r, queue ? 'queueId' : 'enrollmentId'),
               cells: [
@@ -233,12 +252,13 @@ export function AcademicStudentsPage() {
                 text(r, 'phone'),
                 ...(queue
                   ? [
-                      text(r, 'desiredCourse', 'targetCourse', 'course'),
-                      text(r, 'previousBranch', 'branch'),
-                      text(r, 'desiredBranch'),
-                      text(r, 'schedule', 'shift'),
-                      translated(text(r, 'commitment'), commitments),
-                      translated(text(r, 'type', 'status'), [
+                      text(r, 'targetCourseName'),
+                      text(r, 'previousBranch'),
+                      text(r, 'desiredBranchName') || '—',
+                      text(r, 'scheduleLabel') || '—',
+                      translated(text(r, 'commitment'), commitmentLabels),
+                      translated(queueKind, [
+                        ['NEW', 'Đăng ký mới'],
                         ['HOLD', 'Bảo lưu'],
                         ['CONTINUE', 'Học tiếp'],
                         ['RETAKE', 'Học lại'],
@@ -246,14 +266,14 @@ export function AcademicStudentsPage() {
                       ]),
                     ]
                   : [
-                      text(r, 'course', 'courseName'),
+                      text(r, 'courseName'),
                       translated(text(r, 'academicStatus'), [
                         ['STUDYING', 'Đang học'],
                         ['COMPLETED', 'Hoàn thành'],
                         ['ON_HOLD', 'Bảo lưu'],
                         ['STOPPED', 'Ngừng học'],
                       ]),
-                      translated(text(r, 'commitment'), commitments),
+                      translated(text(r, 'commitment'), commitmentLabels),
                     ]),
                 ...(queue
                   ? [
@@ -305,11 +325,11 @@ export function AcademicStudentsPage() {
           }),
         )}
         <div className="wf-pagination">
-          <button disabled={page === 1} onClick={() => setPage(page - 1)}>
+          <button disabled={page <= 1} onClick={() => setPage(page - 1)}>
             Trước
           </button>
-          Trang {page}
-          <button disabled={data.length < 25} onClick={() => setPage(page + 1)}>
+          Trang {page} / {totalPages}
+          <button disabled={page >= totalPages} onClick={() => setPage(page + 1)}>
             Sau
           </button>
         </div>
@@ -365,13 +385,13 @@ export function AcademicStudentsPage() {
                   <dl className="summary-values">
                     {[
                       ['Gmail', text(preview, 'email')],
-                      ['Khóa', text(preview, 'course', 'courseName')],
-                      ['Lớp', text(preview, 'class', 'classCode')],
+                      ['Khóa', text(preview, 'course')],
+                      ['Lớp', text(preview, 'classCode')],
                       ['Cơ sở', text(preview, 'branch')],
                       ['Lịch', text(preview, 'schedule')],
                       ['Giảng viên', text(preview, 'teacher')],
                       ['Sĩ số', text(preview, 'occupancy')],
-                      ['Cam kết', translated(text(preview, 'commitment'), commitments)],
+                      ['Cam kết', translated(text(preview, 'commitment'), commitmentLabels)],
                       ['Học phí', asMoney(preview.feeVnd)],
                     ].map(([k, v]) => (
                       <div key={k}>
@@ -394,7 +414,7 @@ export function AcademicStudentsPage() {
                         setCourse(v)
                         setTarget('')
                       },
-                      choices(rows(courseOptions.data), 'courseId', 'name'),
+                      choices(rows(courses.data), 'id', 'name'),
                       'Tất cả',
                     )}
                     {select(
@@ -414,12 +434,7 @@ export function AcademicStudentsPage() {
                         setShift(v)
                         setTarget('')
                       },
-                      [
-                        ['246-18', 'Thứ 2–4–6 · 18h'],
-                        ['246-20', 'Thứ 2–4–6 · 20h'],
-                        ['357-18', 'Thứ 3–5–7 · 18h'],
-                        ['357-20', 'Thứ 3–5–7 · 20h'],
-                      ],
+                      choices(rows(slots.data), 'scheduleId', 'label'),
                       'Tất cả',
                     )}
                   </div>
@@ -437,12 +452,12 @@ export function AcademicStudentsPage() {
                       return {
                         key: id,
                         cells: [
-                          text(r, 'code', 'classCode'),
-                          text(r, 'courseName', 'course'),
-                          text(r, 'schedule'),
-                          text(r, 'branch'),
-                          [text(r, 'occupancy'), text(r, 'capacity')].join('/'),
-                          text(r, 'teacher'),
+                          text(r, 'classCode'),
+                          text(r, 'courseName'),
+                          text(r, 'scheduleLabel'),
+                          text(r, 'branchName'),
+                          [text(r, 'enrolledCount'), text(r, 'capacity')].join('/'),
+                          text(r, 'teacherName') || 'Chưa phân công',
                         ],
                       }
                     }),
@@ -456,7 +471,7 @@ export function AcademicStudentsPage() {
                   )}
                 </>
               )}
-              {feedback(save, available, courseOptions)}
+              {feedback(save, available, courses, branches, slots)}
             </div>
             {formActions(
               close,

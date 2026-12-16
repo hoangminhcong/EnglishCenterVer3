@@ -1,77 +1,193 @@
-import { mockDelay } from '../../../services/api/mockUtils.ts'
 import { queryClient } from '@/services/api/queryClient'
 import { CLIENT_QUERY_KEYS } from '@/services/api/queryKeys'
-import { authSessionStore } from '@/features/auth/services/authService'
-import { getMockTestAnswerKeys, testApi } from './testApi.ts'
-import { attemptStorageService } from '../services/attemptService.ts'
+import { clientRequest } from '@/features/auth/services/authService'
 import type {
+  AudioGroupState,
   AudioPlaybackStatus,
+  PartPerformanceStat,
+  QuestionReviewDetail,
   StartAttemptPayload,
   TestAttempt,
   TestAttemptResult,
   ToeicPartNumber,
 } from '@/features/test-online/types/test.types'
 
+export interface ApiAttemptDto {
+  id: string
+  studentId: string
+  testId: string
+  testVersionId: string
+  testSlug: string
+  testCode: string
+  testTitle: string
+  practiceMode: TestAttempt['practiceMode']
+  selectedParts: number[]
+  selectedDurationMinutes: number
+  startedAt: string
+  deadlineAt: string
+  timerPausedAt: string | null
+  submittedAt: string | null
+  status: TestAttempt['status']
+  answers: Record<string, string>
+  flaggedQuestionIds: string[]
+  audioStates: Record<string, AudioGroupState>
+  introducedParts: number[]
+  currentPartNumber: number
+  currentStage: 'part_intro' | 'questions'
+  currentQuestionId: string | null
+  listeningCompleted: boolean
+  listeningJustCompletedNotice: boolean
+}
+
+export interface ApiResultDto {
+  attemptId: string
+  testId: string
+  testVersionId: string
+  testSlug: string
+  testCode: string
+  testTitle: string
+  practiceMode: TestAttemptResult['practiceMode']
+  isFullTestScoreEligible: boolean
+  selectedParts: number[]
+  selectedDurationMinutes: number
+  startedAt: string
+  deadlineAt: string
+  submittedAt: string
+  actualDurationSeconds: number
+  status: 'submitted' | 'expired'
+  totalQuestions: number
+  answeredCount: number
+  correctCount: number
+  incorrectCount: number
+  unansweredCount: number
+  accuracyPercent: number
+  listeningCorrect: number
+  listeningTotal: number
+  readingCorrect: number
+  readingTotal: number
+  convertedListeningScore: number | null
+  convertedReadingScore: number | null
+  convertedTotalScore: number | null
+  partStats: PartPerformanceStat[]
+  strongParts: number[]
+  improvementParts: number[]
+  reviews: Record<string, QuestionReviewDetail>
+}
+
+function isNotFoundError(err: unknown): boolean {
+  return typeof err === 'object' && err !== null && 'status' in err && (err as { status?: unknown }).status === 404
+}
+
+export function mapApiAttempt(dto: ApiAttemptDto): TestAttempt {
+  return {
+    id: dto.id,
+    studentId: dto.studentId,
+    testId: dto.testId,
+    testVersionId: dto.testVersionId,
+    testSlug: dto.testSlug,
+    testCode: dto.testCode,
+    testTitle: dto.testTitle,
+    practiceMode: dto.practiceMode,
+    selectedParts: dto.selectedParts as ToeicPartNumber[],
+    selectedDuration: dto.selectedDurationMinutes,
+    startedAt: dto.startedAt,
+    deadlineAt: dto.deadlineAt,
+    timerPausedAt: dto.timerPausedAt ?? undefined,
+    submittedAt: dto.submittedAt ?? undefined,
+    status: dto.status,
+    answers: dto.answers ?? {},
+    flaggedQuestionIds: dto.flaggedQuestionIds ?? [],
+    audioStates: dto.audioStates ?? {},
+    introducedParts: (dto.introducedParts ?? []) as ToeicPartNumber[],
+    currentPartNumber: dto.currentPartNumber as ToeicPartNumber,
+    currentStage: dto.currentStage,
+    currentQuestionId: dto.currentQuestionId ?? undefined,
+    listeningCompleted: dto.listeningCompleted,
+    listeningJustCompletedNotice: dto.listeningJustCompletedNotice,
+  }
+}
+
+export function mapApiResult(dto: ApiResultDto): TestAttemptResult {
+  return {
+    attemptId: dto.attemptId,
+    testId: dto.testId,
+    testVersionId: dto.testVersionId,
+    testSlug: dto.testSlug,
+    testCode: dto.testCode,
+    testTitle: dto.testTitle,
+    practiceMode: dto.practiceMode,
+    isFullTestScoreEligible: dto.isFullTestScoreEligible,
+    selectedParts: dto.selectedParts as ToeicPartNumber[],
+    selectedDuration: dto.selectedDurationMinutes,
+    startedAt: dto.startedAt,
+    deadlineAt: dto.deadlineAt,
+    submittedAt: dto.submittedAt,
+    actualDurationSeconds: dto.actualDurationSeconds,
+    status: dto.status,
+    totalQuestions: dto.totalQuestions,
+    answeredCount: dto.answeredCount,
+    correctCount: dto.correctCount,
+    incorrectCount: dto.incorrectCount,
+    unansweredCount: dto.unansweredCount,
+    accuracyPercent: dto.accuracyPercent,
+    listeningCorrect: dto.listeningCorrect,
+    listeningTotal: dto.listeningTotal,
+    readingCorrect: dto.readingCorrect,
+    readingTotal: dto.readingTotal,
+    convertedListeningScore: dto.convertedListeningScore,
+    convertedReadingScore: dto.convertedReadingScore,
+    convertedTotalScore: dto.convertedTotalScore,
+    partStats: dto.partStats ?? [],
+    strongParts: (dto.strongParts ?? []) as ToeicPartNumber[],
+    improvementParts: (dto.improvementParts ?? []) as ToeicPartNumber[],
+    reviews: dto.reviews ?? {},
+  }
+}
+
 function invalidateTestOnlineQueries() {
   void queryClient.invalidateQueries({ queryKey: CLIENT_QUERY_KEYS.testOnline.all })
 }
 
 export const attemptApi = {
-  /**
-   * Kiểm tra xem học viên hiện tại có lượt thi nào đang làm dở (`in_progress`) của đề thi này không.
-   */
   async findInProgressAttemptByTestSlug(testSlug: string): Promise<TestAttempt | null> {
-    const map = attemptStorageService.getAllAttemptsMap()
-    const candidates = Object.values(map)
-      .filter((att) => att.testSlug === testSlug && att.status === 'in_progress')
-      .sort((a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime())
-    return candidates[0] ?? null
+    const res = await clientRequest<{ attempt: ApiAttemptDto | null }>(
+      'GET',
+      '/public/test-attempts/in-progress',
+      undefined,
+      { params: { testSlug } },
+    )
+    return res.attempt ? mapApiAttempt(res.attempt) : null
   },
 
-  /**
-   * Hủy/bỏ lượt thi đang làm dở khi học viên chọn "HỦY" trong hộp thoại tiếp tục bài thi.
-   */
   async discardInProgressAttempt(attemptId: string): Promise<void> {
-    const existing = attemptStorageService.getAttemptById(attemptId)
-    if (!existing || existing.status !== 'in_progress') return
-    attemptStorageService.saveAttempt({
-      ...existing,
-      status: 'expired',
-      submittedAt: new Date().toISOString(),
+    await clientRequest('POST', '/public/test-attempts/' + encodeURIComponent(attemptId) + '/discard')
+    invalidateTestOnlineQueries()
+  },
+
+  async startAttempt(payload: StartAttemptPayload): Promise<TestAttempt> {
+    const created = await clientRequest<ApiAttemptDto>('POST', '/public/test-attempts/start', {
+      testId: payload.testId,
+      practiceMode: payload.practiceMode,
+      selectedParts: payload.selectedParts,
+      selectedDurationMinutes: payload.selectedDuration,
     })
     invalidateTestOnlineQueries()
+    return mapApiAttempt(created)
   },
 
-  /**
-   * Khởi tạo một lượt thi mới (tạo Attempt ID mới, ghi nhận startedAt & deadlineAt).
-   */
-  async startAttempt(payload: StartAttemptPayload): Promise<TestAttempt> {
-    const studentId = authSessionStore.requireStudentId()
-    await mockDelay(40)
-    const byId = payload.testId ? await testApi.getTestById(payload.testId) : null
-    const candidate =
-      byId ?? (payload.testSlug ? await testApi.getTestBySlug(payload.testSlug) : null)
-    const test = candidate && candidate.status === 'published' ? candidate : null
-    if (!test) {
-      throw new Error('Không tìm thấy đề thi hợp lệ để bắt đầu lượt thi.')
-    }
-    if (authSessionStore.requireStudentId() !== studentId) throw new Error('Phiên đăng nhập đã thay đổi.')
-    const created = attemptStorageService.createNewAttempt(test, payload)
-    invalidateTestOnlineQueries()
-    return created
-  },
-
-  /**
-   * Lấy thông tin lượt thi đang diễn ra hoặc đã hoàn thành theo Attempt ID.
-   */
   async getAttemptById(attemptId: string): Promise<TestAttempt | null> {
-    await mockDelay(60)
-    return attemptStorageService.getAttemptById(attemptId)
+    try {
+      const dto = await clientRequest<ApiAttemptDto>(
+        'GET',
+        '/public/test-attempts/' + encodeURIComponent(attemptId),
+      )
+      return mapApiAttempt(dto)
+    } catch (err) {
+      if (isNotFoundError(err)) return null
+      throw err
+    }
   },
 
-  /**
-   * Lưu tiến độ làm bài (đáp án đã chọn, câu đánh dấu xem lại, Part đang đứng, giai đoạn giới thiệu/câu hỏi).
-   */
   async saveAttemptProgress(
     attemptId: string,
     patch: Partial<
@@ -88,117 +204,76 @@ export const attemptApi = {
       >
     >,
   ): Promise<TestAttempt> {
-
-    const current = attemptStorageService.getAttemptById(attemptId)
-    if (!current) {
-      throw new Error('Không tìm thấy lượt thi.')
-    }
-    if (current.status !== 'in_progress') {
-      return current
-    }
-
-    let nextDeadlineAt = current.deadlineAt
-    if (patch.currentStage === 'questions' && current.timerPausedAt) {
-      const pausedMs = Math.max(0, Date.now() - new Date(current.timerPausedAt).getTime())
-      nextDeadlineAt = new Date(new Date(current.deadlineAt).getTime() + pausedMs).toISOString()
-    }
-
-    const updated: TestAttempt = {
-      ...current,
-      ...patch,
-      answers: { ...current.answers, ...patch.answers },
-      deadlineAt: nextDeadlineAt,
-      timerPausedAt:
-        patch.currentStage === 'part_intro'
-          ? (current.timerPausedAt ?? new Date().toISOString())
-          : patch.currentStage === 'questions'
-            ? undefined
-            : current.timerPausedAt,
-    }
-    return attemptStorageService.saveAttempt(updated)
+    const updated = await clientRequest<ApiAttemptDto>(
+      'PATCH',
+      '/public/test-attempts/' + encodeURIComponent(attemptId) + '/progress',
+      patch,
+    )
+    return mapApiAttempt(updated)
   },
 
-  /**
-   * Cập nhật trạng thái phát 1 lần của nhóm Audio trong phần Listening.
-   */
   async updateAudioStatus(
     attemptId: string,
     audioGroupId: string,
     status: AudioPlaybackStatus,
   ): Promise<TestAttempt | null> {
-    return attemptStorageService.updateAudioGroupStatus(attemptId, audioGroupId, status)
+    const updated = await clientRequest<ApiAttemptDto>(
+      'PATCH',
+      '/public/test-attempts/' + encodeURIComponent(attemptId) + '/progress',
+      {
+        audioStates: {
+          [audioGroupId]: {
+            audioGroupId,
+            status,
+          },
+        },
+      },
+    )
+    return mapApiAttempt(updated)
   },
 
-  /**
-   * Đánh dấu học viên đã đọc màn hình giới thiệu của một Part và nhấn "Bắt đầu Part".
-   */
   async confirmPartIntroduction(
     attemptId: string,
     partNumber: ToeicPartNumber,
     firstQuestionId?: string,
   ): Promise<TestAttempt> {
-
-    const current = attemptStorageService.getAttemptById(attemptId)
-    if (!current) {
-      throw new Error('Không tìm thấy lượt thi.')
-    }
-    if (current.status !== 'in_progress') {
-      return current
-    }
-
-    let nextDeadlineAt = current.deadlineAt
-    if (current.timerPausedAt) {
-      const pausedMs = Math.max(0, Date.now() - new Date(current.timerPausedAt).getTime())
-      nextDeadlineAt = new Date(new Date(current.deadlineAt).getTime() + pausedMs).toISOString()
-    }
-
-    const nextIntroduced = Array.from(new Set([...current.introducedParts, partNumber]))
-    const updated: TestAttempt = {
-      ...current,
-      deadlineAt: nextDeadlineAt,
-      timerPausedAt: undefined,
-      introducedParts: nextIntroduced,
-      currentPartNumber: partNumber,
-      currentStage: 'questions',
-      currentQuestionId: firstQuestionId ?? current.currentQuestionId,
-      listeningJustCompletedNotice: false,
-    }
-    return attemptStorageService.saveAttempt(updated)
+    const updated = await clientRequest<ApiAttemptDto>(
+      'PATCH',
+      '/public/test-attempts/' + encodeURIComponent(attemptId) + '/progress',
+      {
+        introducedParts: [partNumber],
+        currentPartNumber: partNumber,
+        currentStage: 'questions',
+        currentQuestionId: firstQuestionId ?? null,
+        listeningJustCompletedNotice: false,
+      },
+    )
+    return mapApiAttempt(updated)
   },
 
-  /**
-   * Nộp bài thi chính thức hoặc tự động kết thúc khi hết giờ (expired).
-   */
   async submitAttempt(
     attemptId: string,
     reason: 'submitted' | 'expired' = 'submitted',
   ): Promise<TestAttemptResult> {
-    await mockDelay(80)
-    const attempt = attemptStorageService.getAttemptById(attemptId)
-    if (!attempt) {
-      throw new Error('Không tìm thấy lượt thi cần nộp.')
-    }
-    const test =
-      (await testApi.getTestById(attempt.testId)) ??
-      (await testApi.getTestBySlug(attempt.testSlug))
-    if (!test) {
-      throw new Error('Không tìm thấy dữ liệu đề thi để chấm điểm.')
-    }
-    const result = attemptStorageService.finalizeAttempt(
-      test,
-      attemptId,
-      reason,
-      getMockTestAnswerKeys(),
+    const dto = await clientRequest<ApiResultDto>(
+      'POST',
+      '/public/test-attempts/' + encodeURIComponent(attemptId) + '/submit',
+      { reason },
     )
     invalidateTestOnlineQueries()
-    return result
+    return mapApiResult(dto)
   },
 
-  /**
-   * Lấy kết quả chấm điểm chi tiết của một lượt thi.
-   */
   async getAttemptResult(attemptId: string): Promise<TestAttemptResult | null> {
-    await mockDelay(80)
-    return attemptStorageService.getResultByAttemptId(attemptId)
+    try {
+      const dto = await clientRequest<ApiResultDto>(
+        'GET',
+        '/public/test-attempts/' + encodeURIComponent(attemptId) + '/result',
+      )
+      return mapApiResult(dto)
+    } catch (err) {
+      if (isNotFoundError(err)) return null
+      throw err
+    }
   },
 }

@@ -1,9 +1,6 @@
-export type ConsultationSource = 'footer-form' | 'schedule-modal' | 'course-page'
-
 export type ConsultationStatus = 'pending' | 'contacted' | 'enrolled' | 'closed'
 
 export interface CreateConsultationRequest {
-  source: ConsultationSource
   fullName: string
   phone: string
   email?: string
@@ -12,10 +9,11 @@ export interface CreateConsultationRequest {
   purpose?: string
   currentLevel?: string
   targetGoal?: string
+  courseId?: string
   courseName: string
+  branchId?: string
   branchName?: string
   preferredTime?: string
-  scheduleId?: string
   note?: string
 }
 

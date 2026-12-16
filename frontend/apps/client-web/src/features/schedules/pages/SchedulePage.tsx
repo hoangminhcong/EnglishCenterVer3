@@ -4,14 +4,13 @@ import PageBanner from '@/components/ui/PageBanner'
 import Pagination from '@/components/ui/Pagination'
 import { EmptyBlock, ErrorBlock, LoadingBlock } from '@/components/ui/StateViews'
 import { getTodayIsoInVietnam, paginate } from '@/utils/format'
-import { usePublicSchedules, useScheduleBranches, useScheduleReferences } from '@/features/schedules/hooks/useSchedules'
+import { usePublicSchedules, useScheduleBranches } from '@/features/schedules/hooks/useSchedules'
 import BranchTabs from '@/features/schedules/components/BranchTabs'
 import MonthSelector from '@/features/schedules/components/MonthSelector'
 import ScheduleTable from '@/features/schedules/components/ScheduleTable'
 import ScheduleEmptyState from '@/features/schedules/components/ScheduleEmptyState'
 
 const PAGE_SIZE = 8
-const ONLINE_REFERENCE_TAB = 'reference-online'
 
 function getCurrentMonthInVietnam(): number {
   const monthPart = Number(getTodayIsoInVietnam().split('-')[1])
@@ -28,25 +27,15 @@ export default function SchedulePage() {
   const [selectedMonth, setSelectedMonth] = useState<number>(defaultMonth)
   const [page, setPage] = useState<number>(1)
 
-  const referenceState = useScheduleReferences(selectedMonth)
-  const referenceRows = referenceState.data ?? []
-  const hasOnlineReference = referenceRows.some((row) => row.branchId === null)
-  const tabs = hasOnlineReference || selectedBranchId === ONLINE_REFERENCE_TAB
-    ? [...branches, { id: ONLINE_REFERENCE_TAB, shortLabel: 'TOEIC Online' }]
-    : branches
-  const activeBranchId = selectedBranchId || tabs[0]?.id || ''
-  const activeTab = tabs.find((branch) => branch.id === activeBranchId)
+  const activeBranchId = selectedBranchId || branches[0]?.id || ''
   const activeBranch = branches.find((branch) => branch.id === activeBranchId)
-  const isOnlineReference = activeBranchId === ONLINE_REFERENCE_TAB
 
   const schedulesState = usePublicSchedules(
     { branchId: activeBranchId, month: selectedMonth },
-    Boolean(activeBranchId) && !isOnlineReference,
+    Boolean(activeBranchId),
   )
 
-  const references = referenceRows.filter((row) => row.month === selectedMonth &&
-    row.branchId === (isOnlineReference ? null : activeBranchId))
-  const schedules = [...(isOnlineReference ? [] : schedulesState.data ?? []), ...references]
+  const schedules = schedulesState.data ?? []
   const paged = paginate(schedules, page, PAGE_SIZE)
   const startIndex = (paged.page - 1) * PAGE_SIZE
 
@@ -60,8 +49,8 @@ export default function SchedulePage() {
     setPage(1)
   }
 
-  const isLoading = branchesState.loading || schedulesState.loading || referenceState.loading
-  const errorMessage = branchesState.error ?? schedulesState.error ?? (schedules.length ? null : referenceState.error)
+  const isLoading = branchesState.loading || schedulesState.loading
+  const errorMessage = branchesState.error ?? schedulesState.error
 
   return (
     <div className="ec-font bg-[#F5FAFE] pb-16">
@@ -77,11 +66,11 @@ export default function SchedulePage() {
             Lịch khai giảng
           </h2>
 
-          {activeTab && (
+          {activeBranch && (
             <div className="inline-flex items-center gap-2 self-start rounded-full border border-[#A7D8F5] bg-[#EAF6FD] px-3.5 py-1 text-xs font-semibold text-[#2878B8] sm:self-auto">
               <span className="h-2 w-2 rounded-full bg-[#75BDEB]" />
               <span>
-                {activeTab.shortLabel} • Tháng {selectedMonth}
+                {activeBranch.shortLabel} • Tháng {selectedMonth}
               </span>
             </div>
           )}
@@ -95,19 +84,18 @@ export default function SchedulePage() {
             onRetry={() => {
               branchesState.retry()
               schedulesState.retry()
-              referenceState.retry()
             }}
           />
         )}
 
-        {!isLoading && !errorMessage && tabs.length === 0 && (
+        {!isLoading && !errorMessage && branches.length === 0 && (
           <EmptyBlock title="Chưa có lịch khai giảng." />
         )}
 
-        {!isLoading && !errorMessage && tabs.length > 0 && (
+        {!isLoading && !errorMessage && branches.length > 0 && (
           <section className="rounded-xl border border-[#DCEAF3] bg-white p-4 shadow-sm sm:p-6">
             <BranchTabs
-              branches={tabs}
+              branches={branches}
               selectedBranchId={activeBranchId}
               onSelectBranch={handleSelectBranch}
             />
@@ -116,7 +104,7 @@ export default function SchedulePage() {
 
             {schedules.length === 0 ? (
               <ScheduleEmptyState
-                branchLabel={activeTab?.shortLabel}
+                branchLabel={activeBranch?.shortLabel}
                 month={selectedMonth}
                 defaultMonth={defaultMonth}
                 onResetToDefault={
@@ -127,11 +115,6 @@ export default function SchedulePage() {
               />
             ) : (
               <>
-                {references.length > 0 && (
-                  <p className="mb-3 rounded-lg bg-[#F5FAFE] px-4 py-3 text-sm text-[#475569]">
-                    Các dòng “Tham khảo” lấy từ Zenlish. Ngày hiển thị theo ngày/tháng của nguồn. Các lớp này không nhận đăng ký trên web.
-                  </p>
-                )}
                 <ScheduleTable
                   items={paged.items}
                   startIndex={startIndex}

@@ -62,20 +62,60 @@ class SecurityConfig {
                 && ("CLIENT".equals(request.getHeader("X-Portal")) || "STAFF".equals(request.getHeader("X-Portal")));
         var publicJson = List.of("login", "register", "first-login-password", "forgot-password", "reset-password")
                 .stream().map(name -> paths.matcher(HttpMethod.POST, "/auth/" + name)).toList();
+        var consultation = paths.matcher(HttpMethod.POST, "/public/consultations");
+        var website = List.of("/center-info", "/branches", "/courses", "/courses/{slug}", "/schedules",
+                        "/schedules/references", "/achievements", "/news", "/news/{id}").stream()
+                .map(path -> paths.matcher(HttpMethod.GET, "/public" + path)).toArray(RequestMatcher[]::new);
         RequestMatcher form = request -> request.getContentType() != null
                 && request.getContentType().split(";", 2)[0].trim().equalsIgnoreCase(MediaType.APPLICATION_JSON_VALUE)
-                && publicJson.stream().anyMatch(path -> path.matches(request));
+                && (consultation.matches(request) || publicJson.stream().anyMatch(path -> path.matches(request)));
         var change = paths.matcher(HttpMethod.POST, "/auth/change-password");
         var patch = paths.matcher(HttpMethod.PATCH, "/auth/me/profile");
         var users = paths.matcher("/staff/users/**");
+        var courses = paths.matcher("/staff/courses/**");
+        var combos = paths.matcher("/staff/course-combos/**");
+        var sales = paths.matcher("/staff/sales/**");
+        var options = paths.matcher(HttpMethod.GET, "/registration-options");
+        var training = paths.matcher(HttpMethod.GET, "/staff/training/**");
+        var academicClasses = paths.matcher("/staff/academic/classes/**");
+        var academicStudents = paths.matcher(HttpMethod.GET, "/staff/academic/students");
+        var academicQueue = paths.matcher("/staff/academic/placement-queue/**");
+        var academicHold = paths.matcher(HttpMethod.POST, "/staff/academic/student-requests/{id}/status");
+        var academicPreview = paths.matcher(HttpMethod.POST, "/staff/academic/placement-preview");
+        var academicConfirm = paths.matcher(HttpMethod.POST, "/staff/academic/placement-confirm");
+        var academicTransfers = paths.matcher(HttpMethod.POST, "/staff/academic/class-transfers");
+        var syllabi = paths.matcher(HttpMethod.GET, "/staff/academic/course-syllabi");
+        var lessons = paths.matcher("/staff/academic/courses/{courseId}/sessions/**");
+        var teacherDashboard = paths.matcher(HttpMethod.GET, "/staff/teacher/dashboard");
+        var assigned = paths.matcher(HttpMethod.GET, "/staff/teacher/classes");
+        var plans = paths.matcher(HttpMethod.GET, "/staff/teacher/teaching-plans");
+        var teacherSchedule = paths.matcher(HttpMethod.GET, "/staff/teacher/schedule");
+        var applications = paths.matcher(HttpMethod.POST, "/staff/teacher/teaching-requests");
+        var teacherAttendance = paths.matcher("/staff/teacher/attendance/**");
+        var teacherAssignments = paths.matcher("/staff/teacher/assignments/**");
+        var teacherGrades = paths.matcher("/staff/teacher/grades/**");
         var cms = paths.matcher("/staff/cms/**");
         var upload = paths.matcher(HttpMethod.POST, "/staff/media/upload");
+        var toeicConversions = paths.matcher("/staff/config/toeic/conversions/**");
+        var toeicAuthoring = paths.matcher("/staff/learning/tests/**");
+        var adminDashboard = paths.matcher(HttpMethod.GET, "/staff/dashboard/overview");
+        var adminReports = paths.matcher(HttpMethod.GET, "/staff/reports/summary");
+        var studentSubmit = paths.matcher(HttpMethod.POST, "/assignments/{id}/submissions");
+        var studentRequest = paths.matcher(HttpMethod.POST, "/support-requests");
+        var studentTests = paths.matcher(HttpMethod.GET, "/public/tests/**");
+        var studentAttempts = paths.matcher("/public/test-attempts/**");
+        var studentHistory = paths.matcher(HttpMethod.GET, "/public/test-history/**");
+        var studentVocabulary = paths.matcher("/students/me/vocabulary/**");
         AuthenticationEntryPoint unauthorized = (request, response, failure) -> {
             response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
             writeError(response, mapper, HttpStatus.UNAUTHORIZED);
         };
         return http
-                .csrf(csrf -> csrf.ignoringRequestMatchers(cookieAction, form, change, patch, users, cms, upload))
+                .csrf(csrf -> csrf.ignoringRequestMatchers(cookieAction, form, change, patch, users, cms, upload,
+                        courses, combos, sales, academicClasses, academicQueue, academicHold, academicPreview,
+                        academicConfirm, academicTransfers, lessons, applications, teacherAttendance,
+                        teacherAssignments, teacherGrades, toeicConversions, toeicAuthoring, studentSubmit,
+                        studentRequest, studentAttempts, studentVocabulary))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .requestCache(cache -> cache.disable())
                 .logout(config -> config.disable())
@@ -93,9 +133,19 @@ class SecurityConfig {
                                     List.of(new SimpleGrantedAuthority("PORTAL_" + user.portalType())));
                         })))
                 .authorizeHttpRequests(routes -> routes.requestMatchers(cookieAction, form).permitAll()
+                        .requestMatchers(website).permitAll()
+                        .requestMatchers(paths.matcher(HttpMethod.GET, "/students/me/portal-overview"),
+                                studentSubmit, studentRequest, studentTests, studentAttempts, studentHistory,
+                                studentVocabulary)
+                        .hasAuthority("PORTAL_CLIENT")
                         .requestMatchers(paths.matcher(HttpMethod.GET, "/auth/me"), change).authenticated()
                         .requestMatchers(paths.matcher(HttpMethod.GET, "/auth/me/profile"), patch,
-                                paths.matcher(HttpMethod.GET, "/staff/roles"), users, cms, upload)
+                                paths.matcher(HttpMethod.GET, "/staff/roles"), users, cms, upload, courses, combos,
+                                sales, options, training, academicClasses, academicStudents, academicQueue,
+                                academicHold, academicPreview, academicConfirm, academicTransfers, syllabi, lessons,
+                                teacherDashboard, assigned, plans, teacherSchedule, applications, teacherAttendance,
+                                teacherAssignments, teacherGrades, toeicConversions, toeicAuthoring, adminDashboard,
+                                adminReports)
                         .hasAuthority("PORTAL_STAFF").anyRequest().denyAll())
                 .build();
     }

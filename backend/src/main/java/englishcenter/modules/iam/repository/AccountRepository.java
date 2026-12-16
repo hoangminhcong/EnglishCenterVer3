@@ -20,6 +20,27 @@ public class AccountRepository {
         this.jdbc = jdbc;
     }
 
+    public record StudentAccount(UUID studentId, String username, String phone) {}
+
+    private static final String STUDENT_ACCOUNTS = """
+            SELECT s.id AS student_id, u.username, u.phone
+            FROM user_accounts u JOIN student_profiles s ON s.user_id=u.id
+            WHERE u.account_type='STUDENT' AND u.portal_type='CLIENT'
+            """;
+
+    public Optional<StudentAccount> linkedStudent(UUID studentId, boolean lock) {
+        return jdbc.sql(STUDENT_ACCOUNTS + " AND s.id=?" + (lock ? " FOR SHARE OF u,s" : ""))
+                .param(studentId).query(StudentAccount.class).optional();
+    }
+
+    public List<StudentAccount> studentCandidates(String email, String fullName, boolean lock) {
+        String filter = email.isBlank()
+                ? " AND lower(regexp_replace(trim(u.full_name),'[[:space:]]+',' ','g'))=lower(regexp_replace(trim(?),'[[:space:]]+',' ','g'))"
+                : " AND lower(u.email)=lower(?)";
+        return jdbc.sql(STUDENT_ACCOUNTS + " AND u.status='ACTIVE'" + filter + (lock ? " FOR SHARE OF u,s" : ""))
+                .param(email.isBlank() ? fullName : email).query(StudentAccount.class).list();
+    }
+
     public record Account(UUID id, String portal, String status, String hash, boolean firstLogin) {
         @Override public String toString() { return "Account[redacted]"; }
     }

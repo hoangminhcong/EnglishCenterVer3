@@ -92,12 +92,19 @@ export interface ManagedToeicTestRecord {
   allowPartSelection: boolean
   availableDurationOptions: number[]
   thumbnail: string
+  sampleCheckAudioUrl?: string
   description: string
   generalInstructions: string[]
   status: AuthoringTestStatus
   attemptsCount: number
   activeVersionNumber: number
+  conversionTableId?: string | null
+  conversionTableCode?: string | null
   scoreScaleVersionCode: string
+  totalQuestions?: number
+  validationErrorCount?: number
+  hasWorkingDraft?: boolean
+  version?: number
   versionHistory: TestVersionSnapshot[]
   parts: AuthoringTestPart[]
   answerKeys: Record<string, AuthoringAnswerKey>

@@ -12,7 +12,7 @@ import {
 } from 'lucide-react'
 import { ErrorBlock } from '@/components/ui/StateViews'
 import { branchApi } from '@/features/about/api/branchApi'
-import { sendCourseRequest } from '../repositories/studentPortal.repository'
+import { useSendCourseRequestMutation } from '../hooks/useStudentPortal'
 import type { CourseRequest } from '../model/studentPortal.types'
 import { NoEnrollmentCard } from '../components/NoEnrollmentCard'
 import { OceanSpotlightCard } from '../components/OceanSpotlightCard'
@@ -80,29 +80,27 @@ const patterns = [
 ]
 
 export function StudentExamResultsPage() {
-  const { demo, view, loading, error, retry, studentName, demoBranches, saveDemo } = useCourseView()
+  const { view, loading, error, retry, studentName } = useCourseView()
   const [active, setActive] = useState<(typeof options)[number] | null>(null)
   const [allowMode, setAllowMode] = useState(true),
-    [failure, setFailure] = useState(''),
-    [busy, setBusy] = useState(false)
-  const dialog = useRef<HTMLDialogElement>(null),
-    pending = useRef(false)
+    [failure, setFailure] = useState('')
+  const dialog = useRef<HTMLDialogElement>(null)
+  const submitRequest = useSendCourseRequestMutation()
+  const busy = submitRequest.isPending
   const { showToast } = usePortalToast()
   const branches = useQuery({
     queryKey: ['course-request', 'branches'],
     queryFn: () => branchApi.getPublicBranches({ scope: 'schedule' }),
-    enabled: !demo && Boolean(active && active.type !== 'HOLD'),
+    enabled: Boolean(active && active.type !== 'HOLD'),
   })
   useEffect(() => {
     if (active) dialog.current?.showModal()
   }, [active])
-  const sites = demo ? demoBranches.map((name) => ({ id: name, name })) : (branches.data ?? [])
+  const sites = branches.data ?? []
   async function send(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    if (!active || !view || pending.current) return
+    if (!active || !view || busy) return
     const form = new FormData(e.currentTarget)
-    pending.current = true
-    setBusy(true)
     setFailure('')
     try {
       if (!view.enrollmentId) throw new Error('Chưa tìm thấy lượt ghi danh cho lớp này.')
@@ -114,21 +112,11 @@ export function StudentExamResultsPage() {
         if (!request.branchId) throw new Error('Hãy chọn cơ sở nguyện vọng.')
         if (active.type === 'RETURN' && allowMode) request.resumeMode = String(form.get('mode'))
       }
-      if (demo)
-        saveDemo((state) => {
-          state.requests[request.type] = request
-        })
-      else {
-        await sendCourseRequest(request)
-        void retry()
-      }
+      await submitRequest.mutateAsync(request)
       dialog.current?.close()
-      showToast('Đã lưu yêu cầu trong bản mẫu.')
+      showToast('Đã gửi yêu cầu học vụ tới Giáo vụ.')
     } catch (err) {
       setFailure(err instanceof Error ? err.message : 'Chưa gửi được yêu cầu.')
-    } finally {
-      pending.current = false
-      setBusy(false)
     }
   }
   if (loading) return <PortalLoadingBlock label="Đang tải bảng điểm..." />
@@ -258,7 +246,7 @@ export function StudentExamResultsPage() {
                       ))}
                     </select>
                   </label>
-                  {!demo && branches.isError && (
+                  {branches.isError && (
                     <button
                       className="sc-button"
                       type="button"

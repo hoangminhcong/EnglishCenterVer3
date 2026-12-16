@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: Phase 10 — Student Portal (Overview, Homework Submission & Academic Requests)
-  version: 1.0.0
+  version: 1.1.0
   description: >
     3 APIs Cổng Học viên trên client-web (#33–35 trong SYSTEM_API_OVERVIEW.md).
+    Thống nhất 100% tên trường & enum với Phase 08 (Academic), Phase 09 (Teacher) và DB (002, 005, 006, 007, 011).
     Bảng DB chính: student_profiles, enrollments, classes, class_sessions, attendance_records,
     class_assignments, assignment_submissions, official_exam_grades, student_academic_requests.
 servers:
@@ -29,7 +30,7 @@ paths:
       x-scope: CLIENT
       responses:
         '200':
-          description: Dữ liệu tổng quan cổng học viên.
+          description: Dữ liệu tổng quan cổng học viên (đồng nhất tên trường với Phase 08 & Phase 09).
           content:
             application/json:
               schema:
@@ -78,6 +79,10 @@ paths:
       tags: [StudentPortal]
       operationId: createStudentAcademicRequest
       summary: "#35 Học viên gửi yêu cầu học vụ (REPEAT, HOLD, RETURN, CONTINUE) tới Giáo vụ"
+      description: >
+        Khi requestType = HOLD, không bắt buộc desiredBranchId, desiredShift, desiredScheduleDays.
+        Khi requestType = RETURN (Bảo lưu quay lại học), bắt buộc resumeMode (CONTINUE | REPEAT) cùng cơ sở/ca/lịch.
+        Khi đẩy sang placement_queue ở DB, REPEAT được ánh xạ sang queue_type = RETAKE.
       security:
         - bearerAuth: []
       x-permission: student.enrolled
@@ -106,72 +111,241 @@ components:
       $ref: './common-schemas.yaml#/components/securitySchemes/bearerAuth'
 
   schemas:
+    ScoreBreakdownDto:
+      type: object
+      required: [lc, rc, total]
+      properties:
+        lc:
+          type: integer
+          minimum: 0
+          maximum: 495
+        rc:
+          type: integer
+          minimum: 0
+          maximum: 495
+        total:
+          type: integer
+          minimum: 0
+          maximum: 990
+
+    StudentPortalProfileDto:
+      type: object
+      required: [id, userId, studentCode, fullName, email, phone, learningStatus, entryScore, goalScore]
+      properties:
+        id:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+          description: student_profiles.id
+        userId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+          description: user_accounts.id (dùng để đối chiếu phiên đăng nhập hiện tại).
+        studentCode:
+          type: string
+        fullName:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+        dateOfBirth:
+          type: [string, "null"]
+          format: date
+        schoolOrWork:
+          type: string
+        branchName:
+          type: [string, "null"]
+        learningStatus:
+          type: string
+          enum: [WAITING_PLACEMENT, STUDYING, ON_HOLD, COMPLETED, STOPPED]
+        entryScore:
+          $ref: '#/components/schemas/ScoreBreakdownDto'
+        goalScore:
+          $ref: '#/components/schemas/ScoreBreakdownDto'
+
+    StudentPortalClassInfoDto:
+      type: object
+      required: [id, classCode, courseId, courseName, branchName, scheduleLabel, scheduleDays, timeSlot, roomLabel, startDate, totalSessions]
+      properties:
+        id:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        classCode:
+          type: string
+        courseId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        courseName:
+          type: string
+        branchName:
+          type: string
+        teacherName:
+          type: [string, "null"]
+        scheduleLabel:
+          type: string
+        scheduleDays:
+          type: string
+        timeSlot:
+          type: string
+          example: "18:00–20:00"
+        roomLabel:
+          type: string
+        startDate:
+          $ref: './common-schemas.yaml#/components/schemas/IsoDate'
+        endDate:
+          type: [string, "null"]
+          format: date
+        totalSessions:
+          type: integer
+
+    StudentPortalSessionDto:
+      type: object
+      required: [sessionId, sessionNumber, date, topic, content, activityType, sessionStatus]
+      properties:
+        sessionId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        sessionNumber:
+          type: integer
+        date:
+          $ref: './common-schemas.yaml#/components/schemas/IsoDate'
+        topic:
+          type: string
+        content:
+          type: string
+        activityType:
+          type: string
+          enum: [class, review, demo, mid, final]
+        sessionStatus:
+          type: string
+          enum: [scheduled, completed, rescheduled, cancelled]
+
+    StudentPortalAttendanceDto:
+      type: object
+      required: [sessionId, sessionNumber, date, status, note]
+      properties:
+        sessionId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        sessionNumber:
+          type: integer
+        date:
+          $ref: './common-schemas.yaml#/components/schemas/IsoDate'
+        status:
+          type: string
+          enum: ["", Present, Late, Excused, Unexcused]
+        note:
+          type: string
+
+    StudentPortalAssignmentDto:
+      type: object
+      required: [assignmentId, assignmentNumber, code, richContent, isDemoTest, isClosed, submission]
+      properties:
+        assignmentId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        assignmentNumber:
+          type: integer
+          minimum: 1
+        code:
+          type: string
+          example: "BTVN01"
+        richContent:
+          type: string
+          description: Nội dung HTML đã sanitize (giữ màu chữ, in đậm, liên kết, xuống dòng giống Teacher Portal).
+        isDemoTest:
+          type: boolean
+        dueAt:
+          type: [string, "null"]
+          format: date-time
+        isClosed:
+          type: boolean
+        submission:
+          $ref: '#/components/schemas/StudentSubmissionResultDto'
+
+    StudentPortalExamGradeDto:
+      type: object
+      required: [gradeId, category, partBreakdown, listeningRaw, readingRaw, listeningScore, readingScore, totalScore]
+      properties:
+        gradeId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        category:
+          type: string
+          enum: [MID, FINAL]
+        examDate:
+          type: [string, "null"]
+          format: date
+        partBreakdown:
+          $ref: './phase-09-teacher-portal.yaml#/components/schemas/Toeic8PartBreakdown'
+        listeningRaw:
+          type: integer
+        readingRaw:
+          type: integer
+        listeningScore:
+          type: integer
+        readingScore:
+          type: integer
+        totalScore:
+          type: integer
+
+    StudentPortalEnrollmentSummaryDto:
+      type: object
+      required: [enrollmentId, enrollmentCode, classId, classCode, courseId, courseName, branchName, academicStatus, commitment, registeredAt]
+      properties:
+        enrollmentId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        enrollmentCode:
+          type: string
+        classId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        classCode:
+          type: string
+        courseId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        courseName:
+          type: string
+        branchName:
+          type: string
+        academicStatus:
+          type: string
+          enum: [STUDYING, ON_HOLD, COMPLETED, STOPPED, TRANSFERRED]
+        commitment:
+          type: string
+          enum: [VALID, LOST, UNDETERMINED]
+        registeredAt:
+          $ref: './common-schemas.yaml#/components/schemas/IsoDate'
+
     StudentPortalOverviewDto:
       type: object
-      required: [hasEnrollment, student, classInfo, sessions, attendance, assignments, grades, academicRequests]
+      required: [hasEnrollment, referenceToday, student, enrollmentId, classInfo, enrollments, sessions, attendance, assignments, grades, academicRequests]
       properties:
         hasEnrollment:
           type: boolean
+        referenceToday:
+          $ref: './common-schemas.yaml#/components/schemas/IsoDate'
         student:
-          type: object
-          required: [id, studentCode, fullName, email, phone, learningStatus]
-          properties:
-            id:
-              $ref: './common-schemas.yaml#/components/schemas/Uuid'
-            studentCode:
-              type: string
-            fullName:
-              type: string
-            email:
-              type: string
-            phone:
-              type: string
-            learningStatus:
-              type: string
-              enum: [WAITING_PLACEMENT, STUDYING, ON_HOLD, COMPLETED, STOPPED]
-            entryTotalScore:
-              type: [integer, "null"]
-            goalTotalScore:
-              type: [integer, "null"]
+          $ref: '#/components/schemas/StudentPortalProfileDto'
+        enrollmentId:
+          type: [string, "null"]
+          format: uuid
+          description: enrollment đang hiển thị (dùng khi gửi yêu cầu học vụ #35).
         classInfo:
-          type: [object, "null"]
-          properties:
-            id:
-              $ref: './common-schemas.yaml#/components/schemas/Uuid'
-            classCode:
-              type: string
-            courseId:
-              $ref: './common-schemas.yaml#/components/schemas/Uuid'
-            courseName:
-              type: string
-            branchName:
-              type: string
-            teacherName:
-              type: [string, "null"]
-            scheduleLabel:
-              type: string
-            roomLabel:
-              type: string
-            startDate:
-              $ref: './common-schemas.yaml#/components/schemas/IsoDate'
-            totalSessions:
-              type: integer
+          oneOf:
+            - $ref: '#/components/schemas/StudentPortalClassInfoDto'
+            - type: "null"
+        enrollments:
+          type: array
+          items:
+            $ref: '#/components/schemas/StudentPortalEnrollmentSummaryDto'
         sessions:
           type: array
           items:
-            type: object
+            $ref: '#/components/schemas/StudentPortalSessionDto'
         attendance:
           type: array
           items:
-            type: object
+            $ref: '#/components/schemas/StudentPortalAttendanceDto'
         assignments:
           type: array
           items:
-            type: object
+            $ref: '#/components/schemas/StudentPortalAssignmentDto'
         grades:
           type: array
           items:
-            type: object
+            $ref: '#/components/schemas/StudentPortalExamGradeDto'
         academicRequests:
           type: array
           items:
@@ -180,10 +354,10 @@ components:
     SubmitAssignmentRequest:
       type: object
       properties:
-        driveLink:
+        submissionUrl:
           type: string
           format: uri
-        studentAnswerNote:
+        studentNote:
           type: string
         lcCorrect:
           type: [integer, "null"]
@@ -206,7 +380,7 @@ components:
 
     StudentSubmissionResultDto:
       type: object
-      required: [assignmentId, hasSubmission, gradeStatus, version]
+      required: [assignmentId, hasSubmission, gradeStatus, teacherComment, version]
       properties:
         assignmentId:
           $ref: './common-schemas.yaml#/components/schemas/Uuid'
@@ -216,6 +390,14 @@ components:
           type: [string, "null"]
         studentNote:
           type: string
+        lcCorrect:
+          type: [integer, "null"]
+        rcCorrect:
+          type: [integer, "null"]
+        demoLcScore:
+          type: [integer, "null"]
+        demoRcScore:
+          type: [integer, "null"]
         gradeStatus:
           type: string
           enum: ["", PASS, FAIL, COMPLETED, MISSING]
@@ -224,24 +406,37 @@ components:
         submittedAt:
           type: [string, "null"]
           format: date-time
+        gradedAt:
+          type: [string, "null"]
+          format: date-time
         version:
           $ref: './common-schemas.yaml#/components/schemas/OptimisticVersion'
 
     CreateStudentAcademicRequest:
       type: object
-      required: [requestType, desiredBranchId, desiredShift, desiredScheduleDays]
+      required: [enrollmentId, requestType]
       properties:
+        enrollmentId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
         requestType:
           type: string
           enum: [REPEAT, HOLD, RETURN, CONTINUE]
+        resumeMode:
+          type: [string, "null"]
+          enum: [CONTINUE, REPEAT, null]
+          description: Bắt buộc khi requestType = RETURN (Chọn Học tiếp hoặc Học lại).
         desiredBranchId:
-          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+          type: [string, "null"]
+          format: uuid
+          description: Bắt buộc khi requestType khác HOLD.
         desiredShift:
-          type: string
-          enum: ["18h", "20h"]
+          type: [string, "null"]
+          enum: ["18h", "20h", null]
+          description: Bắt buộc khi requestType khác HOLD.
         desiredScheduleDays:
-          type: string
-          enum: ["2-4-6", "3-5-7"]
+          type: [string, "null"]
+          enum: ["2-4-6", "3-5-7", null]
+          description: Bắt buộc khi requestType khác HOLD.
         reason:
           type: string
         detailNote:
@@ -249,15 +444,20 @@ components:
 
     StudentAcademicRequestDto:
       type: object
-      required: [id, requestCode, requestType, status, createdAt]
+      required: [id, requestCode, enrollmentId, requestType, status, version, createdAt]
       properties:
         id:
           $ref: './common-schemas.yaml#/components/schemas/Uuid'
         requestCode:
           type: string
+        enrollmentId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
         requestType:
           type: string
           enum: [REPEAT, HOLD, RETURN, CONTINUE]
+        resumeMode:
+          type: [string, "null"]
+          enum: [CONTINUE, REPEAT, null]
         desiredBranchId:
           type: [string, "null"]
           format: uuid
@@ -267,8 +467,12 @@ components:
           type: [string, "null"]
         reason:
           type: string
+        detailNote:
+          type: string
         status:
           type: string
           enum: [PENDING, APPROVED, REJECTED, CANCELLED, COMPLETED]
+        version:
+          $ref: './common-schemas.yaml#/components/schemas/OptimisticVersion'
         createdAt:
           $ref: './common-schemas.yaml#/components/schemas/IsoDateTime'

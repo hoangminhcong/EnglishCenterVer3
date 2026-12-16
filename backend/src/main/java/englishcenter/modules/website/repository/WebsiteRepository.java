@@ -1,0 +1,101 @@
+package englishcenter.modules.website.repository;
+
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.UUID;
+
+import englishcenter.modules.website.dto.WebsiteDtos.*;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+@Repository
+public class WebsiteRepository {
+    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
+    private final JdbcClient jdbc;
+
+    public WebsiteRepository(JdbcClient jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    public List<ScheduleSlotDto> slots() {
+        return jdbc.sql("""
+                SELECT id, label, study_days, start_time, end_time FROM schedule_slots
+                WHERE is_active ORDER BY display_order, id
+                """).query((rs, i) -> new ScheduleSlotDto(rs.getString("id"), rs.getString("label"),
+                        rs.getString("study_days"), TIME.format(rs.getObject("start_time", LocalTime.class)),
+                        TIME.format(rs.getObject("end_time", LocalTime.class)))).list();
+    }
+
+    public List<PublicScheduleClassDto> schedules(UUID branchId, UUID courseId, Integer month, Integer year) {
+        String sql = """
+                SELECT c.id, c.class_code, c.course_id,
+                       COALESCE(NULLIF(k.schedule_title, ''), k.name) AS course_name,
+                       k.schedule_subtitle AS course_subtitle,
+                       c.branch_id, b.name AS branch_name, b.short_label AS branch_short_label,
+                       c.study_mode, c.start_date, c.schedule_slot_id,
+                       s.label AS schedule_label, s.study_days, s.start_time, s.end_time,
+                       c.room_label, c.capacity,
+                       seats.enrolled_count,
+                       CASE WHEN c.status='open' AND seats.enrolled_count>=c.capacity THEN 'full'
+                            ELSE c.status END AS status
+                FROM classes c
+                JOIN courses k ON k.id=c.course_id AND k.status='ACTIVE'
+                JOIN branches b ON b.id=c.branch_id AND b.is_active AND b.show_in_schedule
+                JOIN schedule_slots s ON s.id=c.schedule_slot_id AND s.is_active
+                CROSS JOIN LATERAL (
+                    SELECT count(*) AS enrolled_count FROM enrollments e
+                    WHERE e.class_id=c.id AND e.registration_status='ENROLLED'
+                ) seats
+                WHERE c.is_published_on_web AND c.approval_status='APPROVED'
+                """;
+        if (branchId != null) sql += " AND c.branch_id=:branchId";
+        if (courseId != null) sql += " AND c.course_id=:courseId";
+        if (month != null) sql += " AND EXTRACT(MONTH FROM c.start_date)=:month";
+        if (year != null) sql += " AND EXTRACT(YEAR FROM c.start_date)=:year";
+        var query = jdbc.sql(sql + " ORDER BY c.start_date, s.display_order, c.class_code");
+        if (branchId != null) query.param("branchId", branchId);
+        if (courseId != null) query.param("courseId", courseId);
+        if (month != null) query.param("month", month);
+        if (year != null) query.param("year", year);
+        return query.query((rs, i) -> new PublicScheduleClassDto(
+                rs.getObject("id", UUID.class),
+                rs.getString("class_code"),
+                rs.getObject("course_id", UUID.class),
+                rs.getString("course_name"),
+                rs.getString("course_subtitle"),
+                rs.getObject("branch_id", UUID.class),
+                rs.getString("branch_name"),
+                rs.getString("branch_short_label"),
+                rs.getString("study_mode"),
+                rs.getObject("start_date", LocalDate.class),
+                rs.getString("schedule_slot_id"),
+                rs.getString("schedule_label"),
+                rs.getString("study_days"),
+                TIME.format(rs.getObject("start_time", LocalTime.class)),
+                TIME.format(rs.getObject("end_time", LocalTime.class)),
+                rs.getString("room_label"),
+                rs.getInt("capacity"),
+                rs.getInt("enrolled_count"),
+                rs.getString("status"))).list();
+    }
+
+    public boolean insertLead(UUID id, PublicConsultationRequest input) {
+        // Kiểm tra khóa học và cơ sở đang hoạt động ngay trong câu ghi, tránh nhận mã đã ngừng.
+        return jdbc.sql("""
+                INSERT INTO leads(id, full_name, phone, email, school_or_work, facebook_url, purpose, current_level,
+                    target_score_text, interested_course_id, interested_course_label, preferred_branch_id,
+                    preferred_contact_time, note, bucket)
+                SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, c.id, COALESCE(c.name, ?), b.id, ?, ?, 'WEB_UNASSIGNED'
+                FROM (SELECT CAST(? AS UUID) AS course_id, CAST(? AS UUID) AS branch_id) x
+                LEFT JOIN courses c ON c.id=x.course_id AND c.status='ACTIVE'
+                LEFT JOIN branches b ON b.id=x.branch_id AND b.is_active
+                WHERE (x.course_id IS NULL OR c.id IS NOT NULL)
+                  AND (x.branch_id IS NULL OR b.id IS NOT NULL)
+                """).params(id, input.fullName(), input.phone(), input.email(), input.schoolOrWork(),
+                        input.facebookUrl(), input.purpose(), input.currentLevel(), input.targetScoreText(),
+                        input.interestedCourseLabel(), input.preferredContactTime(), input.note(),
+                        input.interestedCourseId(), input.preferredBranchId()).update() == 1;
+    }
+}

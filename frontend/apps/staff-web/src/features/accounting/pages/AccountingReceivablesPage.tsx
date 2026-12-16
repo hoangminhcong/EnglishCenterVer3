@@ -23,7 +23,7 @@ import type { AccountingReceivableStatus } from '@english-center/contracts'
 import { formatDate, formatVnd, matchText, paginate } from '@english-center/utils'
 import { ActionGuard } from '@/app/guards/ActionGuard'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
-import { coursesApi } from '@/features/courses/api/coursesApi'
+import { demoCoursesApi } from '@/features/courses/api/demoCoursesApi'
 import { demoCmsApi } from '@/features/content/api/demoCmsApi'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { useToast } from '@/shared/feedback/useToast'
@@ -73,7 +73,7 @@ export function AccountingReceivablesPage() {
 
   const { data: courses = [] } = useQuery({
     queryKey: ['staff', 'courses', 'lookup'],
-    queryFn: () => coursesApi.listLookup(),
+    queryFn: () => demoCoursesApi.listLookup(),
   })
 
   const { data: branches = [] } = useQuery({

@@ -109,12 +109,17 @@ export default function ConsultationModal({
     setSubmitStatus(null)
 
     try {
+      const matchedCourse = courses.find(
+        (c) => `${c.scheduleTitle} ${c.scheduleSubtitle}`.trim() === values.courseName,
+      )
+      const matchedBranch = branches.find((b) => b.name === values.branchName)
       const response = await scheduleApi.submitConsultation({
-        scheduleId: schedule.id,
         fullName: values.fullName.trim(),
         phone: values.phone.replace(/\s+/g, ''),
         email: values.email.trim() || undefined,
+        courseId: matchedCourse?.id ?? schedule.courseId,
         courseName: values.courseName,
+        branchId: matchedBranch?.id ?? schedule.branchId,
         branchName: values.branchName,
         note: values.note.trim() || undefined,
       })

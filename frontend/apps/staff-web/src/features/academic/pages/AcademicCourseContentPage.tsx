@@ -1,18 +1,12 @@
+import { useAcademicCourses } from '@/features/courses/hooks/useAcademicCourses'
 import { useStaffAuth } from '@/features/auth/hooks/useStaffAuth'
 import { useState } from 'react'
 import { Plus } from 'lucide-react'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { ThemedSection } from '@/shared/components/ThemedSection'
-import {
-  localWorkflow,
-  useResource,
-  useSave,
-  rows,
-  keyOf,
-  routeId,
-  text,
-  type Row,
-} from '@/services/api/workflow'
+import { rows, keyOf, text, type Row } from '@/services/api/workflowData'
+import { trainingApi } from '@/features/training/api/trainingApi'
+import { useTrainingQuery, useTrainingSave } from '@/features/training/hooks/useTraining'
 import {
   feedback,
   table,
@@ -20,6 +14,7 @@ import {
   choices,
   dialog,
   field,
+  formSelect,
   formActions,
   values,
 } from '@/shared/workflow'
@@ -27,11 +22,12 @@ export function AcademicCourseContentPage() {
   const { can } = useStaffAuth()
   const [selected, setCourse] = useState(''),
     [editing, setEditing] = useState<Row | null>(null),
-    courses = useResource('/staff/courses', { context: 'CURRICULUM' }),
-    options = choices(rows(courses.data), 'courseId', 'name'),
+    courses = useAcademicCourses('CURRICULUM'),
+    options = choices(rows(courses.data), 'id', 'name'),
     course = options.some(([id]) => id === selected) ? selected : options[0]?.[0] || '',
-    syllabus = useResource('/staff/academic/course-syllabi', { courseId: course }, !!course),
-    save = useSave()
+    syllabus = useTrainingQuery(['syllabus', course], () => trainingApi.syllabus(course), !!course),
+    save = useTrainingSave()
+  const limit = courses.data?.find((item) => item.id === course)?.sessionsCount
   return (
     <ThemedSection as="section" theme="amber" className="wf academic-page">
       <PageHeader
@@ -91,24 +87,28 @@ export function AcademicCourseContentPage() {
             onSubmit={(e) => {
               const f = values(e),
                 id = keyOf(editing, 'sessionId'),
-                path = '/staff/academic/courses/' + routeId(course) + '/sessions',
                 payload = {
                   sessionNumber: Number(f.sessionNumber),
+                  activityType: f.activityType,
                   title: f.title,
                   content: f.content,
                 }
               save.mutate(
                 () =>
                   id
-                    ? localWorkflow.patch(path + '/' + routeId(id), { ...payload, version: editing.version })
-                    : localWorkflow.post(path, payload),
+                    ? trainingApi.updateLesson(course, id, { ...payload, version: editing.version })
+                    : trainingApi.createLesson(course, payload),
                 { onSuccess: () => setEditing(null) },
               )
             }}
           >
             <div className="wf-grid">
-              {field('Số buổi', 'sessionNumber', editing.sessionNumber, 'number', true, { min: 1 })}
-              {field('Chủ đề', 'title', editing.title, 'text', true)}
+              {field('Số buổi', 'sessionNumber', editing.sessionNumber, 'number', true, { min: 1, max: limit })}
+              {formSelect('Loại buổi', 'activityType', [
+                ['class', 'Học chính'], ['review', 'Ôn tập'], ['demo', 'Học thử'],
+                ['mid', 'Giữa khóa'], ['final', 'Cuối khóa'],
+              ], text(editing, 'activityType') || 'class')}
+              {field('Chủ đề', 'title', editing.title, 'text', true, { maxLength: 200 })}
               <label className="wf-field wf-wide">
                 Nội dung
                 <textarea name="content" defaultValue={text(editing, 'content')} required />

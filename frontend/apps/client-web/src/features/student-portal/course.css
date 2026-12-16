@@ -837,6 +837,30 @@
 .sc-sheet .sc-step {
   padding-inline-start: 14px;
 }
+.sc-sheet-rich {
+  line-height: 1.68;
+  color: var(--ink);
+  white-space: pre-wrap;
+}
+.sc-sheet-rich p,
+.sc-sheet-rich div {
+  margin: 0;
+  color: inherit;
+}
+.sc-sheet-rich p + p,
+.sc-sheet-rich div + div {
+  margin-top: 4px;
+}
+.sc-sheet-rich ul,
+.sc-sheet-rich ol {
+  margin: 6px 0;
+  padding-inline-start: 20px;
+}
+.sc-sheet-rich a {
+  color: var(--blue);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .sc-dialog footer {
   margin-top: 16px;
   justify-content: flex-end;

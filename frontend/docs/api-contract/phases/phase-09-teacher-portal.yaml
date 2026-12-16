@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Phase 09 — Teacher Portal (Schedule, Attendance, Homework & 8-Part Grades)
-  version: 1.0.0
+  version: 1.1.0
   description: >
     14 APIs tác nghiệp Giảng viên (#121–134 trong SYSTEM_API_OVERVIEW.md).
     Phạm vi dữ liệu OWN: chỉ truy cập các lớp được phân công (trừ tab OPEN xin nhận lớp).
@@ -109,7 +109,7 @@ paths:
             type: integer
       responses:
         '200':
-          description: Danh sách buổi dạy theo tháng hoặc danh sách lớp đang mở.
+          description: Danh sách buổi dạy theo tháng hoặc danh sách lớp đang mở (kèm requestStatus).
           content:
             application/json:
               schema:
@@ -179,6 +179,11 @@ paths:
           required: true
           schema:
             $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        - name: teachingStatus
+          in: query
+          schema:
+            type: string
+            enum: [UPCOMING, TEACHING, COMPLETED]
         - name: todayOnly
           in: query
           schema:
@@ -217,7 +222,7 @@ paths:
             $ref: './common-schemas.yaml#/components/schemas/Uuid'
       responses:
         '200':
-          description: Danh sách học viên và trạng thái điểm danh buổi học.
+          description: Danh sách học viên (định danh chuẩn bằng enrollmentId) và trạng thái điểm danh buổi học.
           content:
             application/json:
               schema:
@@ -250,6 +255,7 @@ paths:
                   $ref: './common-schemas.yaml#/components/schemas/Uuid'
                 entries:
                   type: array
+                  minItems: 1
                   items:
                     type: object
                     required: [enrollmentId, status]
@@ -264,6 +270,9 @@ paths:
                         enum: [Present, Late, Excused, Unexcused]
                       note:
                         type: string
+                      version:
+                        type: [integer, "null"]
+                        minimum: 1
       responses:
         '200':
           description: Đã lưu bảng điểm danh buổi học.
@@ -275,6 +284,8 @@ paths:
                 properties:
                   sessionId:
                     $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        '409':
+          $ref: './common-schemas.yaml#/components/responses/Conflict'
 
   /staff/teacher/assignments:
     get:
@@ -497,6 +508,9 @@ paths:
                     properties:
                       enrollmentId:
                         $ref: './common-schemas.yaml#/components/schemas/Uuid'
+                      examDate:
+                        type: [string, "null"]
+                        format: date
                       partBreakdown:
                         $ref: '#/components/schemas/Toeic8PartBreakdown'
       responses:
@@ -511,7 +525,7 @@ paths:
     put:
       tags: [TeacherGrades]
       operationId: updateOfficialExamGrade
-      summary: "#134 Sửa bảng điểm kiểm tra kèm lý do thay đổi & audit log"
+      summary: "#134 Sửa bảng điểm kiểm tra kèm lý do thay đổi bắt buộc & audit log"
       security:
         - bearerAuth: []
       x-permission: grades.update
@@ -528,12 +542,16 @@ paths:
           application/json:
             schema:
               type: object
-              required: [partBreakdown, version]
+              required: [partBreakdown, changeReason, version]
               properties:
+                examDate:
+                  type: [string, "null"]
+                  format: date
                 partBreakdown:
                   $ref: '#/components/schemas/Toeic8PartBreakdown'
                 changeReason:
                   type: string
+                  minLength: 1
                 version:
                   $ref: './common-schemas.yaml#/components/schemas/OptimisticVersion'
       responses:
@@ -554,7 +572,7 @@ components:
   schemas:
     TeacherSessionPlanDto:
       type: object
-      required: [sessionId, classId, classCode, sessionNumber, date, topic, content]
+      required: [sessionId, classId, classCode, sessionNumber, date, time, topic, content, roomLabel]
       properties:
         sessionId:
           $ref: './common-schemas.yaml#/components/schemas/Uuid'
@@ -568,18 +586,21 @@ components:
           type: integer
         date:
           $ref: './common-schemas.yaml#/components/schemas/IsoDate'
-        topic:
+        time:
           type: string
-        content:
-          type: string
+          example: "18:00"
         scheduleLabel:
           type: string
         roomLabel:
           type: string
+        topic:
+          type: string
+        content:
+          type: string
 
     AttendanceEntryDto:
       type: object
-      required: [enrollmentId, fullName, status, version]
+      required: [enrollmentId, fullName, status]
       properties:
         enrollmentId:
           $ref: './common-schemas.yaml#/components/schemas/Uuid'
@@ -596,7 +617,9 @@ components:
         note:
           type: string
         version:
-          $ref: './common-schemas.yaml#/components/schemas/OptimisticVersion'
+          type: [integer, "null"]
+          minimum: 1
+          description: null nếu học viên chưa được điểm danh lần nào ở buổi này.
 
     ClassAssignmentDto:
       type: object
@@ -690,13 +713,29 @@ components:
         category:
           type: string
           enum: [MID, FINAL]
+        examDate:
+          type: [string, "null"]
+          format: date
         partBreakdown:
-          $ref: '#/components/schemas/Toeic8PartBreakdown'
+          oneOf:
+            - $ref: '#/components/schemas/Toeic8PartBreakdown'
+            - type: "null"
+        listeningRaw:
+          type: [integer, "null"]
+          minimum: 0
+          maximum: 100
+        readingRaw:
+          type: [integer, "null"]
+          minimum: 0
+          maximum: 100
         listeningScore:
           type: [integer, "null"]
         readingScore:
           type: [integer, "null"]
         totalScore:
           type: [integer, "null"]
+        canEdit:
+          type: boolean
         version:
-          $ref: './common-schemas.yaml#/components/schemas/OptimisticVersion'
+          type: [integer, "null"]
+          minimum: 1

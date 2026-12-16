@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { testAuthoringApi } from '../src/features/learning/api/testAuthoringApi.ts'
+import { demoCoursesApi } from '../src/features/courses/api/demoCoursesApi.ts'
 import { coursesApi } from '../src/features/courses/api/coursesApi.ts'
 import { mockAuthAdapter } from '../src/features/auth/adapters/mockAuthAdapter.ts'
 import { cmsApi } from '../src/features/content/api/cmsApi.ts'
 import { uploadMedia } from '../src/features/content/api/mediaApi.ts'
 import { accountsApi } from '../src/features/accounts/api/accountsApi.ts'
 import { authService } from '../src/features/auth/services/authService.ts'
-import { readStaffIdentityStore, writeStaffIdentityStore } from '../src/features/auth/mocks/staffIdentityMockStore.ts'
+import { salesApi } from '../src/features/sales/services/salesApi.ts'
 import { isPermittedStaffRoute } from '../src/services/permissions/permissions.config.ts'
-import { runWorkflow } from '../src/services/mock/roleWorkflows/store.mjs'
-import { seed } from '../src/services/mock/roleWorkflows/seed.mjs'
+import { trainingApi } from '../src/features/training/api/trainingApi.ts'
 
 test('staff authenticates over HTTP, refreshes once on 401 and submits the displayed version', async (t) => {
   const calls = []
@@ -51,7 +51,7 @@ test('staff authenticates over HTTP, refreshes once on 401 and submits the displ
 
 test('staff can browse sample courses and restore an empty session offline', async (t) => {
   const network = t.mock.method(globalThis, 'fetch', () => { throw new Error('Unexpected network request') })
-  assert.ok((await coursesApi.listCourses()).length > 0)
+  assert.ok((await demoCoursesApi.listCourses()).length > 0)
   assert.equal(await mockAuthAdapter.getCurrentUser(), null)
   assert.equal(network.mock.callCount(), 0)
 })
@@ -68,45 +68,53 @@ test('two exams with the same name get separate URLs and full TOEIC defaults', a
   assert.deepEqual(first.parts.map(part => part.partNumber), [1, 2, 3, 4, 5, 6, 7])
 })
 
-test('tuvan can sign in and resume sales on a browser that stored only students', async (t) => {
-  t.after(async () => {
-    await mockAuthAdapter.logout()
-    localStorage.clear()
+test('Sales uses the staff session, server pages, preview and the same key on a retry', async (t) => {
+  const user = { portalType: 'STAFF', userId: 'u2', employeeId: 'e2', username: 'advisor',
+    role: 'SALES', scopeType: 'OWN', fullName: 'Sale', defaultLandingRoute: '/sales/dashboard',
+    permissions: ['sales.dashboard.view', 'sales.courses.view', 'sales.leads.view', 'sales.leads.update',
+      'sales.registrations.view', 'sales.registrations.create', 'sales.registrations.update'] }
+  const record = { leadId: 'lead', classId: 'c', kind: 'SINGLE', courseId: 'course' }
+  const confirmation = { ...record, offerVersion: 4, clientStudentId: 'student' }
+  let submitted = 0
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    const { pathname, searchParams } = new URL(url)
+    if (pathname === '/api/v1/auth/login') return Response.json({ user, accessToken: 'staff' })
+    if (pathname === '/api/v1/auth/logout') return Response.json({})
+    assert.equal(options.headers.Authorization, 'Bearer staff')
+    if (pathname === '/api/v1/auth/me/profile') return Response.json(user)
+    if (pathname === '/api/v1/staff/sales/leads') {
+      assert.equal(searchParams.get('bucket'), 'WEB_UNASSIGNED')
+      assert.equal(searchParams.get('q'), 'An & Hà')
+      assert.equal(searchParams.get('page'), '2')
+      return Response.json({ items: [{ leadId: 'lead' }], total: 23 })
+    }
+    if (pathname.endsWith('/leads/lead/claim')) return Response.json({ ...record, bucket: 'MINE' })
+    if (pathname.endsWith('/registrations/preview')) return Response.json(confirmation)
+    if (pathname.endsWith('/registrations/r/status')) {
+      assert.deepEqual(JSON.parse(options.body), { toStatus: 'CANCELLED', version: 2 })
+      return Response.json({ registrationStatus: 'CANCELLED' })
+    }
+    assert.equal(pathname, '/api/v1/staff/sales/registrations')
+    assert.equal(options.method, 'POST')
+    assert.deepEqual(JSON.parse(options.body), confirmation)
+    assert.equal(options.headers['Idempotency-Key'], 'same-key')
+    submitted++
+    return Response.json({ ...confirmation, registrationId: 'r' }, { status: 201 })
   })
-  const identity = readStaffIdentityStore()
-  const removed = new Set(identity.roleAssignments.filter(r => r.roleId === 'SALES').map(r => r.userId))
-  identity.userAccounts = identity.userAccounts.filter(a => !removed.has(a.id))
-  identity.employeeProfiles = identity.employeeProfiles.filter(p => !removed.has(p.userId))
-  identity.roleAssignments = identity.roleAssignments.filter(r => !removed.has(r.userId))
-  identity.employeeProfiles[0].fullName = 'Edited profile'
-  writeStaffIdentityStore(identity)
-
-  const db = seed()
-  db.students = db.leads.filter(l => l.bucket === 'MINE').map(({ ownerId: _owner, bucket: _bucket, ...student }) => student)
-  delete db.leads
-  db.students[0].fullName = 'Edited student'
-  db.enrollments = db.enrollments.map(({ leadId, ownerId: _owner, ...e }) => ({ ...e, studentId: leadId }))
-  localStorage.setItem('ec_role_workflows_v1', JSON.stringify(db))
-
-  const result = await mockAuthAdapter.login({ identifier: 'tuvan', password: 'Staff@2026', rememberMe: false })
-  assert.equal(result.outcome, 'AUTHENTICATED')
-  const session = await mockAuthAdapter.getCurrentUser()
-  assert.equal(session.role, 'SALES')
-  assert.equal(session.defaultLandingRoute, '/sales/dashboard')
+  const { session } = await authService.login({ identifier: user.username, password: 'test' })
   for (const path of ['/sales/dashboard', '/sales/courses', '/sales/registrations/new', '/sales/registrations']) {
     assert.ok(isPermittedStaffRoute(session, path), path)
   }
   assert.equal(isPermittedStaffRoute(session, '/accounts'), false)
-  const saved = readStaffIdentityStore()
-  assert.equal(saved.employeeProfiles[0].fullName, 'Edited profile')
-  assert.equal(saved.userAccounts.filter(a => a.username === 'tuvan').length, 1)
-  const get = (path, params) => runWorkflow(session, 'GET', path, params)
-  assert.equal(get('/staff/sales/registrations').items[0].fullName, 'Edited student')
-  assert.ok(get('/staff/training/center-classes').length)
-  const { items: [lead] } = get('/staff/sales/leads', { bucket: 'WEB_UNASSIGNED' })
-  await runWorkflow(session, 'POST', '/staff/sales/leads/' + lead.id + '/claim')
-  assert.equal(get('/staff/sales/leads/' + lead.id).bucket, 'MINE')
-  assert.equal(get('/staff/sales/dashboard').registeredCustomers, db.enrollments.length)
+  const page = await salesApi.leads({ bucket: 'WEB_UNASSIGNED', page: 2, q: 'An & Hà' })
+  assert.equal(page.total, 23)
+  assert.equal((await salesApi.claim(page.items[0].leadId)).bucket, 'MINE')
+  const preview = await salesApi.preview(record)
+  const saved = await salesApi.createRegistration(preview, 'same-key')
+  assert.equal((await salesApi.createRegistration(preview, 'same-key')).registrationId, saved.registrationId)
+  assert.equal(submitted, 2)
+  assert.equal((await salesApi.cancel(saved.registrationId, 2)).registrationStatus, 'CANCELLED')
+  await authService.logout()
 })
 
 test('admin uses the staff bearer, encoded filters and server-issued passwords on all seven routes', async (t) => {
@@ -207,4 +215,87 @@ test('CMS uses staff bearer and server IDs while media travels as multipart and 
     'GET staff/cms/news', 'POST staff/cms/news', 'PUT staff/cms/news/article-1',
     'GET staff/cms/achievements', 'POST staff/cms/achievements', 'PUT staff/cms/achievements/item-1',
   ])
+})
+
+test('staff course and combo APIs use HTTP with the displayed versions and ordered UUIDs', async (t) => {
+  const calls = []
+  const user = { portalType: 'STAFF', userId: 'u1', employeeId: 'e1', username: 'manager',
+    role: 'ADMIN', scopeType: 'ALL', permissions: ['courses.view', 'courses.create', 'courses.update'], fullName: 'An' }
+  const a = crypto.randomUUID(), b = crypto.randomUUID(), comboId = crypto.randomUUID()
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    const { pathname, search } = new URL(url)
+    if (pathname === '/api/v1/auth/login') return Response.json({ user, accessToken: 'catalog-test' })
+    if (pathname === '/api/v1/auth/logout') return Response.json({})
+    assert.equal(options.headers.Authorization, 'Bearer catalog-test')
+    if (pathname === '/api/v1/auth/me/profile') return Response.json(user)
+    const body = JSON.parse(options.body ?? '{}')
+    const route = pathname.replace('/api/v1/staff/', '')
+    calls.push(options.method + ' ' + route + search)
+    if (options.method === 'GET') return Response.json([])
+    assert.equal('id' in body || 'firstCourseId' in body, false)
+    assert.equal(body.version, options.method === 'PUT' ? 3 : undefined)
+    if (route.startsWith('course-combos')) {
+      assert.deepEqual(body.courseIds, options.method === 'PUT' ? [b, a] : [a, b])
+    } else {
+      assert.equal(body.minEntryScore, null)
+      assert.equal(body.isFeatured, true)
+      assert.equal(body.thumbnailUrl, '/course.png')
+    }
+    return Response.json({ ...body, version: 4 })
+  })
+  await authService.login({ identifier: 'manager', password: 'test' })
+  try {
+    await coursesApi.listCourses({ context: 'CLASS_CREATE', status: 'ACTIVE' })
+    await coursesApi.listCourses({ context: 'CURRICULUM' })
+    const course = { name: 'TOEIC', code: 'FD', slug: 'fd', sessionsCount: 1, listedTuitionVnd: 0,
+      minEntryScore: null, thumbnailUrl: '/course.png', status: 'DRAFT', isFeatured: true }
+    await coursesApi.upsertCourse(course)
+    await coursesApi.upsertCourse({ ...course, id: a, version: 3, status: 'ACTIVE' })
+    await coursesApi.listCombos()
+    const combo = { name: 'Gói học', priceVnd: 1000, status: 'DRAFT', courseIds: [a, b] }
+    await coursesApi.upsertCombo(combo)
+    await coursesApi.upsertCombo({ ...combo, id: comboId, version: 3, courseIds: [b, a], firstCourseId: a })
+    assert.deepEqual(calls, [
+      'GET courses?context=CLASS_CREATE&status=ACTIVE', 'GET courses?context=CURRICULUM',
+      'POST courses', 'PUT courses/' + a, 'GET course-combos', 'POST course-combos', 'PUT course-combos/' + comboId,
+    ])
+  } finally {
+    await authService.logout()
+  }
+})
+
+test('academic classes and lessons preserve backend UUIDs and versions', async (t) => {
+  const user = { portalType: 'STAFF', userId: crypto.randomUUID(), employeeId: crypto.randomUUID(),
+    role: 'ACADEMIC', scopeType: 'ALL', fullName: 'Giáo vụ', permissions: ['classes.update', 'course-content.update'] }
+  const courseId = crypto.randomUUID(), classId = crypto.randomUUID()
+  const lessonId = crypto.randomUUID(), applicationId = crypto.randomUUID()
+  const input = { sessionNumber: 1, title: 'Buổi học', content: 'Nghe', activityType: 'review' }
+  const path = '/api/v1/staff/academic/'
+  const calls = []
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    const { pathname, search } = new URL(url)
+    if (pathname === '/api/v1/auth/login') return Response.json({ user, accessToken: 'academic' })
+    if (pathname === '/api/v1/auth/logout') return new Response(null, { status: 204 })
+    assert.equal(options.headers.Authorization, 'Bearer academic')
+    assert.ok(pathname.startsWith(path))
+    calls.push([options.method, pathname.slice(path.length) + search, options.body && JSON.parse(options.body)])
+    return Response.json({})
+  })
+  await authService.login({ identifier: 'academic', password: 'test' })
+  try {
+    await trainingApi.academicClasses({ tab: 'APPROVAL' })
+    await trainingApi.approve(classId, 3, applicationId)
+    await trainingApi.syllabus(courseId)
+    await trainingApi.createLesson(courseId, input)
+    await trainingApi.updateLesson(courseId, lessonId, { ...input, version: 2 })
+    assert.deepEqual(calls, [
+      ['GET', 'classes?tab=APPROVAL', undefined],
+      ['POST', 'classes/' + classId + '/approve', { version: 3, applicationId }],
+      ['GET', 'course-syllabi?courseId=' + courseId, undefined],
+      ['POST', 'courses/' + courseId + '/sessions', input],
+      ['PATCH', 'courses/' + courseId + '/sessions/' + lessonId, { ...input, version: 2 }],
+    ])
+  } finally {
+    await authService.logout()
+  }
 })

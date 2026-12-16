@@ -65,7 +65,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [items, total]
+                required: [items, total, pagination]
                 properties:
                   items:
                     type: array
@@ -73,6 +73,8 @@ paths:
                       $ref: '#/components/schemas/SalesLeadDto'
                   total:
                     type: integer
+                  pagination:
+                    $ref: './common-schemas.yaml#/components/schemas/PaginationMeta'
     post:
       tags: [SalesLeads]
       operationId: createSalesLead
@@ -246,13 +248,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                required: [products]
-                properties:
-                  products:
-                    type: array
-                    items:
-                      type: object
+                $ref: '#/components/schemas/RegistrationOptionsResponse'
 
   /staff/sales/registrations:
     get:
@@ -275,6 +271,8 @@ paths:
           schema:
             type: integer
             minimum: 2020
+        - $ref: './common-schemas.yaml#/components/parameters/PageQuery'
+        - $ref: './common-schemas.yaml#/components/parameters/PageSizeQuery'
       responses:
         '200':
           description: Danh sách hồ sơ đăng ký.
@@ -282,7 +280,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [items, total]
+                required: [items, total, pagination]
                 properties:
                   items:
                     type: array
@@ -290,6 +288,8 @@ paths:
                       $ref: '#/components/schemas/SalesRegistrationDto'
                   total:
                     type: integer
+                  pagination:
+                    $ref: './common-schemas.yaml#/components/schemas/PaginationMeta'
     post:
       tags: [SalesRegistrations]
       operationId: createSalesRegistration
@@ -467,14 +467,25 @@ components:
           type: string
         entryTestScore:
           type: [integer, "null"]
+        interestedCourseId:
+          type: [string, "null"]
+          format: uuid
         interestedCourseLabel:
           type: string
+        preferredBranchId:
+          type: [string, "null"]
+          format: uuid
         preferredContactTime:
+          type: string
+        note:
           type: string
         bucket:
           type: string
           enum: [WEB_UNASSIGNED, MINE]
         ownerUserId:
+          type: [string, "null"]
+          format: uuid
+        linkedStudentId:
           type: [string, "null"]
           format: uuid
         version:
@@ -545,9 +556,95 @@ components:
         version:
           $ref: './common-schemas.yaml#/components/schemas/OptimisticVersion'
 
+    RegistrationOptionProductDto:
+      type: object
+      required: [id, name, version]
+      properties:
+        id:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        courseId:
+          type: [string, "null"]
+          format: uuid
+        comboId:
+          type: [string, "null"]
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        listedTuitionVnd:
+          type: integer
+          minimum: 0
+        priceVnd:
+          type: integer
+          minimum: 0
+        firstCourseId:
+          type: [string, "null"]
+          format: uuid
+        courseIds:
+          type: array
+          items:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        orderedCourses:
+          type: array
+          items:
+            type: object
+            required: [id, courseId, name]
+            properties:
+              id:
+                $ref: './common-schemas.yaml#/components/schemas/Uuid'
+              courseId:
+                $ref: './common-schemas.yaml#/components/schemas/Uuid'
+              name:
+                type: string
+              sessionsCount:
+                type: integer
+        version:
+          $ref: './common-schemas.yaml#/components/schemas/OptimisticVersion'
+
+    RegistrationOptionsResponse:
+      type: object
+      required: [products]
+      properties:
+        products:
+          type: array
+          items:
+            $ref: '#/components/schemas/RegistrationOptionProductDto'
+        id:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        courseId:
+          type: [string, "null"]
+          format: uuid
+        comboId:
+          type: [string, "null"]
+          format: uuid
+        name:
+          type: string
+        firstCourseId:
+          type: [string, "null"]
+          format: uuid
+        orderedCourses:
+          type: array
+          items:
+            type: object
+            required: [id, courseId, name]
+            properties:
+              id:
+                $ref: './common-schemas.yaml#/components/schemas/Uuid'
+              courseId:
+                $ref: './common-schemas.yaml#/components/schemas/Uuid'
+              name:
+                type: string
+        listedTuitionVnd:
+          type: integer
+        priceVnd:
+          type: integer
+        version:
+          $ref: './common-schemas.yaml#/components/schemas/OptimisticVersion'
+
     RegistrationPreviewDto:
       type: object
-      required: [leadId, kind, courseId, productName, classId, classCode, commitment, offerVersion, tuitionVnd, warnings]
+      required: [leadId, fullName, email, kind, courseId, productName, classId, classCode, schedule, branch, occupancy, commitment, offerVersion, tuitionVnd, warnings]
       properties:
         leadId:
           $ref: './common-schemas.yaml#/components/schemas/Uuid'
@@ -556,7 +653,7 @@ components:
           format: uuid
         clientUsername:
           type: [string, "null"]
-        studentName:
+        fullName:
           type: string
         email:
           type: string
@@ -600,9 +697,11 @@ components:
 
     SalesRegistrationDto:
       type: object
-      required: [id, enrollmentCode, leadId, classId, courseId, kind, commitment, tuitionVnd, registrationStatus, academicStatus, registeredAt, version]
+      required: [id, registrationId, enrollmentCode, leadId, fullName, phone, email, classId, classCode, courseId, courseName, productName, branchId, branch, schedule, occupancy, capacity, kind, commitment, tuitionVnd, offerVersion, registrationStatus, academicStatus, registeredAt, version]
       properties:
         id:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        registrationId:
           $ref: './common-schemas.yaml#/components/schemas/Uuid'
         enrollmentCode:
           type: string
@@ -611,7 +710,16 @@ components:
         studentId:
           type: [string, "null"]
           format: uuid
-        studentName:
+        clientStudentId:
+          type: [string, "null"]
+          format: uuid
+        clientUsername:
+          type: [string, "null"]
+        fullName:
+          type: string
+        phone:
+          type: string
+        email:
           type: string
         classId:
           $ref: './common-schemas.yaml#/components/schemas/Uuid'
@@ -619,9 +727,31 @@ components:
           type: string
         courseId:
           $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        courseName:
+          type: string
         comboId:
           type: [string, "null"]
           format: uuid
+        productName:
+          type: string
+        branchId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        schedule:
+          type: string
+        scheduleLabel:
+          type: string
+        branch:
+          type: string
+        branchName:
+          type: string
+        occupancy:
+          type: integer
+        capacity:
+          type: integer
+        teacher:
+          type: [string, "null"]
+        teacherName:
+          type: [string, "null"]
         kind:
           type: string
           enum: [SINGLE, COMBO]
@@ -629,6 +759,8 @@ components:
           type: string
           enum: [VALID, LOST, UNDETERMINED]
         tuitionVnd:
+          type: integer
+        offerVersion:
           type: integer
         registrationStatus:
           type: string

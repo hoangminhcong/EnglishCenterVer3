@@ -1,22 +1,22 @@
 # Tiến độ English Center V3
 
-Ngày 16/12/2026, đã triển khai Phase 00–03 trên môi trường local. Backend có 30/135 API. Cả hai portal dùng HTTP cho xác thực, các module ở phase sau vẫn dùng dữ liệu mẫu.
+Ngày 17/12/2026, đã hoàn thành triển khai toàn bộ Phase 00–13 trên môi trường local (`dbEC`). Backend đã có đủ **135/135 API** theo contract của Phase 01–13 (cùng 2 helper AI Cerebras xoay key cho Vườn Từ). Hai portal `client-web` và `staff-web` đã dùng HTTP cho toàn bộ các luồng nghiệp vụ.
 
 | Phase | Phạm vi | API đã triển khai ở backend |
 | --- | --- | ---: |
 | 01 | Xác thực và hồ sơ | 11/11 |
 | 02 | Tài khoản và vai trò | 7/7 |
 | 03 | CMS và media | 12/12 |
-| 04 | Khóa học và combo | 0/6 |
-| 05 | Website công khai | 0/10 |
-| 06 | Sales CRM | 0/14 |
-| 07 | Lớp và giáo trình | 0/9 |
-| 08 | Học viên và xếp lớp | 0/7 |
-| 09 | Portal giảng viên | 0/14 |
-| 10 | Portal học viên | 0/3 |
-| 11 | Cấu hình và soạn đề TOEIC | 0/14 |
-| 12 | Thi TOEIC và báo cáo | 0/14 |
-| 13 | Vườn Từ | 0/14 |
+| 04 | Khóa học và combo | 6/6 |
+| 05 | Website công khai | 10/10 |
+| 06 | Sales CRM | 14/14 |
+| 07 | Lớp và giáo trình | 9/9 |
+| 08 | Học viên và xếp lớp | 7/7 |
+| 09 | Portal giảng viên | 14/14 |
+| 10 | Portal học viên | 3/3 |
+| 11 | Cấu hình và soạn đề TOEIC | 14/14 |
+| 12 | Thi TOEIC và báo cáo | 14/14 |
+| 13 | Vườn Từ | 14/14 |
 
 ## Kết quả Phase 00
 
@@ -50,12 +50,114 @@ Ngày 16/12/2026, đã triển khai Phase 00–03 trên môi trường local. Ba
 - Đã chạy Chrome với JAR, PostgreSQL 19 tạm (migration 001–010, seed gốc), kiểm tra đủ 12 endpoint và 6 nhóm media với máy chủ mô phỏng Storage trên loopback. Chưa thử upload lên Supabase thật do môi trường DEV chưa có cấu hình Storage. Các API nội dung vẫn hoạt động khi thiếu cấu hình này.
 - Không thêm migration. Không chạy migration, seed hoặc kiểm thử ghi dữ liệu trên Supabase DEV/TEST hay PROD.
 
-## Supabase DEV/TEST
+## Phase 04 · Khóa học và combo
+
+- Đã triển khai [6 API #68–73](../../frontend/docs/api-contract/phases/phase-04-courses-combos.yaml) trong `modules/courses`. Admin xem, tạo và sửa khóa học, combo. Giáo vụ được đọc khóa học. Backend kiểm tra quyền, phạm vi ALL và phiên bản gửi lên khi sửa. Mã hoặc slug trùng và phiên bản cũ trả 409.
+- `staff-web` dùng HTTP cho trang `/courses`, tab combo và số liệu danh mục trên dashboard. Form lấy phiên bản lúc mở. Combo phải có ít nhất hai khóa khác nhau. API lưu thứ tự trong cùng transaction và trả khóa đầu tiên qua `firstCourseId`.
+- Danh sách chọn khóa khi tạo lớp và xếp lớp dùng `CLASS_CREATE` (chỉ ACTIVE). Màn hình giáo trình dùng `CURRICULUM`. Ghi lớp, buổi học, xếp lớp và các luồng Sale còn dùng dữ liệu mẫu đến Phase 06–08. Website công khai thuộc Phase 05.
+- Java 25 `clean verify` qua 37/37 test. Typecheck các package và hai portal thành công. Lint, build và 23/23 test của staff-web đều qua.
+- Đã kiểm thử Chrome với backend, PostgreSQL 19 tạm, migration 001–010 và seed gốc. Đã chạy đủ 6 API với Admin, kiểm tra thứ tự combo sau khi tải lại, hai ngữ cảnh Giáo vụ và ảnh COURSE với Storage mô phỏng. Upload thật cần [cấu hình Supabase Storage](CMS.md).
+- Không thêm migration. Không chạy migration, seed hay kiểm thử ghi trên Supabase DEV/TEST hoặc PROD.
+
+## PostgreSQL local · Phase 01–04
+
+- Môi trường dev trên máy hiện dùng PostgreSQL local. Flyway đã áp dụng 001–010. Dữ liệu lấy từ seed SQL và các mẫu của hai portal. Không sao chép dữ liệu, phiên đăng nhập hay mã khôi phục từ Supabase.
+- Có 7 hồ sơ nhân sự và 3 học viên, trong đó 1 tài khoản nhân sự bị khóa theo dữ liệu mẫu. Đã nạp 5 vai trò, 74 quyền, thông tin trung tâm, 5 cơ sở, 9 tin, 3 bản ghi vinh danh, 4 khóa học và 1 combo gồm 2 khóa. Ảnh khóa học dùng tệp có sẵn ở client-web.
+- Hai portal dùng chung proxy Vite. Khi cần đổi cổng API trên máy, đặt `DEV_API_PORT` trong `frontend/.env.local` trùng với `server.port` trong `backend/.env`, rồi khởi động lại hai dịch vụ. Cấu hình tải tệp của Phase 03 vẫn tách khỏi PostgreSQL.
+- Đã đối chiếu số bản ghi và kết nối của backend. Không build hoặc chạy lại bộ test trong lần chuyển DB này theo yêu cầu.
+
+## Supabase DEV/TEST (trước khi chuyển sang local)
 
 - Đã chạy và xác thực migration 001–010 với Flyway trên DEV/TEST và nạp dữ liệu nền gồm 5 vai trò, 74 quyền, 4 khóa học và 5 cơ sở. Đã bật RLS cho 56 bảng trong migration và bảng lịch sử Flyway. Hai portal truy cập dữ liệu qua backend.
 - Có 5 tài khoản ứng dụng đang hoạt động, mỗi vai trò một tài khoản kèm hồ sơ. Tài khoản nằm trong `public.user_accounts`. Backend dùng profile dev và đọc cấu hình riêng của máy từ `backend/.env` khi chạy trong thư mục backend.
 - Giữ dữ liệu DEV/TEST giữa các lần chạy. Test tự động tiếp tục dùng DB tách biệt. Chưa áp dụng migration hoặc seed lên PROD.
 
-## Tiếp theo
+## Phase 05 · Website công khai
 
-Phase 04 triển khai khóa học và combo theo 6 API của contract.
+- Đã triển khai đủ [10 API #11–20](../../frontend/docs/api-contract/phases/phase-05-public-website.yaml) trong `modules/website`, dùng lại `CmsService` và `CourseService`. `SecurityConfig` đã mở 9 route `GET /public/*` và `POST /public/consultations` (JSON).
+- `GET /public/schedules` lọc lớp đã duyệt và công khai (`is_published_on_web = true`, `approval_status = 'APPROVED'`) theo `branchId`, `courseId`, `month`, `year`, trả đủ `courseSubtitle`, `branchShortLabel`, `studyDays`, `startTime`, `endTime`. `POST /public/consultations` chuẩn hóa SĐT Việt Nam, nhận đủ 5 trường thông tin bổ sung (`facebookUrl`, `schoolOrWork`, `purpose`, `currentLevel`, `targetScoreText`) cùng `source`, `scheduleId` tùy chọn và lưu vào `leads` (`bucket = 'WEB_UNASSIGNED'`).
+- `client-web` đã nối HTTP cho toàn bộ 10 luồng công khai: thông tin trung tâm (`useCenterInfo`), hệ thống cơ sở (`branchApi`), danh sách và chi tiết khóa học (`courseApi`), lịch khai giảng chỉ hiển thị lớp công khai từ DB (`scheduleApi`, `SchedulePage`), vinh danh học viên (`achievements.ts`), tin tức và chi tiết bài viết (`newsApi`) và form đăng ký tư vấn (`consultationApi`, `ConsultationForm`, `ConsultationModal`).
+- `staff-web` đã nối `/public/schedules/references` qua HTTP cho danh mục khung ca học chuẩn; `/public/branches` trong `localWorkflow` vẫn giữ mock đến Phase 06–08 để khớp mã cơ sở của các luồng Sales/Academic chưa chuyển DB.
+- Biên dịch backend Java 25 (`clean compile`, bỏ qua test theo yêu cầu), typecheck (`tsc -b`) và lint (`oxlint`) cả `client-web` lẫn `staff-web` đều qua với 0 lỗi, 0 cảnh báo. Chưa chạy bộ test tự động và kiểm thử trình duyệt theo yêu cầu.
+- Không thêm migration, không thay đổi schema trên DB.
+
+## Phase 06 · Sales CRM
+
+- Đã triển khai [14 API #94–107](../../frontend/docs/api-contract/phases/phase-06-sales-crm.yaml). Thống kê tháng tính theo ngày tạo khách ở Việt Nam, đếm mỗi khách có ghi danh chưa hủy một lần. Đã nối tìm kiếm, phân trang, nhận khách từ website, tra cứu trùng, thêm và sửa hồ sơ theo phiên bản.
+- `staff-web` dùng HTTP cho bốn trang Sales và thông báo khách web. Đăng ký hỗ trợ khóa lẻ, lớp của khóa đầu tiên trong combo, xem trước cam kết và học phí, xác nhận tài khoản học viên, sửa và hủy. Đã gỡ kho CRM, các trang mock Sales cũ, các bước duyệt hồ sơ Sale mẫu và đồng bộ tư vấn, ghi danh qua trình duyệt. Xem [quyền và giao dịch](SECURITY.md).
+- Đã nối [API danh sách lớp #91](../../frontend/docs/api-contract/phases/phase-07-academic-classes-syllabus.yaml) cùng danh mục cơ sở thật. [API tổng quan #33](../../frontend/docs/api-contract/phases/phase-10-student-portal.yaml) trả ghi danh chưa hủy và dữ liệu lớp cho học viên đã liên kết. `client-web` dùng kết quả này cho quyền vào “Khóa học của tôi”. Đường dẫn cũ `/demo/student` chuyển sang trang thật. Nộp bài và gửi yêu cầu học vụ (#34–35) chưa nối backend, vẫn là tác vụ cục bộ thuộc Phase 10.
+- Backend dùng cấu hình PostgreSQL local hiện có. DB đã có migration 001–010, có khóa và combo nhưng chưa có lớp. Chưa thể chọn lớp để ghi danh trên DB này. Không thêm hay áp dụng migration, không baseline, không nạp seed và không ghi dữ liệu thử.
+- Đã biên dịch backend Java 25 (`-DskipTests compile`) và kiểm tra kiểu TypeScript hai portal cùng các gói contracts và api-client. Chưa chạy kiểm thử tự động, kiểm thử API hay trình duyệt theo yêu cầu.
+
+## Phase 07 · Lớp, giáo trình và giám sát đào tạo
+
+- Đã nối [9 API #89–91 và #108–113](../../frontend/docs/api-contract/phases/phase-07-academic-classes-syllabus.yaml). Giáo vụ mở lớp theo UUID khóa và cơ sở, ngày khai giảng, mã ca, phòng và sức chứa. Lớp mới chờ duyệt, chưa mở tuyển sinh. Khi duyệt, lớp mở tuyển sinh và Sale có thể ghi danh trực tiếp nếu còn chỗ. Website tiếp tục dùng #15 với các điều kiện công khai của Phase 05.
+- Giáo vụ quản lý nội dung theo số buổi của khóa. Duyệt lớp tạo đủ số buổi theo mã ca 246 hoặc 357, bắt đầu từ ngày học hợp lệ đầu tiên kể từ ngày khai giảng. Mỗi buổi lưu nội dung giáo trình tại thời điểm duyệt. Buổi chưa có giáo trình có liên kết rỗng và nội dung trống. Việc sửa giáo trình sau đó không ghi đè lịch đã sinh.
+- Đã nối thêm [#121–125](../../frontend/docs/api-contract/phases/phase-09-teacher-portal.yaml) để giảng viên xem tổng quan, danh sách lớp phụ trách, lịch tháng, nộp đơn và xem kế hoạch giảng dạy. Giáo vụ duyệt một đơn và từ chối các đơn chờ còn lại trong cùng giao dịch. Nếu chưa có đơn, Giáo vụ có thể duyệt mở lớp trước và phân công sau mà vẫn giữ lịch cũ.
+- Admin xem lớp, tiến độ, sĩ số, chuyên cần và lịch công khai đang tuyển. Bổ sung trường tùy chọn `attendanceCount` cho số lượt điểm danh để tính tỷ lệ theo cơ sở. Các trang đã nối dùng API, bỏ kho lớp mẫu, ánh xạ UUID sang mã khóa mẫu và ca học dự phòng. Dữ liệu xếp lớp học viên ở Phase 08, điểm danh, bài tập và điểm số ở phần còn lại của Phase 09 vẫn tách riêng cho đến khi nối API.
+- PostgreSQL local `dbEC` đã có 4 ca chuẩn, 5 cơ sở và 4 khóa đang hoạt động. Tại thời điểm đọc chưa có lớp và giáo trình. Không đổi schema, không chạy migration, baseline, seed hay ghi dữ liệu thử.
+- Biên dịch Java 25 với `-DskipTests compile` và kiểm tra kiểu TypeScript cho cả hai portal, contracts và api-client thành công. Chưa chạy bộ test, thử API hay kiểm thử trình duyệt theo yêu cầu.
+
+## Phase 08 · Học viên, hàng đợi xếp lớp, bảo lưu và chuyển lớp
+
+- Đã triển khai đủ [7 API #114–120](../../frontend/docs/api-contract/phases/phase-08-academic-students-placement.yaml) trong `modules/training` (`PlacementController`, `PlacementService`, `PlacementRepository`, `PlacementKeys`, `PlacementDtos`) và mở route tương ứng trong `SecurityConfig`.
+- Giáo vụ tra cứu danh sách học viên có phân trang (`STUDYING`, `ON_HOLD`, `STOPPED`), tra cứu hàng đợi xếp lớp & bảo lưu (`NEW`, `CONTINUE`, `RETAKE`, `RETURN`, `HOLD`) kèm mã ca gợi ý, cập nhật cam kết đầu ra (`VALID`/`LOST`, kiểm tra `placement_queue.version`), duyệt bảo lưu (`APPROVE_HOLD`, kiểm tra `student_academic_requests.version`, đồng bộ trạng thái `ON_HOLD` sang `enrollments`, `placement_queue` và `student_profiles`).
+- Luồng xem trước (`#118`), xác nhận xếp lớp (`#119`, có `Idempotency-Key` trong `idempotency_keys`, khóa dòng lớp & kiểm tra sức chứa, tự tính phí học lại khi `RETAKE`/`RETURN+REPEAT` + cam kết `LOST`, đóng ghi danh cũ và tạo ghi danh mới) và chuyển lớp (`#120`, ghi `class_transfer_history`) đều chạy trong transaction. Truy vấn đọc `resume_mode` tương thích ngược trên schema `001–010` hiện tại của `dbEC` mà không cần sửa DB.
+- `staff-web` đã nối HTTP 100% cho [AcademicStudentsPage.tsx](../../frontend/apps/staff-web/src/features/academic/pages/AcademicStudentsPage.tsx) (dùng lại `#108` thay cho `/placement-options` giả) và thông báo trên [StaffHeader.tsx](../../frontend/apps/staff-web/src/layouts/StaffLayout/StaffHeader.tsx) (gỡ hoàn toàn `localWorkflow` khỏi header). Đã xóa toàn bộ mock Giáo vụ (`roleWorkflows/academic.mjs`, `academicApi.ts`, `useAcademic.ts` và 5 trang mock cũ của phân hệ Giáo vụ).
+- Biên dịch Java 25 (`-o -DskipTests compile`), typecheck (`tsc -b`) và lint (`oxlint`) `staff-web` đều qua với 0 lỗi, 0 cảnh báo. Chưa chạy bộ test tự động hay kiểm thử trình duyệt theo yêu cầu.
+- Không thay đổi schema trên `dbEC` (giữ nguyên `001–010`).
+
+## Phase 09 · Điểm danh, bài tập về nhà và bảng điểm giảng viên
+
+- Đã hoàn thiện đủ 9 API còn lại [#126–134](../../frontend/docs/api-contract/phases/phase-09-teacher-portal.yaml) trong `modules/training` (`TeacherController`, `TeacherService`, `TeacherRepository`, `TeacherDtos`) và mở route tương ứng trong `SecurityConfig`, nâng tổng số API Giảng viên lên 14/14 (#121–134).
+- Điểm danh (`#126–127`): tải danh sách học viên theo buổi học đã sinh của lớp phụ trách, lưu hàng loạt trạng thái `Present`/`Late`/`Excused`/`Unexcused` kèm ghi chú và optimistic locking (`version`), tự động ghi nhận lịch sử vào `attendance_audit_logs` khi thay đổi trạng thái hoặc ghi chú.
+- Bài tập về nhà (`#128–131`): tải danh mục bài tập của lớp cùng danh sách nộp bài theo từng bài tập, giao bài mới (`assignmentNumber` duy nhất theo lớp), chỉnh sửa bài tập có kiểm tra `version` và chấm bài từng học viên (`PASS`/`FAIL`/`COMPLETED`/`MISSING`, ghi `graded_by`, kiểm tra `version`).
+- Bảng điểm kiểm tra (`#132–134`): nhập và sửa điểm `MID`/`FINAL` theo đủ 8 phần TOEIC (`p1`, `p2`, `p3`, `p4`, `p5`, `p6`, `p7s`, `p7d`), quy đổi điểm Nghe/Đọc từ bảng quy đổi đang hoạt động (`toeic_conversion_rows`, có công thức dự phòng chuẩn TOEIC khi DB chưa có bảng quy đổi hoạt động), ghi `grade_audit_logs`, và tự động đẩy vào `placement_queue` khi nhập điểm `FINAL` (`RETAKE` nếu chưa đạt `passing_score`, `CONTINUE` sang khóa tiếp theo trong combo nếu đạt). Truy vấn đọc `exam_date` tương thích ngược trên schema `001–010` của `dbEC` mà không cần đổi DB.
+- `staff-web` đã nối HTTP 100% cho [teacherWorkflow.ts](../../frontend/apps/staff-web/src/features/teacher/api/teacherWorkflow.ts) (dùng `#122`), [TeacherAttendancePage.tsx](../../frontend/apps/staff-web/src/features/teacher/pages/TeacherAttendancePage.tsx) (dùng `#125`, `#126`, `#127`), [TeacherAssignmentsPage.tsx](../../frontend/apps/staff-web/src/features/teacher/pages/TeacherAssignmentsPage.tsx) (`#128–131`) và [TeacherGradebookPage.tsx](../../frontend/apps/staff-web/src/features/teacher/pages/TeacherGradebookPage.tsx) (`#132–134`). Đã xóa hoàn toàn thư mục `services/mock/roleWorkflows/`, `services/api/workflow.ts` và toàn bộ các tệp mock/trang cũ của phân hệ Giảng viên (`teacherApi.ts`, `useTeacher.ts`, 4 trang Teacher cũ).
+- Biên dịch backend Java 25 (`-o -DskipTests compile`, 105 file nguồn), typecheck (`tsc -b`) và lint (`oxlint`, 158 file) `staff-web` đều qua với 0 lỗi, 0 cảnh báo. Chưa chạy bộ test tự động hay kiểm thử trình duyệt theo yêu cầu.
+- Không thay đổi schema trên `dbEC` (giữ nguyên `001–010`).
+
+## Phase 10 · Cổng học viên (Nộp bài tập về nhà & Yêu cầu học vụ)
+
+- Đã hoàn thiện đủ 3/3 API [#33–35](../../frontend/docs/api-contract/phases/phase-10-student-portal.yaml) trong `modules/student` (`StudentPortalController`, `StudentPortalService`, `StudentPortalRepository`, `PortalDtos`) và mở route `POST /assignments/{id}/submissions`, `POST /support-requests` cho `PORTAL_CLIENT` trong `SecurityConfig`.
+- Tổng quan cổng học viên (`#33`): sửa truy vấn bài tập sang `LEFT JOIN assignment_submissions` để học viên chuyển lớp hoặc ghi danh sau vẫn thấy toàn bộ bài tập giảng viên đã giao trong lớp.
+- Nộp/sửa bài tập về nhà (`#34` `POST /assignments/{id}/submissions`): xác minh học viên thuộc lớp của bài tập, kiểm tra trạng thái đóng (`is_closed`) và trạng thái đã đạt (`PASS`/`COMPLETED`), kiểm tra `version` chống ghi đè, chuẩn hóa link HTTP(S), hỗ trợ cả BTVN thường lẫn tự nhập điểm luyện tập/Demo Test, và tự đặt lại `grade_status = ''` khi nộp lại bài `MISSING`.
+- Gửi yêu cầu học vụ (`#35` `POST /support-requests`): hỗ trợ đủ 4 loại `REPEAT`, `HOLD`, `RETURN`, `CONTINUE`, khóa dòng `enrollments`, chống trùng đơn `PENDING` cùng loại, kiểm tra cơ sở nguyện vọng hoạt động và tự ánh xạ `REPEAT -> RETAKE` khi ghi vào `placement_queue` (tự gắn vào hàng đợi `WAITING` chưa có đơn từ Final Test nếu có để tránh trùng hàng đợi Giáo vụ). Ghi cột `resume_mode` linh hoạt theo `information_schema.columns` nên chạy an toàn trên schema `001–010` của `dbEC` và tự bật đủ khi áp dụng migration `011`.
+- `client-web` đã nối HTTP 100% cho [studentPortal.repository.ts](../../frontend/apps/client-web/src/features/student-portal/repositories/studentPortal.repository.ts), [portalOverview.ts](../../frontend/apps/client-web/src/features/student-portal/repositories/portalOverview.ts), [useStudentPortal.ts](../../frontend/apps/client-web/src/features/student-portal/hooks/useStudentPortal.ts), [StudentAssignmentsPage.tsx](../../frontend/apps/client-web/src/features/student-portal/pages/StudentAssignmentsPage.tsx) (gửi kèm `version`, hiển thị nhận xét giảng viên, bỏ trùng tiêu đề `BTVN01`, và render HTML định dạng an toàn qua [homeworkHtml.ts](../../frontend/apps/client-web/src/features/student-portal/utils/homeworkHtml.ts)) và [StudentExamResultsPage.tsx](../../frontend/apps/client-web/src/features/student-portal/pages/StudentExamResultsPage.tsx). Đã xóa hoàn toàn `features/student-portal/mocks/studentPortalMockData.ts` cùng toàn bộ lưu cục bộ `localStorage` và `mockDelay` của Cổng học viên.
+- Biên dịch backend Java 25 (`-o -DskipTests clean compile`, 105 file nguồn), typecheck (`tsc -b`) và lint (`oxlint`, 220 file) `client-web` đều qua với 0 lỗi, 0 cảnh báo. Chưa chạy bộ test tự động hay kiểm thử trình duyệt theo yêu cầu.
+- Không thay đổi schema trên `dbEC` (giữ nguyên `001–010`).
+
+## Phase 11 · Cấu hình bảng quy đổi điểm TOEIC và soạn ngân hàng đề thi
+
+- Đã triển khai đủ 14/14 API [#74–87](../../frontend/docs/api-contract/phases/phase-11-toeic-config-authoring.yaml) trong module mới `modules/toeic` (`ToeicConversionController/Service/Repository`, `ToeicAuthoringController/Service/Repository`, `ToeicTestValidator`, `ToeicAuthoringDtos`) và mở route `/staff/config/toeic/conversions/**`, `/staff/learning/tests/**` trong `SecurityConfig`.
+- Bảng quy đổi điểm TOEIC (`#74–78`): quản lý bảng quy đổi 0–100 câu đúng → 5–495 điểm (bội số của 5) cho Listening & Reading, không còn khung thang điểm hay mốc điểm dư thừa; chặn xóa bảng đang `active` hoặc đang được gắn với đề thi (`409`); kích hoạt nguyên tử (lưu trữ bảng cũ trước khi kích hoạt bảng mới theo chỉ mục duy nhất `uq_toeic_conversion_tables_single_active`).
+- Ngân hàng và soạn thảo đề TOEIC (`#79–87`): danh sách đề kèm bộ lọc trạng thái/bộ sưu tập/tìm kiếm và số lỗi kiểm định (`validationErrorCount`), chi tiết đủ 7 Part/nhóm câu hỏi/câu hỏi/phương án/đáp án/lịch sử phiên bản/working draft, khởi tạo bản nháp 7 Part với mã & slug duy nhất, lưu biên tập có optimistic locking (`version`), nhân bản độc lập toàn bộ UUID, mở/hủy bản nháp chỉnh sửa (`toeic_test_working_drafts`) bảo toàn phiên bản đang phát hành, kiểm định và xuất bản phiên bản bất biến (`toeic_test_versions` — sinh UUID mới cho `v2+` để không đụng khóa chính của `v1`), và chuyển trạng thái `published`/`hidden`/`archived`.
+- `staff-web` đã nối HTTP 100% cho [toeicConfigApi.ts](../../frontend/apps/staff-web/src/features/toeic-config/api/toeicConfigApi.ts), [ToeicConfigPage.tsx](../../frontend/apps/staff-web/src/features/toeic-config/pages/ToeicConfigPage.tsx), [testAuthoringApi.ts](../../frontend/apps/staff-web/src/features/learning/api/testAuthoringApi.ts), [TestsListPage.tsx](../../frontend/apps/staff-web/src/features/learning/pages/TestsListPage.tsx) (tải chi tiết `#80` khi bấm Xem thử), [TestAuthoringPage.tsx](../../frontend/apps/staff-web/src/features/learning/pages/TestAuthoringPage.tsx) (dùng `crypto.randomUUID()` cho nhóm/câu hỏi/phương án mới và gắn `conversionTableId` UUID) và [TestPreviewModal.tsx](../../frontend/apps/staff-web/src/features/learning/components/TestPreviewModal.tsx). Đã gỡ toàn bộ mock `localStorage` của TOEIC config & ngân hàng đề (`ec_demo_public_tests`, `ec_staff_mock_toeic_*`) và xóa 3 file mock Study Zone không dùng (`learningApi.ts`, `MaterialsPage.tsx`, `learning.types.ts`).
+- Biên dịch backend Java 25 (`-o -DskipTests clean compile`, 113 file nguồn), typecheck (`tsc -b`) và lint (`oxlint`, 155 file) `staff-web` đều qua với 0 lỗi, 0 cảnh báo. Chưa chạy bộ test tự động hay kiểm thử trình duyệt theo yêu cầu.
+- Không thay đổi schema trên `dbEC` (giữ nguyên `001–010`).
+
+## Phase 12 · Thi TOEIC Online, Lịch sử thi & Báo cáo tổng quan Admin
+
+- Đã triển khai đủ 14/14 API [#21–32 và #92–93](../../frontend/docs/api-contract/phases/phase-12-toeic-online-reports.yaml) gồm 12 API thi TOEIC Online & Lịch sử (`ToeicExamController`, `ToeicExamService`, `ToeicExamRepository`, `ToeicExamDtos` trong `modules/toeic`) và 2 API tổng quan/báo cáo quản trị (`AdminReportController`, `AdminReportService`, `AdminReportRepository`, `AdminReportDtos` trong `modules/reports`), đồng thời mở route bảo vệ theo từng portal trong `SecurityConfig`.
+- Thi TOEIC Online & Lịch sử (`#21–32`): danh mục & chi tiết đề xuất bản (hỗ trợ tải đúng phiên bản bất biến qua `versionId`, tuyệt đối không lộ `toeic_answer_keys`), kiểm tra lượt đang làm dở (`in_progress`), khởi tạo lượt thi mới (Full Test hoặc chọn Part & thời lượng, chặn trùng `in_progress` trả `409`), lưu tiến độ đáp án/cờ xem lại/tạm dừng đồng hồ ở màn hình giới thiệu Part (`timer_paused_at`) và khóa phát âm thanh 1 lần đơn điệu (`NOT_PLAYED -> PLAYING -> COMPLETED/LOCKED` trong `toeic_attempt_audio_states`), hủy lượt thi (`discarded`), nộp bài & chấm điểm 100% trên server (quy đổi điểm Listening/Reading từ `toeic_conversion_rows` khi đủ điều kiện Full Test và tăng `toeic_tests.attempts_count`), xem kết quả và lịch sử/chi tiết lượt thi.
+- Dashboard & Báo cáo Admin (`#92–93`): tổng hợp trực tiếp từ PostgreSQL các KPI học viên, nhân sự, khóa học, lớp học, ghi danh, doanh thu ghi danh (`enrollments.agreed_tuition_vnd`), đề thi TOEIC Online, tỷ lệ chuyên cần thực tế theo cơ sở (`attendance_records`) và bảng xếp hạng lượt thi theo bộ đề (`toeic_tests`).
+- `client-web` đã nối HTTP 100% cho [testApi.ts](../../frontend/apps/client-web/src/features/test-online/api/testApi.ts), [attemptApi.ts](../../frontend/apps/client-web/src/features/test-online/api/attemptApi.ts), [historyApi.ts](../../frontend/apps/client-web/src/features/test-online/api/historyApi.ts), [useTestAttempt.ts](../../frontend/apps/client-web/src/features/test-online/hooks/useTestAttempt.ts) (truyền `testVersionId` bất biến) và dọn [App.tsx](../../frontend/apps/client-web/src/App.tsx). Đã xóa hoàn toàn `test-online/mocks/`, `test-online/services/` (`testMockData.ts`, `attemptService.ts`, `scoringService.ts`) và `services/api/portalSync.ts`.
+- `staff-web` đã nối HTTP 100% cho [dashboardApi.ts](../../frontend/apps/staff-web/src/features/dashboard/api/dashboardApi.ts) và [reportsApi.ts](../../frontend/apps/staff-web/src/features/reports/api/reportsApi.ts), gỡ toàn bộ `operationsMockStore` và `mockDelay` khỏi Dashboard và Báo cáo.
+- Biên dịch backend Java 25 (`-o -DskipTests clean compile`, 121 file nguồn), typecheck (`tsc -b`) và lint (`oxlint`) cả `client-web` (216 file) lẫn `staff-web` (155 file) đều qua với 0 lỗi, 0 cảnh báo. Chưa chạy bộ test tự động hay kiểm thử trình duyệt theo yêu cầu.
+- Không thay đổi schema trên `dbEC` (giữ nguyên `001–010`).
+
+## Phase 13 · Vườn Từ — Học từ vựng cá nhân của học viên
+
+- Đã triển khai đủ 14/14 API [#36–49](../../frontend/docs/api-contract/phases/phase-13-vocabulary-garden.yaml) trong module mới `modules/vocabulary` (`VocabularyController`, `VocabularyService`, `VocabularyRepository`, `VocabularyEnrichmentService`, `VocabularyDtos`) và mở route `/students/me/vocabulary/**` cho `PORTAL_CLIENT` trong `SecurityConfig`.
+- Đã cấu hình `infrastructure/ai/CerebrasClient` hỗ trợ xoay vòng nhiều khóa Cerebras (`CEREBRAS_API_KEY`, `CEREBRAS_API_KEY_2`, `CEREBRAS_API_KEY_3` đặt riêng trong `backend/.env` đã được Git bỏ qua, không ghi vào log/tài liệu), tự chuyển khóa kèm cooldown khi gặp `429`/`401`/`403`/`5xx`/lỗi mạng và tự dò model dự phòng khi gặp `404`.
+- Tự động điền phiên âm IPA (General American) và từ loại (`pos`) còn trống qua Cerebras (ngoài DB transaction, có cache trong bộ nhớ và fallback an toàn khi mất mạng) khi tạo chậu (`#40`) hoặc thêm từ (`#44`), đồng thời cung cấp 2 helper nội bộ bảo vệ cùng quyền (`POST /students/me/vocabulary/lookup`, `POST /students/me/vocabulary/parse-text`) thay thế bộ từ điển `.gz` trống ở client và hỗ trợ tách từ vựng từ văn bản OCR/dán tự do.
+- Toàn bộ thao tác học tập và tiến độ đều kiểm tra học viên đã ghi danh hợp lệ (`hasEnrollment`, không ở trạng thái `STOPPED`) và cô lập chặt theo `student_id`: nhóm từ theo batch 5 từ, chống trùng `(en, vi)` không phân biệt hoa thường, nâng cấp `level 0 -> 3 -> 6` theo vòng học (`#46`), chống trùng chiến thắng Speed Review theo `attemptId` trong `vocab_speed_review_wins` và tự tính hạn héo 07:00 giờ Việt Nam (`#47`), đổi lịch ôn khi chậu đã nở hoa (`#48`), và duy trì chuỗi ngày học theo múi giờ `Asia/Ho_Chi_Minh` trong `vocab_student_activity` (`#49`). Kiểm tra động độ dài cột `vocab_words` qua `information_schema.columns` để tương thích an toàn cả schema `001–010` hiện có trên `dbEC` lẫn migration `011`.
+- `client-web` đã nối HTTP 100% cho [gardenRepository.ts](../../frontend/apps/client-web/src/features/vocabulary/gardenRepository.ts) (gỡ sạch `starterWords`, `seedGarden` và kho `localStorage` `ec:vocabulary:garden:v1:*`), [dictionary.ts](../../frontend/apps/client-web/src/features/vocabulary/dictionary.ts), [ImageScan.jsx](../../frontend/apps/client-web/src/features/vocabulary/ImageScan.jsx), [Library.jsx](../../frontend/apps/client-web/src/features/vocabulary/Library.jsx) và [useSpeech.ts](../../frontend/apps/client-web/src/features/vocabulary/useSpeech.ts) (gỡ tải tệp âm thanh mẫu không tồn tại).
+- Biên dịch backend Java 25 (`-o -DskipTests clean compile`, 128 file nguồn), typecheck (`tsc -b`) và lint (`oxlint`, 216 file) `client-web` đều qua với 0 lỗi, 0 cảnh báo. Chưa chạy bộ test tự động hay kiểm thử trình duyệt theo yêu cầu.
+- Không thay đổi schema trên `dbEC` (giữ nguyên `001–010`).
+
+## Hoàn tất & Phần còn lại trước khi lên môi trường thật
+
+- Đã hoàn thành đủ **135/135 API** của cả 13 phase giữa backend Java 25, `client-web` và `staff-web`.
+- Khi sẵn sàng nâng schema lên `011` (`database/migrations/011_add_missing_workflow_columns.sql`), cần người dùng xác nhận trước khi áp dụng lên PostgreSQL để mở đầy đủ `exam_date`, `resume_mode` và giới hạn `180/400/180` ký tự của `vocab_words`.
+- Trước khi triển khai production, cần chạy kiểm thử tự động (`clean verify` + test hai portal), cấu hình biến môi trường thật (PostgreSQL, `JWT_SECRET_BASE64`, Gmail SMTP, Supabase Storage, Cerebras API keys) và rà soát trên môi trường staging.

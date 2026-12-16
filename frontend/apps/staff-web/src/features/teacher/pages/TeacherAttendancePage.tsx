@@ -3,9 +3,11 @@ import { useState } from 'react'
 import { CalendarDays, Save } from 'lucide-react'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { ThemedSection } from '@/shared/components/ThemedSection'
-import { useResource, useSave, localWorkflow, rows, keyOf, text, routeId } from '@/services/api/workflow'
+import { trainingApi } from '@/features/training/api/trainingApi'
+import { useTrainingQuery, useTrainingSave } from '@/features/training/hooks/useTraining'
+import { rows, keyOf, text } from '@/services/api/workflowData'
 import { feedback, table, select } from '@/shared/workflow'
-import { teacherPath, localDate, useClassPicker } from '../api/teacherWorkflow'
+import { localDate, useClassPicker } from '../api/teacherWorkflow'
 import './TeacherPortal.css'
 const statuses = [
   ['Present', 'Có mặt'],
@@ -18,18 +20,18 @@ export function TeacherAttendancePage() {
   const picker = useClassPicker(),
     [session, setSession] = useState(''),
     [message, setMessage] = useState('')
-  const plan = useResource(
-      teacherPath + 'teaching-plans',
-      { classId: picker.classId },
+  const plan = useTrainingQuery(
+      ['teacher-attendance-sessions', picker.classId],
+      () => trainingApi.teachingPlans({ classId: picker.classId }),
       !!picker.classId,
     ),
     sessions = rows(plan.data)
   const activeSession = sessions.some((r) => keyOf(r, 'sessionId') === session)
     ? session
     : keyOf(sessions[0] ?? {}, 'sessionId')
-  const roster = useResource(
-      teacherPath + 'attendance/' + routeId(activeSession),
-      {},
+  const roster = useTrainingQuery(
+      ['teacher-attendance', activeSession],
+      () => trainingApi.attendance(activeSession),
       !!activeSession,
     ),
     list = rows(roster.data, 'entries'),
@@ -38,7 +40,7 @@ export function TeacherAttendancePage() {
       : rows(roster.data, 'rows').length
         ? rows(roster.data, 'rows')
         : rows(roster.data)
-  const save = useSave()
+  const save = useTrainingSave()
   return (
     <ThemedSection as="section" theme="green" className="wf teacher-page">
       <PageHeader
@@ -110,16 +112,19 @@ export function TeacherAttendancePage() {
             e.preventDefault()
             const form = new FormData(e.currentTarget)
             const entries = people.map((r) => {
-              const studentId = keyOf(r, 'studentId')
+              const rowKey = keyOf(r, 'enrollmentId') || keyOf(r, 'studentId')
+              const enrollmentId = text(r, 'enrollmentId') || rowKey
+              const studentId = text(r, 'studentId') || null
               return {
+                enrollmentId,
                 studentId,
-                status: form.get('status-' + studentId),
-                note: form.get('note-' + studentId),
-                version: r.version,
+                status: form.get('status-' + rowKey),
+                note: form.get('note-' + rowKey),
+                version: r.version ?? null,
               }
             })
             save.mutate(
-              () => localWorkflow.post(teacherPath + 'attendance', { sessionId: activeSession, entries }),
+              () => trainingApi.saveAttendance({ sessionId: activeSession, entries }),
               { onSuccess: () => setMessage('Đã lưu điểm danh.') },
             )
           }}
@@ -132,7 +137,7 @@ export function TeacherAttendancePage() {
               'Ghi chú buổi học',
             ],
             people.map((r) => {
-              const id = keyOf(r, 'studentId')
+              const id = keyOf(r, 'enrollmentId') || keyOf(r, 'studentId')
               return {
                 key: id,
                 cells: [

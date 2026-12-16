@@ -1,8 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CLIENT_QUERY_KEYS } from '@/services/api/queryKeys';
 import { useAuth } from '@/features/auth/hooks/useAuth';
-import { studentPortalRepository } from '../repositories/studentPortal.repository';
+import {
+  sendCourseRequest,
+  studentPortalRepository,
+} from '../repositories/studentPortal.repository';
 import type {
+  CourseRequest,
   CreateSupportRequestInput,
   SubmitDemoScoreInput,
   SubmitHomeworkInput,
@@ -29,12 +33,9 @@ export function useStudentPortalData(enabled = true) {
 
   return useQuery({
     queryKey: studentPortalQueryKeys.dataset(studentId),
-    queryFn: () =>
-      studentPortalRepository.getPortalDataset(studentId, {
-        fullName: user?.fullName,
-        email: user?.email,
-        phone: user?.phone,
-      }),
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+    queryFn: () => studentPortalRepository.getPortalDataset(studentId),
     enabled: enabled && Boolean(user?.id),
   });
 }
@@ -90,6 +91,21 @@ export function useCreateSupportRequestMutation() {
   return useMutation({
     mutationFn: (input: CreateSupportRequestInput) =>
       studentPortalRepository.createSupportRequest(studentId, input),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: studentPortalQueryKeys.dataset(studentId),
+      });
+    },
+  });
+}
+
+export function useSendCourseRequestMutation() {
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const studentId = user?.id ?? 'guest';
+
+  return useMutation({
+    mutationFn: (input: CourseRequest) => sendCourseRequest(input),
     onSuccess: () => {
       void queryClient.invalidateQueries({
         queryKey: studentPortalQueryKeys.dataset(studentId),

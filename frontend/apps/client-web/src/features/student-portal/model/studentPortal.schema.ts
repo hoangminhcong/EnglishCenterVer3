@@ -147,6 +147,7 @@ export function validateHomeworkSubmission(
 
   if (lcPart) {
     if (
+      typeof input.lcCorrect !== 'number' ||
       !Number.isInteger(input.lcCorrect) ||
       input.lcCorrect < 0 ||
       input.lcCorrect > lcPart.maxQuestions
@@ -157,6 +158,7 @@ export function validateHomeworkSubmission(
 
   if (rcPart) {
     if (
+      typeof input.rcCorrect !== 'number' ||
       !Number.isInteger(input.rcCorrect) ||
       input.rcCorrect < 0 ||
       input.rcCorrect > rcPart.maxQuestions

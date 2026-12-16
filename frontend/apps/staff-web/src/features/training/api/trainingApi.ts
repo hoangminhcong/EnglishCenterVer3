@@ -1,282 +1,102 @@
-import { getTodayIsoInVietnam, shiftIsoYmd } from '@english-center/utils'
-import type { CenterClassOfferingDto } from '@english-center/contracts'
-import { mockDelay, readMockCollection, writeMockCollection } from '../../../services/mock/mockStorage.ts'
-import { readTeacherOpsStore } from '../../../services/mock/operationsMockStore.ts'
-import { demoCmsApi } from '../../content/api/demoCmsApi.ts'
-import { coursesApi } from '../../courses/api/coursesApi.ts'
-import { readStaffIdentityStore } from '../../auth/mocks/staffIdentityMockStore.ts'
-import type {
-  ActualTrainingClassRecord,
-  PublicOpeningScheduleRecord,
-} from '@/features/training/types/training.types'
+import { createApiClient, type QueryParams } from '@english-center/api-client'
+import { staffRequest } from '@/features/auth/services/authService'
+import type { Row } from '@/services/api/workflowData'
+import type { ActualTrainingClassRecord, PublicOpeningScheduleRecord } from '../types/training.types'
 
-export const CENTER_CLASSES_MOCK_KEY = 'ec_staff_mock_center_classes_v6'
-
-function buildSeedCenterClasses(): CenterClassOfferingDto[] {
-  const today = getTodayIsoInVietnam()
-  return [
-    {
-      id: 'cls-ec-s01',
-      classCode: 'EC-S01',
-      className: 'Submarine 700+ – Tối 3-5-7 (Cs. Hà Đông)',
-      courseId: 'submarine-toeic',
-      branchId: 'cs-ha-dong',
-      studyMode: 'Offline',
-      classTypeLabel: 'Lớp cam kết 700+',
-      startDate: shiftIsoYmd(today, -28),
-      endDate: shiftIsoYmd(today, 24),
-      studyDays: 'Thứ 3 - Thứ 5 - Thứ 7',
-      startTime: '19:30',
-      endTime: '21:30',
-      teacherId: 'acc-stf-007',
-      teacherName: 'Cô Lan Hương',
-      roomLabel: 'Phòng P.301 – Hà Đông',
-      maxStudents: 22,
-      enrolledStudents: 18,
-      status: 'ongoing',
-      isPublishedOnWeb: false,
-    },
-    {
-      id: 'cls-ec-cb02',
-      classCode: 'EC-CB02',
-      className: 'Camp Bomb 450+ – Tối 2-4-6 (Cs. Nam Từ Liêm)',
-      courseId: 'camp-bomb-toeic',
-      branchId: 'cs-nam-tu-liem',
-      studyMode: 'Offline',
-      classTypeLabel: 'Lớp tiêu chuẩn',
-      startDate: shiftIsoYmd(today, -20),
-      endDate: shiftIsoYmd(today, 32),
-      studyDays: 'Thứ 2 - Thứ 4 - Thứ 6',
-      startTime: '18:00',
-      endTime: '20:00',
-      teacherId: 'acc-stf-007',
-      teacherName: 'Cô Lan Hương',
-      roomLabel: 'Phòng P.204 – Nhổn',
-      maxStudents: 24,
-      enrolledStudents: 20,
-      status: 'ongoing',
-      isPublishedOnWeb: false,
-    },
-    {
-      id: 'sch-hd-01',
-      classCode: 'TOEIC-FD01',
-      className: 'Foundation Xây nền – Tối 2-4-6 (Đang tuyển sinh)',
-      courseId: 'foundation-toeic',
-      branchId: 'cs-ha-dong',
-      studyMode: 'Offline',
-      classTypeLabel: 'Lớp xây nền',
-      startDate: shiftIsoYmd(today, 12),
-      endDate: shiftIsoYmd(today, 70),
-      studyDays: 'Thứ 2 - Thứ 4 - Thứ 6',
-      startTime: '18:00',
-      endTime: '20:00',
-      teacherId: 'acc-stf-006',
-      teacherName: 'Thầy Minh Đức',
-      roomLabel: 'Phòng P.202 – Hà Đông',
-      maxStudents: 25,
-      enrolledStudents: 16,
-      registrationDeadline: shiftIsoYmd(today, 10),
-      status: 'open',
-      isPublishedOnWeb: true,
-    },
-    {
-      id: 'sch-hbt-01',
-      classCode: 'HBT-SB12',
-      className: 'Submarine 700+ – Tối 3-5-7 (Cs. Hai Bà Trưng)',
-      courseId: 'submarine-toeic',
-      branchId: 'cs-hai-ba-trung',
-      studyMode: 'Offline',
-      classTypeLabel: 'Lớp cam kết 700+',
-      startDate: shiftIsoYmd(today, 15),
-      endDate: shiftIsoYmd(today, 75),
-      studyDays: 'Thứ 3 - Thứ 5 - Thứ 7',
-      startTime: '18:30',
-      endTime: '20:30',
-      teacherId: 'acc-stf-007',
-      teacherName: 'Cô Lan Hương',
-      roomLabel: 'Phòng P.401 – Tạ Quang Bửu',
-      maxStudents: 22,
-      enrolledStudents: 19,
-      registrationDeadline: shiftIsoYmd(today, 13),
-      status: 'open',
-      isPublishedOnWeb: true,
-    },
-    {
-      id: 'sch-onl-01',
-      classCode: 'ONL-CB11',
-      className: 'Camp Bomb 450+ Trực tuyến Zoom – Tối 3-5-7',
-      courseId: 'camp-bomb-toeic',
-      branchId: 'toeic-online',
-      studyMode: 'Online',
-      classTypeLabel: 'Lớp trực tuyến Zoom',
-      startDate: shiftIsoYmd(today, 8),
-      endDate: shiftIsoYmd(today, 64),
-      studyDays: 'Thứ 3 - Thứ 5 - Thứ 7',
-      startTime: '19:30',
-      endTime: '21:30',
-      teacherId: 'acc-stf-006',
-      teacherName: 'Thầy Minh Đức',
-      roomLabel: 'Zoom LMS Room 02',
-      maxStudents: 20,
-      enrolledStudents: 14,
-      registrationDeadline: shiftIsoYmd(today, 6),
-      status: 'upcoming',
-      isPublishedOnWeb: true,
-    },
-    {
-      id: 'cls-ec-s00',
-      classCode: 'EC-S00',
-      className: 'Submarine 700+ Khóa K10 – Đã hoàn thành',
-      courseId: 'submarine-toeic',
-      branchId: 'cs-tay-son',
-      studyMode: 'Offline',
-      classTypeLabel: 'Lớp cam kết 700+',
-      startDate: shiftIsoYmd(today, -95),
-      endDate: shiftIsoYmd(today, -15),
-      studyDays: 'Thứ 2 - Thứ 5',
-      startTime: '18:30',
-      endTime: '21:00',
-      teacherId: 'acc-stf-007',
-      teacherName: 'Cô Lan Hương',
-      roomLabel: 'Phòng P.302 – Tây Sơn',
-      maxStudents: 22,
-      enrolledStudents: 22,
-      status: 'completed',
-      isPublishedOnWeb: false,
-    },
-  ]
+const website = createApiClient({
+  baseUrl: import.meta.env?.VITE_API_BASE_URL || '/api/v1',
+  credentials: 'omit',
+})
+const get = <T>(path: string, params?: QueryParams) =>
+  staffRequest<T>('GET', path, undefined, { params })
+const academicBase = '/staff/academic'
+const academic = academicBase + '/classes'
+const sessions = (course: string) => academicBase + '/courses/' + encodeURIComponent(course) + '/sessions'
+export type TrainingPage = {
+  items: Row[]
+  total: number
+  pagination: { page: number; pageSize: number; total: number; totalPages: number }
 }
 
-export function readCenterClassesStore(): CenterClassOfferingDto[] {
-  return readMockCollection<CenterClassOfferingDto[]>(CENTER_CLASSES_MOCK_KEY, buildSeedCenterClasses)
-}
-
-export function writeCenterClassesStore(next: CenterClassOfferingDto[]): void {
-  writeMockCollection(CENTER_CLASSES_MOCK_KEY, next)
+export function classOffering(item: ActualTrainingClassRecord) {
+  const [startTime, endTime] = item.timeSlot.split('–')
+  return {
+    ...item,
+    className: item.courseName,
+    studyDays: item.scheduleDays,
+    startTime,
+    endTime,
+    endDate: item.endDate ?? undefined,
+    teacherId: item.teacherId ?? undefined,
+    teacherName: item.teacherName ?? undefined,
+    maxStudents: item.capacity,
+    enrolledStudents: item.enrolledCount,
+    isPublishedOnWeb: item.isPublished,
+  }
 }
 
 export const trainingApi = {
-  async listActualClasses(): Promise<ActualTrainingClassRecord[]> {
-    await mockDelay()
-    const [courses, branches] = await Promise.all([
-      coursesApi.listCourses(),
-      demoCmsApi.listBranches(),
-    ])
-    const courseMap = new Map(courses.map((c) => [c.id, c]))
-    const branchMap = new Map(branches.map((b) => [b.id, b]))
-    const identityStore = readStaffIdentityStore()
-    const teacherCodeMap = new Map(
-      identityStore.employeeProfiles.map((p) => [p.userId, p.employeeCode]),
-    )
-    const teacherOps = readTeacherOpsStore()
-    const liveClasses = readCenterClassesStore()
-
-    return liveClasses
-      .filter((c) => c.status !== 'cancelled')
-      .map((cls) => {
-        const course = courseMap.get(cls.courseId)
-        const branch = branchMap.get(cls.branchId)
-        const classSessions = teacherOps.sessions.filter((s) => s.classId === cls.id)
-        const totalSessions = classSessions.length
-
-        const classPlans = teacherOps.teachingPlans.filter(
-          (p) => p.classId === cls.id && p.completionStatus === 'completed',
-        )
-        const completedSessions =
-          cls.status === 'completed'
-            ? totalSessions
-            : cls.status === 'ongoing'
-              ? classPlans.length
-              : 0
-
-        const markedAtt = teacherOps.attendanceEntries.filter(
-          (a) => a.classId === cls.id && a.status !== 'Unmarked',
-        )
-        const attendedCount = markedAtt.filter(
-          (a) => a.status === 'Present' || a.status === 'Late',
-        ).length
-        const attendanceRatePercent =
-          markedAtt.length > 0 ? Math.round((attendedCount / markedAtt.length) * 100) : 0
-
-        const classSubs = teacherOps.submissions.filter((s) => s.classId === cls.id)
-        const doneSubs = classSubs.filter((s) => s.status !== 'NotSubmitted').length
-        const homeworkCompletionPercent =
-          classSubs.length > 0 ? Math.round((doneSubs / classSubs.length) * 100) : 0
-
-        const mappedStatus: ActualTrainingClassRecord['status'] =
-          cls.status === 'ongoing'
-            ? 'ongoing'
-            : cls.status === 'completed'
-              ? 'completed'
-              : 'upcoming'
-
-        return {
-          id: cls.id,
-          classCode: cls.classCode,
-          courseId: cls.courseId,
-          courseName: course?.name ?? cls.courseId,
-          branchId: cls.branchId,
-          branchName: branch?.name ?? cls.branchId,
-          studyMode: cls.studyMode,
-          teacherName: cls.teacherName ?? 'Chưa phân công GV',
-          teacherCode: cls.teacherId
-            ? (teacherCodeMap.get(cls.teacherId) ?? 'GV-TOEIC')
-            : 'CHƯA GÁN',
-          roomLabel: cls.roomLabel ?? (cls.studyMode === 'Online' ? 'Zoom LMS' : 'Chưa xếp phòng'),
-          scheduleDays: cls.studyDays,
-          timeSlot: cls.endTime ? `${cls.startTime} – ${cls.endTime}` : cls.startTime,
-          startDate: cls.startDate,
-          endDate: cls.endDate ?? 'Đang cập nhật',
-          completedSessions,
-          totalSessions,
-          enrolledCount: cls.enrolledStudents ?? 0,
-          maxCapacity: cls.maxStudents ?? 25,
-          attendanceRatePercent,
-          homeworkCompletionPercent,
-          status: mappedStatus,
-        }
-      })
-  },
-
-  async listPublicSchedules(): Promise<PublicOpeningScheduleRecord[]> {
-    await mockDelay()
-    const [courses, branches] = await Promise.all([
-      coursesApi.listCourses(),
-      demoCmsApi.listBranches(),
-    ])
-    const courseMap = new Map(courses.map((c) => [c.id, c.name]))
-    const branchMap = new Map(branches.map((b) => [b.id, b.shortLabel || b.name]))
-    const liveClasses = readCenterClassesStore()
-
-    return liveClasses
-      .filter(
-        (c) =>
-          c.isPublishedOnWeb === true &&
-          (c.status === 'open' || c.status === 'upcoming' || c.status === 'full'),
-      )
-      .map((c) => ({
-        id: c.id,
-        classCode: c.classCode,
-        courseId: c.courseId,
-        courseName: courseMap.get(c.courseId) ?? c.courseId,
-        branchId: c.branchId,
-        branchName: branchMap.get(c.branchId) ?? c.branchId,
-        studyMode: c.studyMode,
-        classTypeLabel:
-          c.classTypeLabel ??
-          (c.studyMode === 'Online' ? 'Lớp trực tuyến Zoom' : 'Lớp tiêu chuẩn'),
-        studyDays: c.studyDays,
-        timeSlot: c.endTime ? `${c.startTime} – ${c.endTime}` : c.startTime,
-        startDate: c.startDateDisplay ?? c.startDate,
-        enrolledStudents: c.enrolledStudents ?? 0,
-        maxStudents: c.maxStudents ?? 25,
-        status: c.status === 'full' ? 'full' : c.status === 'upcoming' ? 'upcoming' : 'open',
-        isPublished: true,
-      }))
-  },
-
-  async listAllCenterClasses(): Promise<CenterClassOfferingDto[]> {
-    await mockDelay(100)
-    return readCenterClassesStore()
-  },
+  branches: () => website.get<{ id: string; name: string; shortLabel: string }[]>('/public/branches'),
+  slots: () => website.get<{ scheduleId: string; label: string; studyDays: string; startTime: string }[]>('/public/schedules/references'),
+  listActualClasses: (params?: QueryParams) =>
+    get<ActualTrainingClassRecord[]>('/staff/training/classes', params),
+  listPublicSchedules: () => get<PublicOpeningScheduleRecord[]>('/staff/training/public-schedules'),
+  listAllCenterClasses: () => get<ActualTrainingClassRecord[]>('/staff/training/center-classes'),
+  academicClasses: (params: QueryParams) => get<ActualTrainingClassRecord[]>(academic, params),
+  createClass: (body: Row) => staffRequest<ActualTrainingClassRecord>('POST', academic, body),
+  approve: (id: string, version: number, applicationId: string | null) =>
+    staffRequest<ActualTrainingClassRecord>('POST', academic + '/' + encodeURIComponent(id) + '/approve', {
+      version, applicationId,
+    }),
+  syllabus: (courseId: string) => get<{ sessions: Row[] }>('/staff/academic/course-syllabi', { courseId }),
+  createLesson: (course: string, body: Row) => staffRequest<Row>('POST', sessions(course), body),
+  updateLesson: (course: string, id: string, body: Row) =>
+    staffRequest<Row>('PATCH', sessions(course) + '/' + encodeURIComponent(id), body),
+  academicStudents: (params: QueryParams) => get<TrainingPage>(academicBase + '/students', params),
+  placementQueue: (params: QueryParams) => get<TrainingPage>(academicBase + '/placement-queue', params),
+  updateQueueCommitment: (queueId: string, body: Row) =>
+    staffRequest<Row>('PATCH', academicBase + '/placement-queue/' + encodeURIComponent(queueId) + '/commitment', body),
+  resolveHoldRequest: (requestId: string, body: Row) =>
+    staffRequest<Row>('POST', academicBase + '/student-requests/' + encodeURIComponent(requestId) + '/status', body),
+  previewPlacement: (body: Row) => staffRequest<Row>('POST', academicBase + '/placement-preview', body),
+  confirmPlacement: (body: Row, key: string) =>
+    staffRequest<Row>('POST', academicBase + '/placement-confirm', body, {
+      headers: { 'Idempotency-Key': key },
+    }),
+  transferClass: (body: Row) => staffRequest<Row>('POST', academicBase + '/class-transfers', body),
+  teacherDashboard: (today: string) =>
+    get<{ todaySessions: Row[]; activeClasses: ActualTrainingClassRecord[] }>('/staff/teacher/dashboard', { today }),
+  assignedClasses: (teachingStatus: string, q?: string) =>
+    get<{ items: ActualTrainingClassRecord[] }>('/staff/teacher/classes', {
+      teachingStatus: teachingStatus || undefined,
+      q: q || undefined,
+    }),
+  teachingPlans: (params: QueryParams) => get<{ items: Row[] }>('/staff/teacher/teaching-plans', params),
+  schedule: (params: QueryParams) => get<{ sessions: Row[]; classes: ActualTrainingClassRecord[] }>(
+    '/staff/teacher/schedule', params,
+  ),
+  apply: (classId: string) =>
+    staffRequest<Row>('POST', '/staff/teacher/teaching-requests', { classId }),
+  attendance: (sessionId: string) =>
+    get<{ entries: Row[] }>('/staff/teacher/attendance/' + encodeURIComponent(sessionId)),
+  saveAttendance: (body: Row) => staffRequest<Row>('POST', '/staff/teacher/attendance', body),
+  assignments: (classId: string, assignmentId?: string) =>
+    get<{ assignments: Row[]; studentCount: number; roster: Row[] }>('/staff/teacher/assignments', {
+      classId,
+      assignmentId: assignmentId || undefined,
+    }),
+  createAssignment: (body: Row) => staffRequest<Row>('POST', '/staff/teacher/assignments', body),
+  updateAssignment: (assignmentId: string, body: Row) =>
+    staffRequest<Row>('PUT', '/staff/teacher/assignments/' + encodeURIComponent(assignmentId), body),
+  gradeSubmission: (assignmentId: string, enrollmentId: string, body: Row) =>
+    staffRequest<Row>(
+      'PUT',
+      '/staff/teacher/assignments/' + encodeURIComponent(assignmentId) + '/grades/' + encodeURIComponent(enrollmentId),
+      body,
+    ),
+  grades: (classId: string, category: 'MID' | 'FINAL') =>
+    get<{ rows: Row[] }>('/staff/teacher/grades', { classId, category }),
+  createGrades: (body: Row) => staffRequest<Row>('POST', '/staff/teacher/grades', body),
+  updateGrade: (gradeId: string, body: Row) =>
+    staffRequest<Row>('PUT', '/staff/teacher/grades/' + encodeURIComponent(gradeId), body),
 }
