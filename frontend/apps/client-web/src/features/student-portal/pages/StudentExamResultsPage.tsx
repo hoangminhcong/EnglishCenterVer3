@@ -17,6 +17,7 @@ import type { CourseRequest } from '../model/studentPortal.types'
 import { NoEnrollmentCard } from '../components/NoEnrollmentCard'
 import { OceanSpotlightCard } from '../components/OceanSpotlightCard'
 import { PortalLoadingBlock } from '../components/PortalLoadingBlock'
+import { StudentMetricValue } from '../components/StudentMetricValue'
 import { usePortalToast } from '../components/portalToastContext'
 import { useCourseView } from '../model/courseView'
 
@@ -41,6 +42,7 @@ const options = [
     name: 'Học lại',
     heading: 'Đăng ký học lại',
     description: 'Đã hoàn thành khóa, đủ chuyên cần nhưng chưa đạt mục tiêu.',
+    tone: 'sky',
     icon: RotateCcw,
   },
   {
@@ -48,6 +50,7 @@ const options = [
     name: 'Bảo lưu',
     heading: 'Xác nhận yêu cầu bảo lưu',
     description: 'Tạm dừng học vì lý do chính đáng.',
+    tone: 'amber',
     icon: CalendarClock,
   },
   {
@@ -55,6 +58,7 @@ const options = [
     name: 'Bảo lưu quay lại học',
     heading: 'Bảo lưu quay lại học',
     description: 'Đã có đơn bảo lưu và muốn xếp lớp học tiếp.',
+    tone: 'indigo',
     icon: CirclePlay,
   },
   {
@@ -62,6 +66,7 @@ const options = [
     name: 'Học tiếp',
     heading: 'Đăng ký học tiếp',
     description: 'Đăng ký lịch học và ca học cho lộ trình tiếp theo.',
+    tone: 'emerald',
     icon: BookOpenCheck,
   },
 ] as const
@@ -132,7 +137,13 @@ export function StudentExamResultsPage() {
   return (
     <div className="sc-stack">
       {view.grades.map((g) => (
-        <section key={g.name} className="sc-card sc-grade">
+        <OceanSpotlightCard
+          as="section"
+          key={g.name}
+          className="sc-grade"
+          tone={g.values ? 'sky' : 'indigo'}
+          beam={Boolean(g.values)}
+        >
           <header>
             <h2>{g.name}</h2>
             <span className={'sc-badge ' + (g.values ? 'good' : '')}>
@@ -154,7 +165,11 @@ export function StudentExamResultsPage() {
                 <tbody>
                   <tr>
                     {g.values.map((v, i) => (
-                      <td key={i}>{v ?? '—'}</td>
+                      <td key={i}>
+                        {i === columns.length - 1 && v !== null
+                          ? <StudentMetricValue key={v} value={String(v)} />
+                          : v ?? '—'}
+                      </td>
                     ))}
                   </tr>
                 </tbody>
@@ -163,12 +178,14 @@ export function StudentExamResultsPage() {
           ) : (
             <p className="sc-empty sc-grade-empty">Chưa có điểm được công bố.</p>
           )}
-        </section>
+        </OceanSpotlightCard>
       ))}
-      <section className="sc-card sc-services" aria-label="Yêu cầu học vụ">
+      <section className="sc-services" aria-label="Yêu cầu học vụ">
         {options.map((o) => (
-          <OceanSpotlightCard className="sc-service" key={o.type}>
-            <o.icon size={20} />
+          <OceanSpotlightCard className="sc-service" tone={o.tone} key={o.type}>
+            <span className="sc-metric-icon" aria-hidden="true">
+              <o.icon size={18} />
+            </span>
             <h3>{o.name}</h3>
             <p>{o.description}</p>
             <button

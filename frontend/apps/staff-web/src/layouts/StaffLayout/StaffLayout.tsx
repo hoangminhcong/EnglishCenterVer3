@@ -12,6 +12,7 @@ export function StaffLayout() {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false)
 
   const { pathname } = useLocation()
+  const adminArea = session?.role === 'ADMIN' ? pathname.split('/')[1] : undefined
   return (
     <div className="portal-frame flex min-h-screen bg-[#F5FAFE] text-[#243B53]" data-role={session?.role}>
       <StaffSidebar
@@ -20,7 +21,7 @@ export function StaffLayout() {
         onCloseMobile={() => setMobileSidebarOpen(false)}
       />
 
-      <div className="staff-workspace flex min-w-0 flex-1 flex-col">
+      <div className="staff-workspace flex min-w-0 flex-1 flex-col" data-admin-area={adminArea}>
         <StaffHeader
           collapsed={sidebarCollapsed}
           onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}

@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { ExternalLink, Pencil, Search, X } from 'lucide-react'
+import { ChevronDown, ExternalLink, Pencil, Search, X } from 'lucide-react'
 import { toSafeHttpUrl } from '@english-center/utils'
 import { ErrorBlock } from '@/components/ui/StateViews'
 import { NoEnrollmentCard } from '../components/NoEnrollmentCard'
 import { OceanSpotlightCard } from '../components/OceanSpotlightCard'
 import { PortalLoadingBlock } from '../components/PortalLoadingBlock'
+import { StudentMetricValue } from '../components/StudentMetricValue'
 import { usePortalToast } from '../components/portalToastContext'
 import { useCourseView, type CourseAssignment } from '../model/courseView'
 import { ASSIGNMENT_STATUS_LABELS } from '../model/studentPortal.types'
@@ -37,6 +38,7 @@ const attendanceCounts = [
   ['Đi muộn', 'amber'],
 ] as const
 const attendanceColumns = ['Buổi', 'Ngày học', 'Nội dung', 'Trạng thái', 'Ghi chú']
+const homeworkTones = { todo: 'amber', submitted: 'sky', passed: 'emerald', failed: 'rose' } as const
 const fold = (s: string) =>
   s
     .normalize('NFD')
@@ -50,6 +52,7 @@ export function StudentAssignmentsPage() {
   const attendance = params.get('tab') === 'attendance'
   const [filter, setFilter] = useState('all'),
     [query, setQuery] = useState('')
+  const [expandedCards, setExpandedCards] = useState(() => new Map<string, boolean>())
   const [item, setItem] = useState<CourseAssignment | null>(null),
     [failure, setFailure] = useState('')
   const dialog = useRef<HTMLDialogElement>(null)
@@ -115,16 +118,36 @@ export function StudentAssignmentsPage() {
   if (error)
     return <ErrorBlock message="Chưa tải được bài tập và điểm danh." onRetry={() => void retry()} />
   if (!view) return <NoEnrollmentCard studentName={studentName} />
-  const rows = view.assignments.filter(
-    (a) =>
-      (filter === 'all' ||
-        (filter === 'done'
-          ? a.status !== 'todo'
-          : filter === 'missing'
-            ? a.missing
-            : a.status === filter)) &&
-      fold(a.code + ' ' + a.title).includes(fold(query.trim())),
-  )
+  const rows = view.assignments
+    .filter(
+      (a) =>
+        (filter === 'all' ||
+          (filter === 'done'
+            ? a.status !== 'todo'
+            : filter === 'missing'
+              ? a.missing
+              : a.status === filter)) &&
+        fold(a.code + ' ' + a.title).includes(fold(query.trim())),
+    )
+    .map((assignment) => {
+      const attachment = toSafeHttpUrl(assignment.original?.attachmentUrl)
+      const feedback = assignment.original?.submission.teacherFeedback?.trim()
+      const hasDetails = Boolean(
+        assignment.paragraphs?.length || assignment.instructions.trim() || attachment || feedback,
+      )
+      return { assignment, attachment, feedback, hasDetails }
+    })
+  const defaultExpandedId = opened ?? view.assignments.find((a) => a.status === 'todo')?.id
+  const isExpanded = (id: string) => expandedCards.get(id) ?? (id === defaultExpandedId)
+  const expandableIds = rows.filter((row) => row.hasDetails).map(({ assignment }) => assignment.id)
+  const allExpanded = expandableIds.every(isExpanded)
+  function setExpanded(ids: string[], expanded: boolean) {
+    setExpandedCards((current) => {
+      const next = new Map(current)
+      ids.forEach((id) => next.set(id, expanded))
+      return next
+    })
+  }
   const original = item?.original
   const exam = original?.isDemoTest
   const countLabels = attendance ? attendanceCounts : homeworkCounts
@@ -147,49 +170,51 @@ export function StudentAssignmentsPage() {
           {countLabels.map(([label, tone], i) => (
             <OceanSpotlightCard as="div" className="sc-count" tone={tone} key={label}>
               <span>{label}</span>
-              <b>{totals[i]}</b>
+              <StudentMetricValue key={totals[i]} value={String(totals[i])} />
             </OceanSpotlightCard>
           ))}
         </div>
         {attendance ? (
-          <section className="sc-card sc-scroll" tabIndex={0} aria-label="Lịch sử điểm danh">
-            <table className="sc-table sc-attendance">
-              <thead>
-                <tr>
-                  {attendanceColumns.map((c) => (
-                    <th scope="col" key={c}>
-                      {c}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {view.attendance.map(([n, date, content, status, note]) => (
-                  <tr key={n + '-' + date}>
-                    <th scope="row">{n}</th>
-                    <td>{date}</td>
-                    <td>{content || '—'}</td>
-                    <td>
-                      <span
-                        className={
-                          'sc-badge ' +
-                          (status === 'Đúng giờ' ? 'good' : status === 'Muộn' ? 'warm' : '')
-                        }
-                      >
-                        {status}
-                      </span>
-                    </td>
-                    <td>{note}</td>
-                  </tr>
-                ))}
-                {!view.attendance.length && (
+          <OceanSpotlightCard as="section" className="sc-attendance-panel" tone="teal">
+            <div className="sc-scroll" role="region" tabIndex={0} aria-label="Lịch sử điểm danh">
+              <table className="sc-table sc-attendance">
+                <thead>
                   <tr>
-                    <td colSpan={5}>Chưa có lịch sử điểm danh.</td>
+                    {attendanceColumns.map((c) => (
+                      <th scope="col" key={c}>
+                        {c}
+                      </th>
+                    ))}
                   </tr>
-                )}
-              </tbody>
-            </table>
-          </section>
+                </thead>
+                <tbody>
+                  {view.attendance.map(([n, date, content, status, note]) => (
+                    <tr key={n + '-' + date}>
+                      <th scope="row">{n}</th>
+                      <td>{date}</td>
+                      <td>{content || '—'}</td>
+                      <td>
+                        <span
+                          className={
+                            'sc-badge ' +
+                            (status === 'Đúng giờ' ? 'good' : status === 'Muộn' ? 'warm' : '')
+                          }
+                        >
+                          {status}
+                        </span>
+                      </td>
+                      <td>{note}</td>
+                    </tr>
+                  ))}
+                  {!view.attendance.length && (
+                    <tr>
+                      <td colSpan={5}>Chưa có lịch sử điểm danh.</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </OceanSpotlightCard>
         ) : (
           <>
             <div className="sc-filters">
@@ -205,126 +230,170 @@ export function StudentAssignmentsPage() {
                   </button>
                 ))}
               </div>
-              <label className="sc-search">
-                <Search size={16} aria-hidden="true" />
-                <input
-                  type="search"
-                  aria-label="Tìm theo tên hoặc mã bài"
-                  placeholder="Tìm theo tên hoặc mã bài"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                />
-              </label>
+              <div className="sc-work-tools">
+                <label className="sc-search">
+                  <Search size={16} aria-hidden="true" />
+                  <input
+                    type="search"
+                    aria-label="Tìm theo tên hoặc mã bài"
+                    placeholder="Tìm theo tên hoặc mã bài"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                  />
+                </label>
+                {expandableIds.length > 0 && (
+                  <button
+                    type="button"
+                    className="sc-button sc-work-all"
+                    onClick={() => setExpanded(expandableIds, !allExpanded)}
+                  >
+                    {allExpanded ? 'Thu gọn tất cả' : 'Mở rộng tất cả'}
+                  </button>
+                )}
+              </div>
             </div>
             <div className="sc-stack sc-enter" key={filter}>
-              {rows.map((a) => {
-                const url = toSafeHttpUrl(a.driveLink),
-                  attachment = toSafeHttpUrl(a.original?.attachmentUrl)
+              {rows.map(({ assignment: a, attachment, feedback, hasDetails }) => {
+                const url = toSafeHttpUrl(a.driveLink)
                 const locked =
                   a.original?.submission.isConfirmedByTeacher ||
                   a.original?.isClosed ||
                   a.status === 'passed'
+                const expanded = hasDetails && isExpanded(a.id)
+                const detailsId = 'work-details-' + a.id
+                const summary = (
+                  <span className="sc-work-summary">
+                    <span className="sc-code">{a.code}</span>
+                    {a.title && <span className="sc-work-title">{a.title}</span>}
+                    <span className="sc-badge">
+                      {a.missing
+                        ? 'Thiếu'
+                        : (ASSIGNMENT_STATUS_LABELS[
+                            a.status as keyof typeof ASSIGNMENT_STATUS_LABELS
+                          ] ?? a.status)}
+                    </span>
+                  </span>
+                )
                 return (
-                  <article
-                    className="sc-card sc-work"
+                  <OceanSpotlightCard
+                    className="sc-work"
+                    tone={a.missing ? 'amber' : homeworkTones[a.status as keyof typeof homeworkTones]}
                     data-status={a.status}
                     id={'work-' + a.id}
                     key={a.id}
                   >
                     <header>
-                      <div>
-                        <span className="sc-code">{a.code}</span>
-                        {a.title && <h2>{a.title}</h2>}
-                      </div>
-                      <span
-                        className={
-                          'sc-badge ' +
-                          (a.status === 'todo' ? 'warm' : a.status === 'passed' ? 'good' : '')
-                        }
-                      >
-                        {a.missing
-                          ? 'Thiếu'
-                          : (ASSIGNMENT_STATUS_LABELS[
-                              a.status as keyof typeof ASSIGNMENT_STATUS_LABELS
-                            ] ?? a.status)}
-                      </span>
-                    </header>
-                    {!!a.paragraphs?.length && (
-                      <div className="sc-sheet">
-                        {a.paragraphs.map((p, i) => {
-                          const Heading = p.kind === 'heading' ? 'h3' : 'p'
-                          return (
-                            <Heading key={i} className={'sc-' + p.kind}>
-                              {p.runs.map((run, j) =>
-                                run.style === 'bold' ? (
-                                  <strong key={j}>{run.text}</strong>
-                                ) : (
-                                  <span
-                                    className={
-                                      run.style === 'resource' ? 'sc-resource-name' : undefined
-                                    }
-                                    key={j}
-                                  >
-                                    {run.text}
-                                  </span>
-                                ),
+                      <h2>
+                        {hasDetails ? (
+                          <button
+                            type="button"
+                            className="sc-work-toggle"
+                            aria-expanded={expanded}
+                            aria-controls={detailsId}
+                            onClick={() => setExpanded([a.id], !expanded)}
+                          >
+                            {summary}
+                            <span className="sc-work-chevron">
+                              <ChevronDown size={17} aria-hidden="true" />
+                            </span>
+                          </button>
+                        ) : summary}
+                      </h2>
+                      {(url || !locked) && (
+                        <div className="sc-work-actions">
+                          {url && (
+                            <a
+                              className="sc-button"
+                              href={url}
+                              target="_blank"
+                              rel="noreferrer"
+                              title={url}
+                            >
+                              Xem bài nộp <ExternalLink size={14} aria-hidden="true" />
+                            </a>
+                          )}
+                          {!locked && (
+                            <button
+                              type="button"
+                              className={a.status === 'todo' ? 'sc-button primary' : 'sc-button'}
+                              onClick={() => edit(a)}
+                            >
+                              {a.status === 'todo' ? (
+                                'Nộp bài'
+                              ) : (
+                                <><Pencil size={14} aria-hidden="true" /> Sửa</>
                               )}
-                            </Heading>
-                          )
-                        })}
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </header>
+                    {hasDetails && (
+                      <div
+                        className="sc-work-panel"
+                        id={detailsId}
+                        data-expanded={expanded}
+                        inert={!expanded}
+                      >
+                        <div className="sc-work-clip">
+                          <div className="sc-work-info">
+                            {!!a.paragraphs?.length && (
+                              <div className="sc-sheet">
+                                {a.paragraphs.map((p, i) => {
+                                  const Heading = p.kind === 'heading' ? 'h3' : 'p'
+                                  return (
+                                    <Heading key={i} className={'sc-' + p.kind}>
+                                      {p.runs.map((run, j) =>
+                                        run.style === 'bold' ? (
+                                          <strong key={j}>{run.text}</strong>
+                                        ) : (
+                                          <span
+                                            className={
+                                              run.style === 'resource' ? 'sc-resource-name' : undefined
+                                            }
+                                            key={j}
+                                          >
+                                            {run.text}
+                                          </span>
+                                        ),
+                                      )}
+                                    </Heading>
+                                  )
+                                })}
+                              </div>
+                            )}
+                            {a.instructions && (
+                              <div className="sc-sheet">
+                                {a.instructions
+                                  .split(/\r?\n/)
+                                  .filter(Boolean)
+                                  .map((p, i) =>
+                                    /^I{1,2}\. (?:LC|RC)/.test(p) ? (
+                                      <h3 key={i}>{p}</h3>
+                                    ) : (
+                                      <p
+                                        key={i}
+                                        className={
+                                          /^[+-]/.test(p) ? 'sc-step' : /^\d+\./.test(p) ? 'sc-task' : ''
+                                        }
+                                      >
+                                        {p}
+                                      </p>
+                                    ),
+                                  )}
+                              </div>
+                            )}
+                            {attachment && (
+                              <a className="sc-resource" href={attachment} target="_blank" rel="noreferrer">
+                                Tài liệu bài tập <ExternalLink size={14} />
+                              </a>
+                            )}
+                            {feedback && <p>Nhận xét: {feedback}</p>}
+                          </div>
+                        </div>
                       </div>
                     )}
-                    {a.instructions && (
-                      <div className="sc-sheet">
-                        {a.instructions
-                          .split(/\r?\n/)
-                          .filter(Boolean)
-                          .map((p, i) =>
-                            /^I{1,2}\. (?:LC|RC)/.test(p) ? (
-                              <h3 key={i}>{p}</h3>
-                            ) : (
-                              <p
-                                key={i}
-                                className={
-                                  /^[+-]/.test(p) ? 'sc-step' : /^\d+\./.test(p) ? 'sc-task' : ''
-                                }
-                              >
-                                {p}
-                              </p>
-                            ),
-                          )}
-                      </div>
-                    )}
-                    {attachment && (
-                      <a className="sc-resource" href={attachment} target="_blank" rel="noreferrer">
-                        Tài liệu bài tập <ExternalLink size={14} />
-                      </a>
-                    )}
-                    {a.original?.submission.teacherFeedback && (
-                      <p>Nhận xét: {a.original.submission.teacherFeedback}</p>
-                    )}
-                    <footer>
-                      {url && (
-                        <a className="sc-resource" href={url} target="_blank" rel="noreferrer">
-                          Link đã nộp: {url.replace(/^https?:\/\//, '')} <ExternalLink size={14} />
-                        </a>
-                      )}
-                      {!locked && (
-                        <button
-                          className={a.status === 'todo' ? 'sc-button primary' : 'sc-button'}
-                          onClick={() => edit(a)}
-                        >
-                          {a.status === 'todo' ? (
-                            'Nộp bài'
-                          ) : (
-                            <>
-                              <Pencil size={14} /> Sửa
-                            </>
-                          )}
-                        </button>
-                      )}
-                    </footer>
-                  </article>
+                  </OceanSpotlightCard>
                 )
               })}
               {!rows.length && (

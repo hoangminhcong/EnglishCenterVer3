@@ -8,11 +8,11 @@ import AchievementCard from '@/features/student-news/components/AchievementCard'
 import styles from './StudentsPage.module.css'
 
 const referenceCertificates = [
-  { displayStudentName: 'Nguyen Thi Thanh Huyen', totalScore: 930 },
-  { displayStudentName: 'Tran Hoang Bao', totalScore: 940 },
-  { displayStudentName: 'Học viên ẩn danh', totalScore: 875 },
-  { displayStudentName: 'Bui Ha Thu', totalScore: 800 },
-  { displayStudentName: 'Do Hong Anh', totalScore: 735 },
+  { displayStudentName: 'Nguyen Thi Thanh Huyen', totalScore: 930, listeningScore: 495, readingScore: 435 },
+  { displayStudentName: 'Tran Hoang Bao', totalScore: 940, listeningScore: 495, readingScore: 445 },
+  { displayStudentName: 'Học viên ẩn danh', totalScore: 875, listeningScore: 475, readingScore: 400 },
+  { displayStudentName: 'Bui Ha Thu', totalScore: 800, listeningScore: 455, readingScore: 345 },
+  { displayStudentName: 'Do Hong Anh', totalScore: 735, listeningScore: 435, readingScore: 300 },
 ].map(item => ({ ...item, certificateImageUrl: `/images/certificates/toeic-${item.totalScore}.webp` }))
 
 export default function StudentsPage() {
@@ -26,17 +26,17 @@ export default function StudentsPage() {
   const posts = news.data?.slice(0, 5) ?? []
 
   return (
-    <div className="ec-font bg-[#F5FAFE] pb-14">
-      <PageBanner title="Vinh danh học viên" />
-      <div className={`${styles.content} mx-auto grid max-w-7xl grid-cols-1 items-start gap-8 px-4 pt-10 sm:px-6 lg:px-8 ${
-        news.loading || posts.length ? 'lg:grid-cols-[minmax(0,7fr)_minmax(0,3fr)]' : ''
+    <div className="ec-font bg-[#F5FAFE] pb-14 [&_h1]:text-balance">
+      <PageBanner title="Vinh danh học viên" badge="Bảng vàng English Center" />
+      <div className={`${styles.content} mx-auto grid max-w-[90rem] grid-cols-[minmax(0,1fr)] items-start gap-8 px-4 pt-8 sm:px-6 lg:px-8 lg:pt-10 ${
+        posts.length > 0 ? '2xl:grid-cols-[minmax(0,1fr)_18rem]' : ''
       }`}>
-        <main id="bang-thanh-tich" className="scroll-mt-24 space-y-6">
+        <section id="bang-thanh-tich" aria-label="Bảng thành tích" className="min-w-0 scroll-mt-24 space-y-6">
           {achievements.isPending && <LoadingBlock label="Đang tải thành tích…" />}
           {achievements.isError && (
             <ErrorBlock message="Chưa tải được bảng thành tích." onRetry={() => void achievements.refetch()} />
           )}
-          <ul className="flex flex-col gap-6" aria-label="Bảng thành tích">
+          <ul className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:gap-6">
             {results.filter(item => item.certificateImageUrl).map(item => (
               <AchievementCard key={item.id} item={item} />
             ))}
@@ -47,7 +47,7 @@ export default function StudentsPage() {
               <AchievementCard key={item.id} item={item} />
             ))}
           </ul>
-        </main>
+        </section>
         <NewsSidebar posts={posts} />
       </div>
     </div>

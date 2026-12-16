@@ -1,6 +1,6 @@
-/* Reserve space for the fixed contact shortcuts when the gutters are narrow. */
-@media (min-width: 48rem) and (max-width: 89rem) {
+/* Keep cards clear of the fixed contact shortcuts as the outer gutter grows. */
+@media (min-width: 48rem) {
   .content {
-    padding-right: clamp(2rem, 46.5rem - 50vw, 6.5rem);
+    padding-right: max(2rem, calc(5.25rem - max(0px, (100vw - 90rem) / 2)));
   }
 }

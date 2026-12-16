@@ -3,20 +3,33 @@ import test from 'node:test'
 import { createGardenRepository, currentStreak } from '../src/features/vocabulary/gardenRepository.ts'
 import { flowerStage } from '../src/features/vocabulary/flowers.js'
 
-test('garden covers are picked on creation and survive rename and reload, including legacy covers', async t => {
+test('garden covers alternate by position for new and saved gardens', async () => {
   const studentId = 'garden-cover-learner'
   const garden = createGardenRepository(studentId)
   localStorage.setItem('ec:vocabulary:garden:v1:' + studentId, JSON.stringify({
-    nextId: 2, courses: [{ id: 1, title: 'Từ vựng Giao tiếp', pots: [] }],
+    nextId: 31,
+    courses: [
+      { id: 1, title: 'Từ vựng TOEIC', image: 'flower-bed', pots: [] },
+      { id: 14, title: 'Từ vựng Giao tiếp', image: 'flower-shelf', pots: [] },
+      { id: 26, title: 'HTHT', image: 'flower-shelf', pots: [] },
+      { id: 30, title: 'Hello', pots: [] },
+    ],
   }))
-  const random = t.mock.method(Math, 'random', () => 0.9)
-  const first = await garden.createCourse('Từ vựng TOEIC')
-  random.mock.mockImplementation(() => 0.1)
-  const second = await garden.createCourse('Từ vựng TOEIC')
-  await garden.rename('course', 1, 'Vườn cũ')
-  await garden.rename('course', first, 'Vườn mới')
+  const fifth = await garden.createCourse('Từ vựng công sở')
+  const pot = await garden.createPot(fifth, 'Lịch hẹn', [{ en: 'appointment', vi: 'cuộc hẹn', pos: 'n', ipa: '/əˈpɔɪntmənt/' }])
+  const sixth = await garden.createCourse('Từ vựng du lịch')
+  await garden.rename('course', fifth, 'Vườn mới')
   const { courses } = await createGardenRepository(studentId).getLibrary()
-  assert.deepEqual(courses.map(c => [c.id, c.image]), [[1, 'flower-shelf'], [first, 'seedling'], [second, 'flower-bed']])
+  assert.deepEqual(courses.map(c => [c.id, c.image]), [
+    [1, 'flower-bed'], [14, 'flower-shelf'], [26, 'flower-bed'],
+    [30, 'flower-shelf'], [fifth, 'flower-bed'], [sixth, 'flower-shelf'],
+  ])
+  assert.equal(courses[4].title, 'Vườn mới')
+  assert.equal(courses[4].pots[0].id, pot)
+  await garden.remove('course', 14)
+  assert.deepEqual((await garden.listCourses()).map(c => c.image), [
+    'flower-bed', 'flower-shelf', 'flower-bed', 'flower-shelf', 'flower-bed',
+  ])
 })
 
 test('rounds persist per student and deleting the sample library does not reseed it', async () => {

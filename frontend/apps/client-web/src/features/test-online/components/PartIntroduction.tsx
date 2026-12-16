@@ -70,55 +70,38 @@ export default function PartIntroduction({
 
       <div className="mx-auto max-w-3xl">
         <div className="max-h-[62vh] overflow-y-auto rounded-sm border border-[#CBD5E0] bg-white p-5 text-[14.5px] leading-[1.72] text-[#243B53] [scrollbar-color:#75BDEB_#EDF2F7] [scrollbar-width:thin] sm:p-6">
-          <p className="mb-5 text-center text-base font-medium uppercase tracking-wide text-[#4A5568]">
-            {isListening ? 'HƯỚNG DẪN PHẦN NGHE (LISTENING)' : 'HƯỚNG DẪN PHẦN ĐỌC (READING)'}
-          </p>
-
-          <p className="mb-4 text-[#243B53]">{part.description}</p>
-
-          <p className="font-bold uppercase text-[#243B53]">
-            {part.title} – {part.vietnameseTitle}:
-          </p>
-
-          <ul className="mt-2 list-disc space-y-2 pl-5 text-[#243B53]">
-            {part.instructions.map((inst, idx) => (
-              <li key={idx}>{inst}</li>
-            ))}
-          </ul>
-
-          {part.importantNotes.length > 0 && (
-            <div className="mt-4 rounded-md bg-[#F5FAFE] p-3.5 text-xs text-[#4A5568]">
-              {part.importantNotes.map((note, idx) => (
-                <p key={idx} className="mt-1 first:mt-0">
-                  • {note}
-                </p>
-              ))}
-            </div>
-          )}
-
-          {isPartOne && (
+          {!isPartOne && (
             <>
-              <audio
-                ref={directionsAudio}
-                hidden
-                preload="metadata"
-                src="/audio/tests/listening-part-1-directions.mp3"
-                onPlaying={() => setNeedsAudioClick(false)}
-              />
-              {needsAudioClick && (
-                <button
-                  type="button"
-                  className="mt-4 text-sm font-semibold text-[#2878B8] underline"
-                  onClick={() => void directionsAudio.current?.play().catch(() => {})}
-                >
-                  Nghe hướng dẫn Part 1
-                </button>
+              <p className="mb-5 text-center text-base font-medium uppercase tracking-wide text-[#4A5568]">
+                {isListening ? 'HƯỚNG DẪN PHẦN NGHE (LISTENING)' : 'HƯỚNG DẪN PHẦN ĐỌC (READING)'}
+              </p>
+
+              <p className="mb-4 text-[#243B53]">{part.description}</p>
+
+              <p className="font-bold uppercase text-[#243B53]">
+                {part.title} – {part.vietnameseTitle}:
+              </p>
+
+              <ul className="mt-2 list-disc space-y-2 pl-5 text-[#243B53]">
+                {part.instructions.map((inst, idx) => (
+                  <li key={idx}>{inst}</li>
+                ))}
+              </ul>
+
+              {part.importantNotes.length > 0 && (
+                <div className="mt-4 rounded-md bg-[#F5FAFE] p-3.5 text-xs text-[#4A5568]">
+                  {part.importantNotes.map((note, idx) => (
+                    <p key={idx} className="mt-1 first:mt-0">
+                      • {note}
+                    </p>
+                  ))}
+                </div>
               )}
             </>
           )}
 
           {sampleImageUrl && (
-            <div className="mt-5">
+            <div className={isPartOne ? undefined : 'mt-5'}>
               <ImageViewer
                 fullHeight={isPartOne}
                 src={sampleImageUrl}
@@ -129,7 +112,26 @@ export default function PartIntroduction({
           )}
         </div>
 
-        <div className="mt-5 flex justify-center">
+        {isPartOne && (
+          <audio
+            ref={directionsAudio}
+            hidden
+            preload="metadata"
+            src="/audio/tests/listening-part-1-directions.mp3"
+            onPlaying={() => setNeedsAudioClick(false)}
+          />
+        )}
+
+        <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+          {isPartOne && needsAudioClick && (
+            <button
+              type="button"
+              className="text-sm font-semibold text-[#2878B8] underline"
+              onClick={() => void directionsAudio.current?.play().catch(() => {})}
+            >
+              Nghe hướng dẫn Part 1
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {

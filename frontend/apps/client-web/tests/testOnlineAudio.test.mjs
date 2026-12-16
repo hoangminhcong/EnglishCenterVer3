@@ -21,16 +21,18 @@ test('Part 1 directions autoplay with hidden controls and pause before starting 
   }
   browser.HTMLMediaElement.prototype.pause = () => events.push('pause')
   const part = {
-    partNumber: 1, section: 'listening', instructions: [], importantNotes: [],
+    partNumber: 1, section: 'listening', description: 'Mô tả phần thi',
+    instructions: ['Hướng dẫn bằng chữ'], importantNotes: ['Lưu ý phần thi'],
     introductionBlocks: [{ type: 'image', url: '/old-photo.png' }],
   }
-  const renderIntro = (key) => root.render(createElement(PartIntroduction, { key, part, onStartPart: () => events.push('start') }))
+  const renderIntro = (key, data = part) => root.render(createElement(PartIntroduction, { key, part: data, onStartPart: () => events.push('start') }))
   const findButton = (label) => Array.from(document.querySelectorAll('button')).find((button) => button.textContent === label)
 
   try {
     await act(async () => renderIntro('allowed'))
     const audio = document.querySelector('audio')
     assert.equal(document.querySelector('img').getAttribute('src'), '/images/tests/listening-part-1-intro.png')
+    assert.doesNotMatch(document.body.textContent, /Mô tả phần thi|Hướng dẫn bằng chữ|Lưu ý phần thi/)
     assert.ok(audio?.hidden)
     assert.equal(audio.controls, false)
     assert.deepEqual(events, ['play'])
@@ -44,6 +46,9 @@ test('Part 1 directions autoplay with hidden controls and pause before starting 
     blockAutoplay = false
     await act(async () => fallback.click())
     assert.equal(findButton('Nghe hướng dẫn Part 1'), undefined)
+
+    await act(async () => renderIntro('part-two', { ...part, partNumber: 2 }))
+    assert.match(document.body.textContent, /Mô tả phần thi.*Hướng dẫn bằng chữ.*Lưu ý phần thi/)
   } finally {
     await act(async () => root.unmount())
     await browser.happyDOM.close()

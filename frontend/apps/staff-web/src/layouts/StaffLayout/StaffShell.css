@@ -3,21 +3,72 @@
   --staff-chrome-ink: #21415b;
   --staff-chrome-accent: #17699e;
   --staff-chrome-brand: linear-gradient(135deg, #1977b4, #25499b);
+  --staff-dot-grid: radial-gradient(circle at 1px 1px, rgb(94 130 160 / 17%) .8px, transparent 1.35px) 12px 12px / 24px 24px repeat;
+  --staff-sidebar-glow: radial-gradient(ellipse 220px 250px at 0 100%, rgb(230 243 254 / 96%), transparent 85%);
+}
+
+@property --staff-ambient-left {
+  syntax: '<color>';
+  inherits: false;
+  initial-value: #7dd3fc;
+}
+
+@property --staff-ambient-right {
+  syntax: '<color>';
+  inherits: false;
+  initial-value: #8ddfca;
+}
+
+.staff-workspace[data-admin-area] {
+  --staff-ambient-left: var(--section-glow, #7dd3fc);
+  --staff-ambient-right: var(--section-glow-secondary, #8ddfca);
+  background:
+    var(--staff-dot-grid),
+    radial-gradient(ellipse 62% 86% at 16% 0%, color-mix(in srgb, var(--staff-ambient-left) 40%, transparent), transparent 78%) top / 100% 34rem no-repeat,
+    radial-gradient(ellipse 56% 80% at 88% 0%, color-mix(in srgb, var(--staff-ambient-right) 34%, transparent), transparent 78%) top / 100% 34rem no-repeat,
+    linear-gradient(180deg, color-mix(in srgb, var(--staff-ambient-left) 12%, #f6f9fc), transparent) top / 100% 32rem no-repeat,
+    #f6f9fc;
+}
+
+.staff-workspace[data-admin-area='accounts'] {
+  --staff-ambient-left: #73cafa;
+  --staff-ambient-right: #a5b1fa;
+}
+
+.staff-workspace[data-admin-area='courses'] {
+  --staff-ambient-left: #78d8a9;
+  --staff-ambient-right: #f4d593;
+}
+
+.staff-workspace[data-admin-area='training'] {
+  --staff-ambient-left: #76d5c6;
+  --staff-ambient-right: #f1ce9e;
+}
+
+.staff-workspace[data-admin-area='learning'] {
+  --staff-ambient-left: #c4aaf4;
+  --staff-ambient-right: #8fcffa;
+}
+
+.staff-workspace[data-admin-area='config'] {
+  --staff-ambient-left: #cbb8f6;
+  --staff-ambient-right: #9ccaf1;
 }
 
 .staff-sidebar {
   border-color: var(--staff-chrome-lining);
-  background: linear-gradient(158deg, rgb(230 243 254 / 86%), rgb(255 255 255 / 94%) 43%);
-  backdrop-filter: blur(12px);
+  background: var(--staff-sidebar-glow), linear-gradient(158deg, rgb(230 243 254 / 86%), rgb(255 255 255 / 94%) 43%);
+  backdrop-filter: blur(16px);
 }
 
 .mobile-drawer .staff-sidebar {
-  background: linear-gradient(158deg, rgb(237 247 255 / 96%), rgb(255 255 255 / 97%) 48%);
+  background: var(--staff-sidebar-glow), linear-gradient(158deg, rgb(237 247 255 / 96%), rgb(255 255 255 / 97%) 48%);
 }
 
 .staff-sidebar-brand {
   border-color: var(--staff-chrome-lining);
   background: rgb(255 255 255 / 35%);
+  box-shadow: inset 0 -1px rgb(255 255 255 / 86%), 0 2px 9px rgb(26 69 110 / 5%);
 }
 
 .staff-brand-mark,
@@ -82,7 +133,7 @@
   border-color: #c2e0f5;
   background: linear-gradient(105deg, #d4ecfd, #edf6fd 64%, #e7eefc);
   color: #104a76;
-  box-shadow: inset 0 1px rgb(255 255 255 / 72%), 0 2px 5px rgb(27 88 150 / 9%);
+  box-shadow: inset 0 1px rgb(255 255 255 / 72%), 0 2px 8px rgb(27 88 150 / 9%);
   font-weight: 750;
 }
 
@@ -104,9 +155,9 @@
 
 .portal-frame header.staff-topbar.sticky {
   border-color: var(--staff-chrome-lining);
-  background: linear-gradient(110deg, rgb(255 255 255 / 91%), rgb(248 252 255 / 80%));
+  background: linear-gradient(95deg, rgb(255 255 255 / 91%), rgb(248 252 255 / 80%) 58%, rgb(255 255 255 / 91%));
   box-shadow: inset 0 1px rgb(255 255 255 / 80%), 0 3px 14px rgb(26 69 110 / 6%);
-  backdrop-filter: blur(14px);
+  backdrop-filter: blur(18px);
 }
 
 .staff-topbar :is(.staff-topbar-control, .staff-topbar-account) {
@@ -144,6 +195,35 @@
   box-shadow: 0 0 0 2px white;
 }
 
+.portal-frame[data-role='ADMIN'] {
+  --staff-chrome-brand: linear-gradient(145deg, #2451b2, #1684bd);
+}
+
+.portal-frame[data-role='ADMIN'] .staff-sidebar {
+  background:
+    radial-gradient(ellipse 220px 250px at 0 100%, rgb(149 211 253 / 40%), transparent 85%),
+    linear-gradient(180deg, #eaf5fe, rgb(255 255 255 / 89%) 51%, #f2f8fe);
+}
+
+.portal-frame[data-role='ADMIN'] .staff-sidebar-brand {
+  background: linear-gradient(95deg, rgb(220 239 254 / 64%), rgb(251 253 255 / 68%));
+}
+
+.portal-frame[data-role='ADMIN'] .staff-brand-mark {
+  box-shadow: 0 3px 8px rgb(25 80 139 / 24%);
+}
+
+.portal-frame[data-role='ADMIN'] header.staff-topbar.sticky {
+  border-color: #c6dff1;
+  background: linear-gradient(95deg, rgb(255 255 255 / 87%), rgb(238 248 255 / 76%) 58%, rgb(255 255 255 / 88%));
+  box-shadow: inset 0 1px rgb(255 255 255 / 90%), 0 3px 13px rgb(24 72 123 / 7%);
+}
+
+.portal-frame[data-role='ADMIN'] .staff-topbar .staff-topbar-account:not(:hover, [aria-expanded='true']) {
+  border-color: #c6dff1;
+  background: linear-gradient(135deg, rgb(255 255 255 / 97%), rgb(242 249 255 / 90%));
+}
+
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .staff-sidebar .staff-nav-item:hover .staff-nav-icon {
     translate: 2px 0;
@@ -151,6 +231,10 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .staff-workspace:is([data-admin-area], :has([data-section-theme])) {
+    transition: --staff-ambient-left 500ms var(--portal-ease), --staff-ambient-right 500ms var(--portal-ease);
+  }
+
   .staff-sidebar-desktop {
     transition: width 200ms var(--portal-ease);
   }

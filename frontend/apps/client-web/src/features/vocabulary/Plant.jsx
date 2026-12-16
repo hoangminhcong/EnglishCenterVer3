@@ -1,139 +1,113 @@
-import React from "react";
+import { useId } from "react";
 
-function FlowerArt({ stage }) {
-  switch (stage) {
-    case 0: // Seed
-      return (
-        <svg viewBox="0 0 100 110" width="100%" height="100%">
-          <path d="M50 30 Q 56 38 50 45 Q 44 38 50 30" fill="#94578b" />
-          <path d="M50 55 L50 62 M46 58 L50 62 L54 58" stroke="#dce0e3" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M32 80 L68 80 L62 105 L38 105 Z" fill="#7a5438" />
-          <path d="M28 70 L72 70 L72 80 L28 80 Z" fill="#66462f" />
-        </svg>
-      );
-    case 1: // Sprout
-      return (
-        <svg viewBox="0 0 100 120" width="100%" height="100%">
-          <path d="M50 70 L50 60" stroke="#7cb42b" strokeWidth="4" strokeLinecap="round" />
-          <path d="M50 62 Q 45 55 42 60 Q 45 64 50 62" fill="#93d334" />
-          <path d="M50 60 Q 55 53 58 58 Q 55 62 50 60" fill="#93d334" />
-          <path d="M32 80 L68 80 L62 105 L38 105 Z" fill="#7a5438" />
-          <path d="M28 70 L72 70 L72 80 L28 80 Z" fill="#66462f" />
-        </svg>
-      );
-    case 2: // Small plant
-      return (
-        <svg viewBox="0 0 100 120" width="100%" height="100%">
-          <path d="M50 70 L50 45" stroke="#7cb42b" strokeWidth="5" strokeLinecap="round" />
-          <path d="M50 58 Q 38 48 35 58 Q 42 64 50 58" fill="#93d334" />
-          <path d="M50 52 Q 62 42 65 52 Q 58 58 50 52" fill="#93d334" />
-          <path d="M50 45 Q 40 38 42 45 Q 46 48 50 45" fill="#93d334" />
-          <path d="M32 80 L68 80 L62 105 L38 105 Z" fill="#7a5438" />
-          <path d="M28 70 L72 70 L72 80 L28 80 Z" fill="#66462f" />
-        </svg>
-      );
-    case 3: // Big plant
-      return (
-        <svg viewBox="0 0 100 120" width="100%" height="100%">
-          <path d="M50 70 L50 35" stroke="#7cb42b" strokeWidth="5" strokeLinecap="round" />
-          <path d="M50 58 Q 35 48 32 58 Q 42 64 50 58" fill="#93d334" />
-          <path d="M50 52 Q 65 42 68 52 Q 58 58 50 52" fill="#93d334" />
-          <path d="M50 42 Q 38 32 35 42 Q 42 48 50 42" fill="#93d334" />
-          <path d="M50 36 Q 62 26 65 36 Q 58 42 50 36" fill="#93d334" />
-          <path d="M32 80 L68 80 L62 105 L38 105 Z" fill="#7a5438" />
-          <path d="M28 70 L72 70 L72 80 L28 80 Z" fill="#66462f" />
-        </svg>
-      );
-    case 4: // Budding
-      return (
-        <svg viewBox="0 0 100 120" width="100%" height="100%">
-          <path d="M50 70 L50 35" stroke="#7cb42b" strokeWidth="5" strokeLinecap="round" />
-          <path d="M50 58 Q 35 48 32 58 Q 42 64 50 58" fill="#93d334" />
-          <path d="M50 52 Q 65 42 68 52 Q 58 58 50 52" fill="#93d334" />
-          <path d="M50 42 Q 38 32 35 42 Q 42 48 50 42" fill="#93d334" />
-          <path d="M50 36 Q 62 26 65 36 Q 58 42 50 36" fill="#93d334" />
+const stems = [
+  null,
+  "M70 108 Q68 92 71 86",
+  "M70 108 Q65 89 72 73",
+  "M70 108 Q66 83 73 59",
+  "M70 108 Q66 80 73 53",
+  "M70 108 Q66 78 73 49",
+  "M70 108 Q66 75 73 45",
+  "M70 108 Q65 62 89 64",
+];
+const leavesBySize = [
+  [],
+  [[70, 103, -.42], [70, 98, .38]],
+  [[69, 103, -.64], [70, 96, .59]],
+  [[69, 104, -.91], [69, 97, .8], [70, 87, -.53]],
+];
+const petalTones = {
+  coral: ["#ffd1cc", "#f98391", "#b83758"],
+  amber: ["#ffeb9a", "#ffbf4f", "#be6c20"],
+  wilted: ["#e2c080", "#c99654", "#8d6040"],
+};
 
-          {/* Bud */}
-          <path d="M50 35 Q 45 20 50 15 Q 55 20 50 35" fill="#fbb303" />
-          <path d="M50 35 Q 45 25 50 25 Q 55 25 50 35" fill="#93d334" />
+export default function Plant({ level = 2, large = false, potId }) {
+  const id = useId();
+  const wilted = level === 7;
+  const petals = petalTones[wilted ? "wilted" : potId % 2 === 0 ? "amber" : "coral"];
+  const flowerAt = wilted ? "translate(97 52) rotate(35)" : level === 5 ? "translate(73 39) scale(.83)" : "translate(73 35)";
+  const leaves = wilted ? [[69, 102, -.69], [73, 89, .62]] : leavesBySize[Math.min(level, 3)] ?? [];
+  const paint = (name) => `url(#${id}-${name})`;
 
-          <path d="M32 80 L68 80 L62 105 L38 105 Z" fill="#7a5438" />
-          <path d="M28 70 L72 70 L72 80 L28 80 Z" fill="#66462f" />
-        </svg>
-      );
-    case 5: // Half-bloom
-      return (
-        <svg viewBox="0 0 100 120" width="100%" height="100%">
-          <path d="M50 70 L50 35" stroke="#7cb42b" strokeWidth="5" strokeLinecap="round" />
-          <path d="M50 58 Q 35 48 32 58 Q 42 64 50 58" fill="#93d334" />
-          <path d="M50 52 Q 65 42 68 52 Q 58 58 50 52" fill="#93d334" />
-          <path d="M50 42 Q 38 32 35 42 Q 42 48 50 42" fill="#93d334" />
-
-          {/* Half-bloom petals */}
-          <circle cx="50" cy="30" r="16" fill="#fbb303" />
-          <circle cx="36" cy="22" r="10" fill="#fbb303" />
-          <circle cx="64" cy="22" r="10" fill="#fbb303" />
-          <circle cx="50" cy="14" r="10" fill="#fbb303" />
-          <circle cx="50" cy="30" r="8" fill="#ffffff" />
-
-          <path d="M32 80 L68 80 L62 105 L38 105 Z" fill="#7a5438" />
-          <path d="M28 70 L72 70 L72 80 L28 80 Z" fill="#66462f" />
-        </svg>
-      );
-    case 6: // Fully bloomed
-      return (
-        <svg viewBox="0 0 100 120" width="100%" height="100%">
-          <path d="M50 70 L50 45" stroke="#7cb42b" strokeWidth="5" strokeLinecap="round" />
-          <path d="M50 58 Q 38 48 35 58 Q 42 64 50 58" fill="#93d334" />
-          <path d="M50 52 Q 62 42 65 52 Q 58 58 50 52" fill="#93d334" />
-
-          {/* Flower Petals (Orange) */}
-          <circle cx="50" cy="30" r="16" fill="#fbb303" />
-          <circle cx="36" cy="22" r="10" fill="#fbb303" />
-          <circle cx="64" cy="22" r="10" fill="#fbb303" />
-          <circle cx="34" cy="38" r="10" fill="#fbb303" />
-          <circle cx="66" cy="38" r="10" fill="#fbb303" />
-          <circle cx="50" cy="14" r="10" fill="#fbb303" />
-          <circle cx="50" cy="46" r="10" fill="#fbb303" />
-          <circle cx="50" cy="30" r="8" fill="#ffffff" />
-
-          <path d="M32 80 L68 80 L62 105 L38 105 Z" fill="#7a5438" />
-          <path d="M28 70 L72 70 L72 80 L28 80 Z" fill="#66462f" />
-        </svg>
-      );
-    case 7: // Withered
-      return (
-        <svg viewBox="0 0 100 120" width="100%" height="100%">
-          {/* Droopy Stem */}
-          <path d="M50 70 Q 50 50 70 45" stroke="#8a8a5c" strokeWidth="5" strokeLinecap="round" fill="none" />
-          {/* Droopy Leaves */}
-          <path d="M50 60 Q 60 65 55 75 Q 45 65 50 60" fill="#8a8a5c" />
-
-          {/* Withered Flower */}
-          <g transform="translate(20, 15)">
-            <circle cx="50" cy="30" r="16" fill="#d9b650" />
-            <circle cx="36" cy="22" r="10" fill="#d9b650" />
-            <circle cx="64" cy="22" r="10" fill="#d9b650" />
-            <circle cx="34" cy="38" r="10" fill="#d9b650" />
-            <circle cx="66" cy="38" r="10" fill="#d9b650" />
-            <circle cx="50" cy="14" r="10" fill="#d9b650" />
-            <circle cx="50" cy="46" r="10" fill="#d9b650" />
-            <circle cx="50" cy="30" r="8" fill="#e6e3dc" />
-          </g>
-
-          <path d="M32 80 L68 80 L62 105 L38 105 Z" fill="#7a5438" />
-          <path d="M28 70 L72 70 L72 80 L28 80 Z" fill="#66462f" />
-        </svg>
-      );
-    default:
-      return null;
-  }
-}
-
-export default function Plant({ level = 2, large = false }) {
   return (
     <span aria-hidden="true" className={"plant" + (large ? " large" : "")}>
-      <FlowerArt stage={level} />
+      <svg viewBox="0 0 140 160" width="100%" height="100%">
+        <defs>
+          <linearGradient id={id + "-clay"} x2="100%" y2="14%">
+            <stop stopColor="#a4562e" />
+            <stop offset=".26" stopColor="#df9561" />
+            <stop offset=".55" stopColor="#bf6939" />
+            <stop offset="1" stopColor="#874322" />
+          </linearGradient>
+          <linearGradient id={id + "-rim"} x2="12%" y2="100%">
+            <stop stopColor="#f2b382" />
+            <stop offset=".48" stopColor="#d3804d" />
+            <stop offset="1" stopColor="#a6532d" />
+          </linearGradient>
+          <radialGradient id={id + "-soil"} cx="48%" cy="32%">
+            <stop stopColor="#845337" />
+            <stop offset="1" stopColor="#52301e" />
+          </radialGradient>
+          <linearGradient id={id + "-leaf"} x1="48%" x2="80%" y2="100%">
+            <stop stopColor={wilted ? "#b6aa60" : "#b3dc75"} />
+            <stop offset=".46" stopColor={wilted ? "#8d8b49" : "#7caf47"} />
+            <stop offset="1" stopColor={wilted ? "#6e6e37" : "#3e7b35"} />
+          </linearGradient>
+          <linearGradient id={id + "-petal"} x1="9%" y1="6%" x2="78%" y2="100%">
+            <stop stopColor={petals[0]} />
+            <stop offset=".48" stopColor={petals[1]} />
+            <stop offset="1" stopColor={petals[2]} />
+          </linearGradient>
+          <linearGradient id={id + "-petal-back"} x2="55%" y2="100%">
+            <stop stopColor={petals[1]} />
+            <stop offset="1" stopColor={petals[2]} />
+          </linearGradient>
+        </defs>
+
+        <ellipse cx="70" cy="148" rx="33" ry="5.5" fill="#704821" opacity=".13" />
+        <ellipse cx="70" cy="146" rx="24" ry="3.5" fill="#704821" opacity=".15" />
+        <path d="M46 108H94L88 139Q86 146 80 146H60Q54 146 52 139Z" fill={paint("clay")} />
+        <path d="M53 117Q55 130 58 137" stroke="#ffd0a3" strokeWidth="3" strokeLinecap="round" opacity=".45" fill="none" />
+        <ellipse cx="70" cy="107" rx="29" ry="9" fill={paint("rim")} />
+        <ellipse cx="70" cy="106" rx="23.5" ry="5.8" fill={paint("soil")} />
+        <path d="m53 105 3-1m6 4 2-1m12-3 3 1m5 2 2-1" stroke="#c58a59" strokeWidth="1.3" strokeLinecap="round" opacity=".55" />
+
+        {level === 0 ? (
+          <g transform="translate(68 101) rotate(22)">
+            <path d="M0-8C-9-6-7 4 0 6C7 4 9-6 0-8Z" fill="#946042" />
+            <path d="M-2-6Q-6-3-4 2" stroke="#e0a578" strokeWidth="2" strokeLinecap="round" fill="none" />
+          </g>
+        ) : (
+          <g>
+            <path d={stems[level]} stroke={wilted ? "#827e46" : "#58883b"} strokeWidth="4.5" strokeLinecap="round" fill="none" />
+            {leaves.map(([x, y, size]) => (
+              <g key={y} transform={`translate(${x} ${y}) scale(${size} ${Math.abs(size)})`}>
+                <path d="M0 0C4-14 15-33 26-35C29-19 17-5 0 0Z" fill={paint("leaf")} />
+                <path d="M4-4Q15-16 22-29" stroke="#e6ef9c" strokeWidth="1.2" strokeLinecap="round" fill="none" opacity=".58" />
+              </g>
+            ))}
+            {level === 4 && (
+              <g transform="translate(73 47)">
+                <path d="M0 10C-14 5-12-8 0-20C12-8 14 5 0 10Z" fill={paint("petal")} />
+                <path d="M0 11C-6 8-12 4-12-3Q-4-1 0 6Q4-1 12-3C12 4 6 9 0 11Z" fill={paint("leaf")} />
+                <path d="M-6-3Q-5-9-1-13" stroke="#fff2dd" strokeLinecap="round" strokeWidth="1.7" fill="none" opacity=".62" />
+              </g>
+            )}
+            {level >= 5 && (
+              <g transform={flowerAt}>
+                <path d="M0-21C-12-13-16 4 0 12C16 4 12-13 0-21Z" fill={paint("petal-back")} />
+                <path d="M14-15C22-2 16 14 0 14C1 2 5-10 14-15Z" fill={paint("petal-back")} />
+                <path d="M-16-17C-9-15-3-8 0-3C4-10 11-14 18-16C19 4 12 15 0 15C-13 15-20 2-16-17Z" fill={paint("petal")} />
+                <path d="M-12-11Q-12-2-8 3" stroke="#fff8eb" strokeWidth="2" strokeLinecap="round" fill="none" opacity=".66" />
+                <path d="M0-3Q3 3 0 9" stroke={petals[2]} strokeWidth="1.35" strokeLinecap="round" fill="none" opacity=".35" />
+              </g>
+            )}
+          </g>
+        )}
+        <path d="M41 107Q50 113 70 113T99 107L98 112Q95 120 70 120T42 112Z" fill={paint("rim")} />
+        <path d="M44 111Q52 114 63 115" stroke="#ffe0b3" strokeWidth="2" strokeLinecap="round" fill="none" opacity=".7" />
+      </svg>
     </span>
   );
 }

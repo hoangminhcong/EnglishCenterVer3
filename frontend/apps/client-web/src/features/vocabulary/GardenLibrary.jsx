@@ -22,7 +22,7 @@ export function GardenBanner({ account, library, course, pot, now }) {
         <img src={art + "flower-shelf.webp"} alt="" />
       </div>
       <div className="garden-avatar" aria-hidden="true">
-        {pot ? <Plant level={flowerStage(pot, now)} large /> :
+        {pot ? <Plant level={flowerStage(pot, now)} potId={pot.id} large /> :
           <img src={art + (course?.image ?? "sunflower") + ".webp"} alt="" />}
       </div>
       <div className="garden-intro">
@@ -52,19 +52,24 @@ function CourseCard({ course, now }) {
   const steps = course.pots.reduce((n, p) => n + p.learnedSteps, 0);
   const percent = total ? Math.round(steps / (total * 6) * 100) : 0;
   const stages = course.pots.map(p => flowerStage(p, now));
+  const wilted = stages.includes(7);
   let status = "Mới gieo hạt";
-  if (stages.includes(7)) status = "Cần tưới";
+  if (wilted) status = "Cần tưới";
   else if (stages.length && stages.every(stage => stage === 6)) status = "Đã nở hoa";
   else if (percent >= 85) status = "Sắp thu hoạch";
   else if (percent > 0) status = "Chăm sóc";
   return (
     <Link to={root + "/courses/" + course.id} className="garden-card">
-      <span className={"garden-art " + image}><img src={art + image + ".webp"} alt="" /></span>
+      <span className={"garden-art " + image}>
+        <img src={art + image + ".webp"} alt="" />
+        <span className="garden-art-badge" data-wilted={wilted || undefined}>
+          <Sprout size={13} aria-hidden="true" /> {status}
+        </span>
+      </span>
       <div className="garden-card-body">
         <h3>{course.title}</h3>
         <p>{course.pots.length} chậu cây</p>
         <div className="garden-meter"><progress aria-label="Tiến độ học từ" value={percent} max="100" /><span>{percent}%</span></div>
-        <span className="garden-status">{status}</span>
       </div>
     </Link>
   );

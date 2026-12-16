@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { BookOpen, Check, ChevronRight, CircleHelp, Heart, Keyboard, Star, Volume2, X, Zap } from "lucide-react";
 import { useGarden } from "./gardenContext";
 import { lookupReadings } from "./dictionary";
 import { useSpeech } from "./useSpeech";
@@ -46,11 +47,8 @@ function Speaker({ small = false, play }) {
       onClick={play}
       aria-label="Nghe lại phát âm"
     >
-      <span className="cone" />
-      <span className="waves" aria-hidden="true">
-        <i />
-        <i />
-        <i />
+      <span className="speaker-core" aria-hidden="true">
+        <Volume2 />
       </span>
     </button>
   );
@@ -279,19 +277,20 @@ function StudyRound({
     <section className={"session " + (speed ? "speed" : "normal")}>
       <header className="session-header">
         <div>
-          <span className="mode-icon">{speed ? "⏱" : "🚀"}</span>
+          <span className="mode-icon" aria-hidden="true">{speed ? <Zap /> : <BookOpen />}</span>
           <button onClick={leave} className="session-name">
             {title}
           </button>
           <button
             className="iconkey"
             aria-label="Phím tắt"
+            aria-expanded={keys}
             onClick={() => help(!keys)}
           >
-            ⌨
+            <Keyboard size={21} aria-hidden="true" />
           </button>
           <button className="exit" onClick={leave} aria-label="Rời buổi học">
-            ×
+            <X size={22} aria-hidden="true" />
           </button>
         </div>
       </header>
@@ -366,7 +365,7 @@ function StudyRound({
             </button>
             {(speed || batch.length > 0) && (
               <button
-                className="primary"
+                className="garden-press"
                 disabled={saveState !== "ok"}
                 onClick={nextSession}
               >
@@ -385,25 +384,23 @@ function StudyRound({
           {speed ? (
             <>
               <div className="speed-meta">
-                <span className="hearts" aria-label={s.lives + " tim"}>
+                <span className="hearts" role="img" aria-label={s.lives + " tim"}>
                   {[1, 2, 3].map((i) => (
-                    <i className={s.lives >= i ? "" : "lost"} key={i}>
-                      ♥
-                    </i>
+                    <Heart className={s.lives >= i ? "" : "lost"} key={i} size={23} aria-hidden="true" />
                   ))}
                 </span>
-                <b>{score}</b>
+                <b className="score-pill" aria-label={score + " điểm"}><Star size={15} aria-hidden="true" /> {score}</b>
               </div>
               <div className="time-track" aria-label="Thời gian còn lại">
                 {question ? (
                   <i
                     key={s.index}
                     className="draining"
-                    style={{ animationDuration: timing.speedQuestion + "ms" }}
+                    style={{ "--timer-duration": timing.speedQuestion + "ms" }}
                   />
                 ) : (
                   <i key={"refill-" + s.index} className="refilling"
-                    style={{ "--remaining": s.feedback.remaining, animationDuration: timing.speedRefill + "ms" }} />
+                    style={{ "--remaining": s.feedback.remaining, "--timer-duration": timing.speedRefill + "ms" }} />
                 )}
               </div>
               <p className="correct-count">
@@ -412,10 +409,10 @@ function StudyRound({
             </>
           ) : (
             <div className="study-meter">
-              <div className="progress">
+              <div className="progress" role="progressbar" aria-label="Tiến độ lượt học" aria-valuenow={Math.round(pct)}>
                 <i style={{ width: pct + "%" }} />
               </div>
-              <b>{score}</b>
+              <b className="score-pill" aria-label={score + " điểm"}><Star size={15} aria-hidden="true" /> {score}</b>
             </div>
           )}
           <div className="practice-cols">
@@ -434,22 +431,22 @@ function StudyRound({
                       </b>
                     </div>
                   )}
-                  <label>English</label>
+                  <p className="flashcard-label">English</p>
                   <h1>
                     <StudyText word={word} field="en" />
                   </h1>
                   <hr />
-                  <label>Vietnamese</label>
+                  <p className="flashcard-label">Vietnamese</p>
                   <h2><StudyText word={word} field="vi" /></h2>
                   {clue && (
                     <>
                       <hr />
-                      <label>Attributes</label>
+                      <p className="flashcard-label">Attributes</p>
                       {clue}
                     </>
                   )}
                   <hr />
-                  <label>Audio</label>
+                  <p className="flashcard-label">Audio</p>
                   <Speaker small play={play} />
                 </div>
               ) : (
@@ -564,8 +561,8 @@ function StudyRound({
                   className={
                     nextEnabled || (typing && typed)
                       ? "next"
-                      : feedback && s.feedback.ok
-                        ? "yes"
+                      : feedback
+                        ? s.feedback.ok ? "yes" : "incorrect"
                         : ""
                   }
                   disabled={feedback}
@@ -577,17 +574,17 @@ function StudyRound({
                         : answer(null)
                   }
                 >
-                  <strong>
+                  <span className="rail-symbol" aria-hidden="true">
                     {nextEnabled
-                      ? "❯"
+                      ? <ChevronRight />
                       : feedback
                         ? s.feedback.ok
-                          ? "✓"
-                          : "×"
+                          ? <Check />
+                          : <X />
                         : typing && typed
-                          ? "❯"
-                          : "?"}
-                  </strong>
+                          ? <ChevronRight />
+                          : <CircleHelp />}
+                  </span>
                   {nextEnabled
                     ? "Next"
                     : feedback

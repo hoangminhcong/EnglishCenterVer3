@@ -24,8 +24,7 @@ export const gardenDesigns = [
   { title: 'Từ vựng Giao tiếp', image: 'flower-shelf' },
   { title: 'Từ vựng IELTS', image: 'seedling' },
 ] as const
-type CoverImage = typeof gardenDesigns[number]['image']
-interface Course { id: number; title: string; image: CoverImage; pots: Pot[] }
+interface Course { id: number; title: string; pots: Pot[] }
 interface Activity { day: string; streak: number }
 interface Garden { nextId: number; courses: Course[]; activity?: Activity }
 type Scope = 'course' | 'pot'
@@ -63,7 +62,7 @@ function seedGarden(): Garden {
     if (i === 1) { pot.reviewWins = 1; pot.best = 800 }
     return pot
   })
-  return { nextId, courses: [{ id: 1, ...gardenDesigns[0], pots }] }
+  return { nextId, courses: [{ id: 1, title: gardenDesigns[0].title, pots }] }
 }
 
 function summary(pot: Pot) {
@@ -73,7 +72,13 @@ function summary(pot: Pot) {
 }
 
 function courseSummaries(garden: Garden) {
-  return garden.courses.map(c => ({ id: c.id, title: c.title, image: c.image, pots: c.pots.map(summary) }))
+  return garden.courses.map((course, index) => ({
+    id: course.id,
+    title: course.title,
+    // Garden IDs share a sequence with pots and words, so use the display order.
+    image: gardenDesigns[index % 2].image,
+    pots: course.pots.map(summary),
+  }))
 }
 
 export function currentStreak(activity: Activity | undefined, today: string) {
@@ -144,15 +149,7 @@ export function createGardenRepository(studentId: string) {
   function read(): Garden {
     const json = localStorage.getItem(key)
     if (!json) return seedGarden()
-    const garden = JSON.parse(json) as Garden
-    for (const course of garden.courses) {
-      if (course.image) continue
-      // Older gardens chose their cover by title or ID. Keep the cover the learner last saw.
-      const design = gardenDesigns.find(d => d.title.toLocaleLowerCase('vi') === course.title.toLocaleLowerCase('vi'))
-        ?? gardenDesigns[(course.id - 1) % gardenDesigns.length]
-      course.image = design.image
-    }
-    return garden
+    return JSON.parse(json) as Garden
   }
   async function write<T>(change: (garden: Garden) => T) {
     const commit = () => {
@@ -173,8 +170,7 @@ export function createGardenRepository(studentId: string) {
     createCourse(title: string) {
       return write(g => {
         const id = g.nextId++
-        const image = gardenDesigns[Math.floor(Math.random() * gardenDesigns.length)].image
-        g.courses.push({ id, title: titleOf(title), image, pots: [] })
+        g.courses.push({ id, title: titleOf(title), pots: [] })
         return id
       })
     },

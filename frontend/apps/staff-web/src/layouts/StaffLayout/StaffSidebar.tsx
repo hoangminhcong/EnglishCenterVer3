@@ -197,11 +197,11 @@ export function StaffSidebar({ collapsed, mobileOpen, onCloseMobile }: StaffSide
                           data-active={(hasActiveChild && !isOpen) || undefined}
                           data-child-active={hasActiveChild || undefined}
                           onClick={() => toggleParentExpand(item.key, isOpen)}
-                          className="staff-nav-item flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm font-medium"
+                          className="staff-nav-item flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm font-medium"
                         >
                           <span className="flex min-w-0 items-center gap-2.5">
                             <Icon className="staff-nav-icon h-4 w-4 shrink-0" aria-hidden="true" />
-                            <span className="truncate">{item.label}</span>
+                            <span className="whitespace-normal [overflow-wrap:anywhere]">{item.label}</span>
                           </span>
                           <ChevronRight className="sidebar-chevron h-3.5 w-3.5 shrink-0 text-[#64748B]" />
                         </button>

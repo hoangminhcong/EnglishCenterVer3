@@ -9,10 +9,12 @@ import {
   Trophy,
   Users,
 } from 'lucide-react'
+import type { CSSProperties } from 'react'
 import { ErrorBlock } from '@/components/ui/StateViews'
 import { NoEnrollmentCard } from '../components/NoEnrollmentCard'
 import { OceanSpotlightCard } from '../components/OceanSpotlightCard'
 import { PortalLoadingBlock } from '../components/PortalLoadingBlock'
+import { StudentMetricValue } from '../components/StudentMetricValue'
 import { useCourseView } from '../model/courseView'
 import { STUDENT_LEARNING_STATUS_LABELS } from '../model/studentPortal.types'
 
@@ -33,7 +35,7 @@ export function StudentDashboardPage() {
   const studying = view.status === STUDENT_LEARNING_STATUS_LABELS.studying
   return (
     <div className="sc-stack">
-      <OceanSpotlightCard as="section" className="sc-hero" showPulse>
+      <OceanSpotlightCard as="section" className="sc-hero" tone="sky" beam>
         <div className="sc-title-row">
           <h1>Chào {view.studentName}</h1>
           {view.status && (
@@ -63,15 +65,30 @@ export function StudentDashboardPage() {
         {view.dashboard.map(([label, value, note], i) => {
           const { icon: Icon, tone } = metrics[i]
           const [part, total] = value.split('/').map(Number)
+          const progress = i < 2 && Number.isFinite(part) && Number.isFinite(total) && total > 0
+            ? Math.max(0, Math.min(part, total))
+            : null
           return (
             <OceanSpotlightCard className="sc-metric" tone={tone} key={label}>
               <div className="sc-metric-label">
                 <span>{label}</span>
-                <Icon size={17} />
+                <span className="sc-metric-icon" aria-hidden="true">
+                  <Icon size={17} />
+                </span>
               </div>
-              <strong>{value}</strong>
+              <StudentMetricValue key={value} value={value} />
               <p>{note}</p>
-              {i < 2 && Number.isFinite(part) && total > 0 && <progress aria-label={label} value={part} max={total} />}
+              {progress !== null && (
+                <div
+                  className="sc-metric-progress"
+                  role="progressbar"
+                  aria-label={label}
+                  aria-valuemin={0}
+                  aria-valuenow={progress}
+                  aria-valuemax={total}
+                  style={{ '--sc-progress-width': `${(progress / total) * 100}%` } as CSSProperties}
+                />
+              )}
             </OceanSpotlightCard>
           )
         })}

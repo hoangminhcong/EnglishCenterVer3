@@ -4,12 +4,19 @@
   isolation: isolate;
   container-type: inline-size;
   border-color: color-mix(in oklab, var(--kpi-accent) 26%, var(--color-slate-200));
-  background-color: color-mix(in oklab, var(--kpi-accent) 4%, white);
+  background-color: color-mix(in oklab, var(--kpi-accent) 4%, rgb(255 255 255 / 86%));
+  backdrop-filter: blur(2px);
 }
 
 .admin-kpi-card[data-accent='indigo'] { --kpi-accent: var(--color-indigo-900); }
 .admin-kpi-card[data-accent='emerald'] { --kpi-accent: var(--color-emerald-700); }
 .admin-kpi-card[data-accent='amber'] { --kpi-accent: var(--color-amber-700); }
+
+.portal-frame[data-role='ADMIN'] .admin-dashboard > [data-staff-page-header] {
+  border-color: rgb(255 255 255 / 90%);
+  background: linear-gradient(112deg, rgb(255 255 255 / 84%), rgb(248 253 255 / 75%));
+  backdrop-filter: blur(6px);
+}
 
 .admin-kpi-value {
   color: var(--kpi-accent);

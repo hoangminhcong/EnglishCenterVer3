@@ -9,14 +9,15 @@
   --section-status-ink: #17664f;
 }
 
-.staff-workspace:has([data-section-theme]) {
+.staff-workspace:not([data-admin-area]):has([data-section-theme]) {
+  --staff-ambient-left: var(--section-glow);
+  --staff-ambient-right: var(--section-glow-secondary);
   background:
-    radial-gradient(ellipse 65% 86% at 17% 0%, color-mix(in srgb, var(--section-glow) 28%, transparent), transparent 74%),
-    radial-gradient(ellipse 57% 91% at 88% 0%, color-mix(in srgb, var(--section-glow-secondary) 24%, transparent), transparent 76%),
-    linear-gradient(180deg, var(--section-tint), color-mix(in oklab, var(--section-secondary-tint) 48%, white) 48%, transparent);
-  background-color: var(--color-slate-50);
-  background-repeat: no-repeat;
-  background-size: 100% 35rem;
+    var(--staff-dot-grid),
+    radial-gradient(ellipse 65% 86% at 17% 0%, color-mix(in srgb, var(--staff-ambient-left) 28%, transparent), transparent 74%) top / 100% 35rem no-repeat,
+    radial-gradient(ellipse 57% 91% at 88% 0%, color-mix(in srgb, var(--staff-ambient-right) 24%, transparent), transparent 76%) top / 100% 35rem no-repeat,
+    linear-gradient(180deg, var(--section-tint), color-mix(in oklab, var(--section-secondary-tint) 48%, white) 48%, transparent) top / 100% 35rem no-repeat,
+    var(--color-slate-50);
 }
 
 :is([data-section-theme='green'], .staff-workspace:has([data-section-theme='green'])) {

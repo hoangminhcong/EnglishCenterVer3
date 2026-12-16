@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { ArrowRight, BookOpen, Pencil, Plus, Sprout, Trash2, Trophy, X, Zap } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { getTodayIsoInVietnam, shiftIsoYmd } from "@english-center/utils";
 import { useGarden } from "./gardenContext";
@@ -41,6 +42,7 @@ function usePronunciations(rows) {
 function Creator({ type, course, pot, initialTitle, existing = [], close, created }) {
   const garden = useGarden();
   const dialog = useRef(null);
+  const titleInput = useRef(null);
   const append = type === "append";
   const wordForm = type !== "course";
   const heading = append
@@ -102,129 +104,141 @@ function Creator({ type, course, pot, initialTitle, existing = [], close, create
       setBusy(false);
     }
   }
-  useEffect(() => { dialog.current.showModal(); }, []);
+  useEffect(() => {
+    dialog.current.showModal();
+    titleInput.current?.focus({ preventScroll: true });
+  }, []);
   return (
       <dialog ref={dialog}
         className="modal"
-        aria-label={heading}
+        aria-labelledby="vocabulary-creator-title"
         onCancel={event => { event.preventDefault(); if (!busy) close(); }}
       >
-        <header>
-          <h2>{heading}</h2>
-          <button aria-label="Đóng" disabled={busy} onClick={close}>
-            ×
-          </button>
-        </header>
         <form onSubmit={submit}>
-          {!append && (
-            <label>
-              {type === "pot" ? "Tên chậu cây" : "Tên vườn cây"}
-              <input
-                autoFocus
-                name="title"
-                defaultValue={initialTitle}
-                required
-                maxLength={120}
-                placeholder={
-                  type === "pot"
-                    ? "Ví dụ: Level 1"
-                    : "Ví dụ: Từ vựng Giao tiếp"
-                }
-              />
-            </label>
-          )}
-          {wordForm && (
-            <>
-              <ImageScan
-                busy={busy}
-                scanning={scanning}
-                setScanning={setScanning}
-                add={mergeScan}
-              />
-              <div className="row-title">
-                <h3>Từ vựng ({rows.length})</h3>
-                {!append && (
-                  <button
-                    type="button"
-                    className="textbtn"
-                    onClick={() =>
-                      setRows([
-                        ...rows.filter((w) => w.en || w.vi || w.pos),
-                        ...example.map(([en, vi, pos, synonyms]) => ({
-                          en,
-                          vi,
-                          pos,
-                          clue: "", synonyms,
-                        })),
-                      ])
-                    }
-                    disabled={rows.length > 495}
-                  >
-                    Thêm 5 từ mẫu
-                  </button>
-                )}
-              </div>
-              <div className="entry-list">
-                {rows.map((word, i) => (
-                  <div className="entry" key={i}>
-                    {[
-                      ["en", "Tiếng Anh", 180],
-                      ["pos", "Từ loại", 30],
-                      ["vi", "Nghĩa tiếng Việt", 400],
-                      ["clue", "Gợi ý (tùy chọn)", 180],
-                      ["synonyms", "Từ đồng nghĩa", 1500],
-                    ].map(([key, name, max]) => (
-                      <input
-                        key={key}
-                        aria-label={name + " " + (i + 1)}
-                        placeholder={name}
-                        maxLength={max}
-                        required={key === "en" || key === "vi"}
-                        value={word[key] ?? ""}
-                        onChange={(e) => edit(i, key, e.target.value)}
-                      />
-                    ))}
+          <header>
+            <span className="creator-symbol"><Sprout size={22} aria-hidden="true" /></span>
+            <h2 id="vocabulary-creator-title">{heading}</h2>
+            <button type="button" className="creator-close" aria-label="Đóng" disabled={busy} onClick={close}>
+              <X size={18} aria-hidden="true" />
+            </button>
+          </header>
+          <div className="creator-body">
+            {!append && (
+              <label>
+                {type === "pot" ? "Tên chậu cây" : "Tên vườn cây"}
+                <input
+                  ref={titleInput}
+                  name="title"
+                  defaultValue={initialTitle}
+                  required
+                  maxLength={120}
+                  placeholder={
+                    type === "pot"
+                      ? "Ví dụ: Từ vựng công sở"
+                      : "Ví dụ: Từ vựng Giao tiếp"
+                  }
+                />
+              </label>
+            )}
+            {wordForm && (
+              <>
+                <ImageScan
+                  busy={busy}
+                  scanning={scanning}
+                  setScanning={setScanning}
+                  add={mergeScan}
+                />
+                <div className="row-title">
+                  <h3>Từ vựng ({rows.length})</h3>
+                  {!append && (
                     <button
                       type="button"
-                      disabled={!append && rows.length === 1}
-                      aria-label={"Bỏ từ " + (i + 1)}
-                      onClick={() => setRows(rows.filter((_, j) => j !== i))}
+                      className="textbtn"
+                      onClick={() =>
+                        setRows([
+                          ...rows.filter((w) => w.en || w.vi || w.pos),
+                          ...example.map(([en, vi, pos, synonyms]) => ({
+                            en,
+                            vi,
+                            pos,
+                            clue: "", synonyms,
+                          })),
+                        ])
+                      }
+                      disabled={rows.length > 495}
                     >
-                      ×
+                      Thêm 5 từ mẫu
                     </button>
-                    <label className="ipa-field">
-                      Phiên âm (IPA)
-                      <input
-                        aria-label={"IPA " + (i + 1)}
-                        value={word.ipa ?? pronunciations.get(word.en.trim()) ?? ""}
-                        placeholder={pronunciations.get(word.en.trim()) === ""
-                          ? "Chưa có trong từ điển"
-                          : "Tự điền theo từ tiếng Anh"}
-                        maxLength={180}
-                        onChange={e => edit(i, "ipa", e.target.value)}
-                      />
-                    </label>
-                  </div>
-                ))}
-              </div>
-              <button
-                type="button"
-                disabled={rows.length >= capacity}
-                onClick={() =>
-                  setRows([...rows, { en: "", vi: "", pos: "", clue: "" }])
-                }
-              >
-                ＋ Thêm từ
-              </button>
-              {rows.length > capacity && (
-                <p role="alert">
-                  Chậu còn chỗ cho {capacity} từ. Hãy bỏ bớt{" "}
-                  {rows.length - capacity} dòng trước khi lưu.
-                </p>
-              )}
-            </>
-          )}
-          {err && <p role="alert">{err}</p>}
+                  )}
+                </div>
+                <div className="entry-list">
+                  {rows.map((word, i) => (
+                    <div className="entry" key={i}>
+                      <div className="entry-heading">
+                        <strong>Từ {i + 1}</strong>
+                        <button
+                          type="button"
+                          disabled={!append && rows.length === 1}
+                          aria-label={"Bỏ từ " + (i + 1)}
+                          onClick={() => setRows(rows.filter((_, j) => j !== i))}
+                        >
+                          <X size={15} aria-hidden="true" />
+                        </button>
+                      </div>
+                      {[
+                        ["en", "Tiếng Anh", "appointment", 180, true],
+                        ["vi", "Nghĩa tiếng Việt", "Cuộc hẹn", 400, true],
+                        ["pos", "Từ loại", "Danh từ", 30, false],
+                        ["clue", "Gợi ý", "Đặt lịch", 180, false],
+                        ["synonyms", "Từ đồng nghĩa", "Meeting", 1500, false],
+                      ].map(([key, name, placeholder, max, required]) => (
+                        <label key={key}>
+                          {name}{required && <span className="creator-required" aria-hidden="true"> *</span>}
+                          <input
+                            aria-label={name + " " + (i + 1)}
+                            placeholder={placeholder}
+                            maxLength={max}
+                            required={required}
+                            value={word[key] ?? ""}
+                            onChange={(e) => edit(i, key, e.target.value)}
+                          />
+                        </label>
+                      ))}
+                      <label>
+                        Phiên âm (IPA)
+                        <input
+                          aria-label={"IPA " + (i + 1)}
+                          value={word.ipa ?? pronunciations.get(word.en.trim()) ?? ""}
+                          placeholder={pronunciations.get(word.en.trim()) === ""
+                            ? "Chưa có trong từ điển"
+                            : "Tự điền theo từ tiếng Anh"}
+                          maxLength={180}
+                          onChange={e => edit(i, "ipa", e.target.value)}
+                        />
+                      </label>
+                    </div>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  className="creator-add-word"
+                  disabled={rows.length >= capacity}
+                  onClick={() =>
+                    setRows([...rows, { en: "", vi: "", pos: "", clue: "" }])
+                  }
+                >
+                  <Plus size={17} aria-hidden="true" /> Thêm từ
+                </button>
+                {rows.length > capacity && (
+                  <p role="alert">
+                    Chậu còn chỗ cho {capacity} từ. Hãy bỏ bớt{" "}
+                    {rows.length - capacity} dòng trước khi lưu.
+                  </p>
+                )}
+              </>
+            )}
+            {err && <p role="alert">{err}</p>}
+          </div>
           <footer>
             <button type="button" disabled={busy} onClick={close}>
               Hủy
@@ -405,11 +419,15 @@ export default function Library({ account }) {
         ) : pot ? (
           <>
             <div className="learnbar">
-              <div>
-                <b>
-                  {flowerLabels[stage]} · {pot.bloomed} / {pot.total} từ đã học xong
-                </b>
-                <div className="progress slim">
+              <div className="learnbar-status">
+                <div className="learnbar-summary">
+                  <span className="learnbar-stage" data-wilted={stage === 7 || undefined}>
+                    <Sprout size={16} aria-hidden="true" /> {flowerLabels[stage]}
+                  </span>
+                  <strong>{pot.bloomed} / {pot.total} từ đã học xong</strong>
+                </div>
+                <div className="progress" role="progressbar" aria-label="Tiến độ học từ trong chậu"
+                  aria-valuenow={pot.bloomed} aria-valuemax={pot.total || 1}>
                   <i style={{ width: (100 * pot.bloomed) / (pot.total || 1) + "%" }} />
                 </div>
                 {stage === 4 || stage === 5 ? (
@@ -423,24 +441,24 @@ export default function Library({ account }) {
                 </>}
               </div>
               <div className="actions">
-                <button disabled={!pot.total} onClick={() => go(detail + "/speed")}>
-                  {stage === 7 ? "Tưới hoa · Speed Review" : "ϟ Speed Review"}
+                <button className="garden-press practice-speed" disabled={!pot.total} onClick={() => go(detail + "/speed")}>
+                  <Zap size={17} aria-hidden="true" /> {stage === 7 ? "Tưới hoa · Speed Review" : "Speed Review"}
                 </button>
                 <button
-                  className="mint"
+                  className="garden-press practice-start"
                   disabled={!pot.total}
                   onClick={() => go(detail + "/learn")}
                 >
-                  Học bình thường →
+                  Học bình thường <ArrowRight size={17} aria-hidden="true" />
                 </button>
               </div>
             </div>
-            <div className="section-title">
-              <h2>Từ trong chậu</h2>
+            <div className="section-title word-section-title">
+              <h2 id="pot-words-title">Từ trong chậu</h2>
               <div className="actions">
-                <span>Kỷ lục tốc độ · {pot.best} điểm</span>
-                <button className="primary" onClick={() => setModal("append")}>
-                  Nhập từ vựng
+                <span className="word-record"><Trophy size={15} aria-hidden="true" /> Kỷ lục tốc độ · {pot.best} điểm</span>
+                <button className="garden-press" onClick={() => setModal("append")}>
+                  <BookOpen size={17} aria-hidden="true" /> Nhập từ vựng
                 </button>
               </div>
             </div>
@@ -451,35 +469,57 @@ export default function Library({ account }) {
                   : "Các từ này đã có trong chậu."}
               </p>
             )}
-            <div className="word-table">
-              <div className="word-head"><b>Tiếng Anh</b><b>Nghĩa</b><b>Từ đồng nghĩa</b><span/></div>
-              {pool.map((w) => (
-                <div key={w.id}>
-                  <b>
-                    {w.en} <small>{w.pos}</small>
-                    {w.ipa && <small className="word-ipa">{w.ipa}</small>}
-                  </b>
-                  <span>{w.vi}</span>
-                  <button className="synonym-cell" aria-label={"Sửa từ đồng nghĩa của " + w.en} onClick={() => setEditing({ action: "synonyms", item: w })}>{w.synonyms || "—"} <small>✎</small></button>
-                  <span title={"Cấp " + w.level + "/6"}>
-                    {w.level === 6 ? "🌼" : w.level === 3 ? "🌱" : "·"}
-                  </span>
-                </div>
-              ))}
-            </div>
+            <table className="word-table" aria-labelledby="pot-words-title">
+              <thead>
+                <tr>
+                  <th scope="col">Tiếng Anh</th><th scope="col">Nghĩa</th><th scope="col">Từ đồng nghĩa</th>
+                  <th scope="col" aria-label="Cấp độ"><Sprout size={16} aria-hidden="true" /></th>
+                </tr>
+              </thead>
+              <tbody>
+                {pool.map((w) => (
+                  <tr key={w.id}>
+                    <th scope="row">
+                      {w.en} {w.pos && <span className="word-pos">{w.pos}</span>}
+                      {w.ipa && <small className="word-ipa">{w.ipa}</small>}
+                    </th>
+                    <td>{w.vi}</td>
+                    <td>
+                      <button className="synonym-cell" aria-label={"Sửa từ đồng nghĩa của " + w.en} onClick={() => setEditing({ action: "synonyms", item: w })}>
+                        <span>{w.synonyms || "—"}</span><Pencil size={13} aria-hidden="true" />
+                      </button>
+                    </td>
+                    <td className="word-level"><span role="img" aria-label={"Cấp " + w.level + "/6"}>{w.level === 6 ? "🌼" : w.level === 3 ? "🌱" : "·"}</span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </>
         ) : course ? (
           <>
             <div className="section-title course-heading">
               <h2>Các chậu cây</h2>
               <div className="actions">
-                <button onClick={() => setEditing({scope: "course", action: "title", item: course})}>Đổi tên vườn cây</button>
-                <button onClick={() => setEditing({scope: "course", action: "delete", item: course})}>Xóa vườn cây</button>
                 <button
-                  className="primary"
+                  type="button"
+                  className="garden-command"
+                  onClick={() => setEditing({scope: "course", action: "title", item: course})}
+                >
+                  <Pencil size={15} aria-hidden="true" /> Đổi tên vườn cây
+                </button>
+                <button
+                  type="button"
+                  className="garden-command garden-delete"
+                  onClick={() => setEditing({scope: "course", action: "delete", item: course})}
+                >
+                  <Trash2 size={16} aria-hidden="true" /> Xóa vườn cây
+                </button>
+                <button
+                  type="button"
+                  className="garden-create"
                   onClick={() => setModal("pot")}
                 >
-                  ＋ Tạo chậu cây
+                  <Plus size={18} aria-hidden="true" /> Tạo chậu cây
                 </button>
               </div>
             </div>
@@ -491,7 +531,7 @@ export default function Library({ account }) {
               </section>
             ) : (
               <div className="pot-grid">
-                {course.pots.map((item, i) => <PotCard key={item.id} pot={item} index={i}
+                {course.pots.map(item => <PotCard key={item.id} pot={item}
                   href={root + base + "/pots/" + item.id} now={now}
                   edit={(action, item) => setEditing({action, item})} />)}
               </div>

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { Award, X, ZoomIn } from 'lucide-react'
+import { Award, BookOpen, Headphones, X, ZoomIn } from 'lucide-react'
 import styles from './AchievementCard.module.css'
 
 interface Result {
@@ -7,30 +7,37 @@ interface Result {
   totalScore: number
   certificateImageUrl?: string
   examYear?: number
+  courseName?: string
+  listeningScore?: number
+  readingScore?: number
+  shareQuote?: string
 }
 
 export default function AchievementCard({ item, reference = false }: { item: Result; reference?: boolean }) {
-  const { displayStudentName, totalScore, certificateImageUrl } = item
+  const {
+    displayStudentName, totalScore, certificateImageUrl, examYear,
+    courseName, listeningScore, readingScore, shareQuote,
+  } = item
   const dialog = useRef<HTMLDialogElement>(null)
   const [failedSrc, setFailedSrc] = useState<string>()
   const alt = `Phiếu điểm TOEIC của ${displayStudentName}, ${totalScore} điểm`
+  const source = reference ? 'Phiếu điểm tham khảo' : examYear ? `Năm ${examYear}` : undefined
 
   return (
-    <li className="ec-reading-font flex flex-col gap-5 rounded-xl border border-[#DCEAF3] bg-white p-4 shadow-sm transition hover:shadow-md md:flex-row md:items-center">
+    <li className={`ec-reading-font ${styles.card}`}>
       {certificateImageUrl && certificateImageUrl !== failedSrc && (
         <>
           <button type="button" aria-label={`Phóng to ${alt}`} aria-haspopup="dialog"
-            className="group relative w-full shrink-0 cursor-zoom-in overflow-hidden rounded-lg md:w-[42%]"
+            className={styles.certificate}
             onClick={() => dialog.current?.showModal()}>
-            <img src={certificateImageUrl} alt={alt} loading="lazy"
-              className={`${styles.thumbnail} w-full object-contain`}
+            <img src={certificateImageUrl} alt="" loading="lazy" className={styles.thumbnail}
               onError={() => setFailedSrc(certificateImageUrl)} />
-            <span className={`${styles.zoom} rounded-full bg-white p-1.5 shadow-sm transition group-hover:bg-[#EAF6FD]`}>
-              <ZoomIn size={17} aria-hidden="true" />
+            <span className={styles.zoom}>
+              <ZoomIn size={18} aria-hidden="true" />
             </span>
           </button>
           <dialog ref={dialog} aria-label={alt}
-            className={`${styles.preview} rounded-xl bg-white p-3`}
+            className={`${styles.preview} rounded-2xl bg-white p-3`}
             onClick={event => { if (event.target === event.currentTarget) dialog.current?.close() }}>
             <div className="mb-2 flex items-center justify-between gap-4 pl-1">
               <p className="font-bold">{displayStudentName} · {totalScore} điểm TOEIC</p>
@@ -43,16 +50,38 @@ export default function AchievementCard({ item, reference = false }: { item: Res
           </dialog>
         </>
       )}
-      <div className="min-w-0 flex-1">
-        <p className="flex items-center gap-1.5 text-xs font-medium text-slate-600">
-          <Award size={16} className="text-[#2878B8]" aria-hidden="true" />
-          {reference ? 'Phiếu điểm tham khảo' : `Năm ${item.examYear}`}
-        </p>
-        <h2 className="mt-2 text-xl font-bold wrap-break-word text-[#1E293B]">{displayStudentName}</h2>
-        <p className="mt-2 flex items-baseline gap-2 text-sm font-medium text-slate-600">
-          <strong className={styles.score}>{totalScore}</strong>
-          điểm TOEIC
-        </p>
+      <div className={styles.details}>
+        {(totalScore >= 900 || source) && (
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs">
+            {totalScore >= 900 && (
+              <span className={styles.honor}>
+                <Award size={14} aria-hidden="true" /> 900+ TOEIC
+              </span>
+            )}
+            {source && <span className="font-medium text-slate-600">{source}</span>}
+          </div>
+        )}
+        <h2 className="text-lg leading-snug font-extrabold wrap-break-word text-[#163656] sm:text-xl">{displayStudentName}</h2>
+        {courseName && <p className="text-sm font-semibold wrap-break-word text-[#1F6399]">{courseName}</p>}
+        {shareQuote && <blockquote className={styles.quote}>{shareQuote}</blockquote>}
+        <dl className={styles.scores}>
+          <div className={styles.total}>
+            <dt>Tổng điểm TOEIC</dt>
+            <dd><strong>{totalScore}</strong> <span>/ 990</span></dd>
+          </div>
+          {listeningScore != null && (
+            <div className={styles.listening}>
+              <dt><Headphones size={13} aria-hidden="true" /> Listening</dt>
+              <dd>{listeningScore}</dd>
+            </div>
+          )}
+          {readingScore != null && (
+            <div className={styles.reading}>
+              <dt><BookOpen size={13} aria-hidden="true" /> Reading</dt>
+              <dd>{readingScore}</dd>
+            </div>
+          )}
+        </dl>
       </div>
     </li>
   )

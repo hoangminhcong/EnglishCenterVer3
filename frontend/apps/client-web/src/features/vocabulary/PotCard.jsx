@@ -1,8 +1,9 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
+import { Droplet } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
 import Plant from "./Plant";
-import { flowerStage } from "./flowers";
+import { flowerLabels, flowerStage } from "./flowers";
 import { useGarden } from "./gardenContext";
-import { Link } from "react-router-dom";
 
 function Icon({ name }) {
   const paths = {
@@ -19,15 +20,44 @@ const dateFormat = new Intl.DateTimeFormat("vi-VN", {
 const timeFormat = new Intl.DateTimeFormat("vi-VN", {
   hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Asia/Ho_Chi_Minh",
 });
-export function PotCard({ pot, index, href, now, edit }) {
+export function PotCard({ pot, href, now, edit }) {
+  const navigate = useNavigate();
+  const droplet = useId();
+  const timer = useRef(null);
+  const [watering, setWatering] = useState(false);
   const stage = flowerStage(pot, now);
+  const wilted = stage === 7;
   const date = pot.nextWitherAt && new Date(pot.nextWitherAt);
   const due = date && dateFormat.format(date);
   const budding = stage === 4 || stage === 5;
+  const practice = href + (stage >= 4 ? "/speed" : "/learn");
+  const waterLabel = wilted ? "Tưới hoa" : stage >= 4 ? "Ôn tập" : "Tưới từ mới";
+
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  function water() {
+    if (!pot.total || timer.current !== null) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      navigate(practice);
+      return;
+    }
+    setWatering(true);
+    timer.current = window.setTimeout(() => {
+      timer.current = null;
+      setWatering(false);
+      navigate(practice);
+    }, 680);
+  }
+
   return <article className="pot-card">
     <Link to={href} className="pot-link" aria-label={"Mở chậu " + pot.title}>
-      <span className="pot-index">{index + 1}</span>
-      <Plant level={stage}/>
+      <span className="garden-art pot-art">
+        <span className="garden-art-badge" data-wilted={wilted || undefined}>{flowerLabels[stage]}</span>
+        <Plant level={stage} potId={pot.id}/>
+        {watering && <span className="garden-water-drops" aria-hidden="true">
+          <Droplet size={16}/><Droplet size={13}/><Droplet size={15}/>
+        </span>}
+      </span>
       <div className="pot-status">
         {stage >= 6 ? <>
           <strong className={stage === 7 ? "wilted" : "bloomed"}>{stage === 7 ? "Hoa héo · Ôn ngay" : "✓ Đã nở"}</strong>
@@ -43,6 +73,22 @@ export function PotCard({ pot, index, href, now, edit }) {
     <div className="pot-card-title"><Link to={href}>{pot.title}</Link>
       <button className="pot-edit-title" aria-label={"Đổi tên " + pot.title} onClick={() => edit("title", pot)}><Icon name="pencil"/></button>
     </div>
+    <button type="button" className="pot-water" aria-label={waterLabel + " · " + pot.title} disabled={!pot.total || watering} onClick={water}>
+      <span className="pot-water-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="15" height="15">
+          <defs>
+            <linearGradient id={droplet} x1="20%" y1="0%" x2="80%" y2="100%">
+              <stop stopColor="#f3ffff" />
+              <stop offset=".48" stopColor="#b4f1f4" />
+              <stop offset="1" stopColor="#51c8e0" />
+            </linearGradient>
+          </defs>
+          <path d="M12 2.5C9 6 5 11.5 5 15.2a7 7 0 0 0 14 0C19 11.5 15 6 12 2.5Z" fill={`url(#${droplet})`} />
+          <ellipse cx="9.5" cy="13.8" rx="1.15" ry="2.5" transform="rotate(20 9.5 13.8)" fill="#fff" opacity=".8" />
+        </svg>
+      </span>
+      {watering ? "Đang tưới…" : waterLabel}
+    </button>
     <div className="pot-tools">
       <button title="Sửa ngày héo" aria-label={"Sửa ngày héo của " + pot.title} onClick={() => edit("date", pot)}><Icon name="calendar"/></button>
       <button title="Xóa chậu" aria-label={"Xóa chậu " + pot.title} onClick={() => edit("delete", pot)}><Icon name="trash"/></button>

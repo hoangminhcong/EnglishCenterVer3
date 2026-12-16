@@ -1,4 +1,4 @@
-.staff-workspace:has(.account-admin) {
+.staff-workspace:not([data-admin-area]):has(.account-admin) {
   background:
     radial-gradient(ellipse 65% 86% at 17% 0%, rgb(56 189 248 / 28%), transparent 74%),
     radial-gradient(ellipse 57% 91% at 88% 0%, rgb(129 140 248 / 24%), transparent 76%),

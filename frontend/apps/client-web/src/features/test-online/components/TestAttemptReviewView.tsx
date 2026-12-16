@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, LayoutGrid, X } from 'lucide-react'
 import { EmptyBlock } from '@/components/ui/StateViews'
 import TestResultSummary from '@/features/test-online/components/TestResultSummary'
@@ -36,6 +36,8 @@ export default function TestAttemptReviewView({
   const [viewStyle, setViewStyle] = useState<'list' | 'single'>('single')
   const [activeQuestionCursor, setActiveQuestionCursor] = useState(0)
   const [navDrawerOpen, setNavDrawerOpen] = useState(false)
+  const questionToolbar = useRef<HTMLDivElement>(null)
+  const questionFrame = useRef<HTMLDivElement>(null)
 
   const activeParts = useMemo(() => {
     if (!test) return []
@@ -80,12 +82,16 @@ export default function TestAttemptReviewView({
 
   const currentQuestionItem =
     flatSingleQuestions[activeQuestionCursor] ?? flatSingleQuestions[0]
+  const currentQuestionId = currentQuestionItem?.question.id
 
-  useEffect(() => {
-    if (viewStyle === 'single') {
-      window.scrollTo({ top: 0, behavior: 'instant' })
-    }
-  }, [activeQuestionCursor, viewStyle])
+  useLayoutEffect(() => {
+    if (viewStyle !== 'single' || !currentQuestionId || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const animation = questionFrame.current?.animate?.([{ opacity: 0.6 }, { opacity: 1 }], {
+      duration: 180,
+      easing: 'ease-out',
+    })
+    return () => animation?.cancel()
+  }, [currentQuestionId, viewStyle])
 
   const handleJumpToQuestion = (
     _partNumber: ToeicPartNumber,
@@ -97,10 +103,12 @@ export default function TestAttemptReviewView({
     if (idx >= 0) {
       setActiveQuestionCursor(idx)
     }
-    window.setTimeout(() => {
-      const el = document.getElementById(`test-question-${questionId}`)
-      el?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-    }, 60)
+    const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
+    if (viewStyle === 'single') {
+      questionToolbar.current?.scrollIntoView({ behavior, block: 'nearest' })
+    } else {
+      document.getElementById(`test-question-${questionId}`)?.scrollIntoView({ behavior, block: 'center' })
+    }
   }
 
   return (
@@ -141,8 +149,8 @@ export default function TestAttemptReviewView({
 
           {viewStyle === 'single' && currentQuestionItem ? (
             <div className="flex flex-col gap-4">
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#DCEAF3] bg-white px-5 py-3.5 shadow-2xs">
-                <span className="text-base font-black text-[#243B53]">
+              <div ref={questionToolbar} className="flex scroll-mt-28 flex-wrap items-center justify-between gap-3 rounded-xl border border-[#DCEAF3] bg-white px-5 py-3.5 shadow-2xs">
+                <span aria-live="polite" className="text-base font-black text-[#243B53]">
                   Câu {currentQuestionItem.question.questionNumber}
                 </span>
 
@@ -173,18 +181,20 @@ export default function TestAttemptReviewView({
                 </div>
               </div>
 
-              <TestQuestionRenderer
-                part={currentQuestionItem.part}
-                group={currentQuestionItem.group}
-                activeQuestionId={currentQuestionItem.question.id}
-                singleQuestionId={currentQuestionItem.question.id}
-                answers={effectiveAnswers}
-                flaggedQuestionIds={effectiveFlags}
-                mode="review"
-                reviewsMap={result.reviews}
-                onSelectAnswer={() => {}}
-                onToggleFlag={() => {}}
-              />
+              <div ref={questionFrame} className="[overflow-anchor:none]">
+                <TestQuestionRenderer
+                  part={currentQuestionItem.part}
+                  group={currentQuestionItem.group}
+                  activeQuestionId={currentQuestionItem.question.id}
+                  singleQuestionId={currentQuestionItem.question.id}
+                  answers={effectiveAnswers}
+                  flaggedQuestionIds={effectiveFlags}
+                  mode="review"
+                  reviewsMap={result.reviews}
+                  onSelectAnswer={() => {}}
+                  onToggleFlag={() => {}}
+                />
+              </div>
             </div>
           ) : (
             <div className="flex flex-col gap-6">

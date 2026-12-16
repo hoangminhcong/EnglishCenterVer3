@@ -1,4 +1,4 @@
-import type { PointerEvent, ReactNode } from 'react'
+import type { HTMLAttributes, PointerEvent } from 'react'
 
 function positionSpotlight({ currentTarget, clientX, clientY }: PointerEvent<HTMLElement>) {
   const { left, top } = currentTarget.getBoundingClientRect()
@@ -10,24 +10,22 @@ export function OceanSpotlightCard({
   as: Card = 'article',
   className,
   tone,
-  showPulse = false,
-  children,
-}: {
+  beam = false,
+  ...props
+}: HTMLAttributes<HTMLElement> & {
   as?: 'article' | 'div' | 'section'
   className: string
   tone?: 'slate' | 'sky' | 'emerald' | 'rose' | 'amber' | 'teal' | 'indigo'
-  showPulse?: boolean
-  children: ReactNode
+  beam?: boolean
 }) {
   return (
     <Card
+      {...props}
       className={`sc-card sc-spotlight ${className}`}
       data-tone={tone}
-      data-pulse={showPulse || undefined}
+      data-beam={beam || undefined}
       onPointerEnter={positionSpotlight}
       onPointerMove={positionSpotlight}
-    >
-      {children}
-    </Card>
+    />
   )
 }
