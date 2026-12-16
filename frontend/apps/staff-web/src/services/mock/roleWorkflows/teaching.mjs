@@ -104,14 +104,16 @@ export function teaching({ db, user, path, method, body: b, q }) {
   if (section === 'assignments') {
     if (method === 'GET') {
       getClass(q.classId)
+      const students = roster(q.classId)
       const assignments = db.assignments
         .filter((a) => a.classId === q.classId)
         .map((a) => ({ ...a, assignmentId: a.id }))
       if (q.assignmentId) find(assignments, q.assignmentId)
       return {
         assignments,
+        studentCount: students.length,
         roster: q.assignmentId
-          ? roster(q.classId).map((e) => {
+          ? students.map((e) => {
               const review = db.reviews.find(
                 (r) => r.assignmentId === q.assignmentId && r.enrollmentId === e.id,
               )
@@ -137,9 +139,46 @@ export function teaching({ db, user, path, method, body: b, q }) {
         'Số bài tập bị trùng.',
         409,
       )
-      const a = { ...b, id: newId('hw') }
+      const a = { ...b, id: newId('hw'), version: 1 }
       db.assignments.push(a)
-      return { ...a, assignmentId: a.id }
+      const enrolledStudents = roster(b.classId)
+      for (const student of enrolledStudents) {
+        if (!db.reviews.some((r) => r.assignmentId === a.id && r.enrollmentId === student.id)) {
+          db.reviews.push({
+            assignmentId: a.id,
+            enrollmentId: student.id,
+            gradeStatus: '',
+            comment: '',
+            hasSubmission: false,
+            version: 1,
+          })
+        }
+      }
+      return { ...a, assignmentId: a.id, assignedCount: enrolledStudents.length }
+    }
+    if (method === 'PUT' && id && !op) {
+      const a = find(db.assignments, id)
+      getClass(a.classId)
+      check(
+        b.richContent && Number.isInteger(b.assignmentNumber) && b.assignmentNumber > 0,
+        'Thiếu nội dung hoặc số thứ tự.',
+      )
+      check(
+        !db.assignments.some(
+          (other) =>
+            other.id !== a.id &&
+            other.classId === a.classId &&
+            other.assignmentNumber === b.assignmentNumber,
+        ),
+        'Số bài tập bị trùng.',
+        409,
+      )
+      const updated = change(
+        a,
+        { assignmentNumber: b.assignmentNumber, richContent: b.richContent },
+        b.version,
+      )
+      return { ...updated, assignmentId: updated.id }
     }
     if (method === 'PUT' && op === 'grades') {
       const a = find(db.assignments, id)

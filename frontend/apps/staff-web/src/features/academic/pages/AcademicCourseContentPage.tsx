@@ -60,7 +60,6 @@ export function AcademicCourseContentPage() {
           { label: 'Buổi số', tone: 'emphasis' },
           { label: 'Tiêu đề buổi học', tone: 'emphasis' },
           'Nội dung buổi học',
-          { label: 'BTVN số', tone: 'support' },
           'Thao tác',
         ],
         rows(syllabus.data, 'sessions').map((r) => ({
@@ -69,7 +68,6 @@ export function AcademicCourseContentPage() {
             text(r, 'sessionNumber'),
             text(r, 'title'),
             text(r, 'content'),
-            text(r, 'homeworkNumber'),
             <button
               key="edit"
               type="button"
@@ -96,7 +94,6 @@ export function AcademicCourseContentPage() {
                 path = '/staff/academic/courses/' + routeId(course) + '/sessions',
                 payload = {
                   sessionNumber: Number(f.sessionNumber),
-                  homeworkNumber: f.homeworkNumber ? Number(f.homeworkNumber) : null,
                   title: f.title,
                   content: f.content,
                 }
@@ -111,9 +108,6 @@ export function AcademicCourseContentPage() {
           >
             <div className="wf-grid">
               {field('Số buổi', 'sessionNumber', editing.sessionNumber, 'number', true, { min: 1 })}
-              {field('Số thứ tự BTVN', 'homeworkNumber', editing.homeworkNumber, 'number', false, {
-                min: 1,
-              })}
               {field('Chủ đề', 'title', editing.title, 'text', true)}
               <label className="wf-field wf-wide">
                 Nội dung

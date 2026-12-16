@@ -33,8 +33,16 @@ export function AchievementsPage() {
   const profiles = query.data ?? []
   const [editing, setEditing] = useState<ManagedAchievementRecord | 'new' | null>(null)
   const [image, setImage] = useState<MediaRef | null>(null)
+  const [listeningScore, setListeningScore] = useState('')
+  const [readingScore, setReadingScore] = useState('')
   const [error, setError] = useState('')
   const existing = editing && editing !== 'new' ? editing : null
+  const parsedListening = listeningScore.trim() === '' ? NaN : Number(listeningScore)
+  const parsedReading = readingScore.trim() === '' ? NaN : Number(readingScore)
+  const computedTotal =
+    Number.isFinite(parsedListening) && Number.isFinite(parsedReading)
+      ? parsedListening + parsedReading
+      : ''
   const save = useMutation({
     mutationFn: cmsApi.upsertAchievement,
     onSuccess: async () => {
@@ -47,6 +55,8 @@ export function AchievementsPage() {
     save.reset()
     setImage(record !== 'new' && record.certificateImageUrl ? { id: record.id, kind: 'image', url: record.certificateImageUrl,
       fileName: record.studentFullName, mimeType: 'image/*', status: 'ready' } : null)
+    setListeningScore(record !== 'new' && record.listeningScore != null ? String(record.listeningScore) : '')
+    setReadingScore(record !== 'new' && record.readingScore != null ? String(record.readingScore) : '')
     setEditing(record)
   }
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -55,14 +65,21 @@ export function AchievementsPage() {
     const data = new FormData(event.currentTarget)
     const name = String(data.get('name')).trim()
     const year = String(data.get('year'))
-    const score = String(data.get('score'))
     if (!image || !name) { setError('Vui lòng nhập họ tên và chọn ảnh học viên.'); return }
+    if (
+      !Number.isInteger(parsedListening) || parsedListening < 5 || parsedListening > 495 || parsedListening % 5 !== 0 ||
+      !Number.isInteger(parsedReading) || parsedReading < 5 || parsedReading > 495 || parsedReading % 5 !== 0
+    ) {
+      setError('Điểm Listening và Reading phải từ 5 đến 495, theo bước 5 điểm.')
+      return
+    }
+    const total = parsedListening + parsedReading
     save.mutate({
-      ...existing, studentFullName: name, examYear: Number(year), totalScore: Number(score),
+      ...existing, studentFullName: name, examYear: Number(year),
+      listeningScore: parsedListening, readingScore: parsedReading, totalScore: total,
       slug: existing?.slug ?? (slugifyVi(name) || 'hoc-vien') + '-' + crypto.randomUUID(),
       certificateImageUrl: image.url, status: existing?.status ?? 'published',
       publishedDate: existing?.publishedDate ?? getTodayIsoInVietnam(),
-      ...(existing && existing.totalScore !== Number(score) ? { listeningScore: undefined, readingScore: undefined } : {}),
     })
   }
   return <ThemedSection as="section" theme="copper" className="space-y-3">
@@ -85,6 +102,11 @@ export function AchievementsPage() {
                 <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-slate-600">
                   <span>Năm {profile.examYear}</span>
                   <Badge className="section-score tabular-nums">TOEIC {profile.totalScore}</Badge>
+                  {profile.listeningScore != null && profile.readingScore != null && (
+                    <span className="text-xs font-semibold tabular-nums text-slate-500">
+                      L {profile.listeningScore} · R {profile.readingScore}
+                    </span>
+                  )}
                 </p>
               </div>
               <Badge tone={profile.status === 'published' ? 'success' : 'neutral'}>
@@ -111,8 +133,40 @@ export function AchievementsPage() {
         <InputField id="achievement-name" label="Họ tên" name="name" required maxLength={150} defaultValue={existing?.studentFullName} />
         <InputField id="achievement-year" label="Năm dự thi" name="year" type="number" required min={1979}
           max={Number(getTodayIsoInVietnam().slice(0, 4))} defaultValue={existing ? existing.examYear : getTodayIsoInVietnam().slice(0, 4)} />
-        <InputField id="achievement-total" label="Tổng điểm đạt được" name="score" type="number" required min={10} max={990} step={5}
-          defaultValue={existing ? existing.totalScore : ''} />
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+          <InputField
+            id="achievement-listening"
+            label="Điểm Listening"
+            name="listeningScore"
+            type="number"
+            required
+            min={5}
+            max={495}
+            step={5}
+            value={listeningScore}
+            onChange={(e) => setListeningScore(e.target.value)}
+          />
+          <InputField
+            id="achievement-reading"
+            label="Điểm Reading"
+            name="readingScore"
+            type="number"
+            required
+            min={5}
+            max={495}
+            step={5}
+            value={readingScore}
+            onChange={(e) => setReadingScore(e.target.value)}
+          />
+        </div>
+        <InputField
+          id="achievement-total"
+          label="Tổng điểm đạt được (tự động tính)"
+          name="score"
+          type="number"
+          readOnly
+          value={computedTotal}
+        />
         <MediaUploadBox label="Ảnh học viên" kind="image" fileOnly persistImage value={image} onChange={setImage} />
         {(error || save.error) && <p role="alert">{error || save.error?.message}</p>}
         <div className="flex justify-end gap-2"><Button type="button" variant="secondary" onClick={() => setEditing(null)}>Hủy</Button>

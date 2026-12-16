@@ -1,0 +1,164 @@
+openapi: 3.1.0
+info:
+  title: English Center V3 — Common Schemas & Reusable Components
+  version: 1.0.0
+  description: >
+    Tập hợp các schema, header, response lỗi và cơ chế bảo mật dùng chung cho toàn bộ
+    13 file phase OpenAPI của hệ thống English Center V3 (Base URL: /api/v1).
+
+paths: {}
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: >
+        JWT Access Token ngắn hạn cấp bởi POST /auth/login (kèm HttpOnly Refresh Cookie).
+        Backend xác thực tài khoản chưa bị LOCKED/DEACTIVATED và kiểm tra RBAC theo x-permission & x-scope.
+
+  parameters:
+    IdempotencyKeyHeader:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: Khóa chống gửi trùng thao tác ghi (lưu tại bảng idempotency_keys).
+      schema:
+        type: string
+        minLength: 8
+        maxLength: 120
+    PageQuery:
+      name: page
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    PageSizeQuery:
+      name: pageSize
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    SearchQuery:
+      name: q
+      in: query
+      required: false
+      description: Từ khóa tìm kiếm không phân biệt hoa thường.
+      schema:
+        type: string
+
+  schemas:
+    Uuid:
+      type: string
+      format: uuid
+    IsoDate:
+      type: string
+      format: date
+      example: "2026-10-15"
+    IsoDateTime:
+      type: string
+      format: date-time
+      example: "2026-10-15T08:30:00.000Z"
+    OptimisticVersion:
+      type: integer
+      minimum: 1
+      description: Phiên bản khóa lạc quan (optimistic locking). Trả về 409 Conflict nếu dữ liệu đã bị thay đổi trước đó.
+    AccountType:
+      type: string
+      enum: [STUDENT, STAFF]
+    PortalType:
+      type: string
+      enum: [CLIENT, STAFF]
+    StaffRole:
+      type: string
+      enum: [ADMIN, SALES, ACADEMIC, TEACHER]
+    AccountRole:
+      type: string
+      enum: [STUDENT, ADMIN, SALES, ACADEMIC, TEACHER]
+    AccessScopeType:
+      type: string
+      enum: [CLIENT, OWN, TEAM, BRANCH, ALL]
+    AccountStatus:
+      type: string
+      enum: [ACTIVE, LOCKED, DEACTIVATED]
+    PaginationMeta:
+      type: object
+      required: [page, pageSize, total, totalPages]
+      properties:
+        page:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+        total:
+          type: integer
+          minimum: 0
+        totalPages:
+          type: integer
+          minimum: 0
+    MessageResponse:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+    ErrorResponse:
+      type: object
+      required: [statusCode, code, message]
+      properties:
+        statusCode:
+          type: integer
+          example: 400
+        code:
+          type: string
+          example: VALIDATION_ERROR
+        message:
+          type: string
+        details:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+
+  responses:
+    BadRequest:
+      description: Dữ liệu đầu vào không hợp lệ.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Unauthorized:
+      description: Chưa đăng nhập hoặc phiên đăng nhập đã hết hạn / bị thu hồi.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Forbidden:
+      description: Không đủ quyền truy cập hoặc vượt phạm vi dữ liệu (RBAC / Scope).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: Không tìm thấy tài nguyên yêu cầu.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Conflict:
+      description: Xung đột dữ liệu (trùng khóa duy nhất, sai version hoặc sai trạng thái nghiệp vụ).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'

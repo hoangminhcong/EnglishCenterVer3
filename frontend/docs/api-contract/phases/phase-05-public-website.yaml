@@ -1,0 +1,319 @@
+openapi: 3.1.0
+info:
+  title: Phase 05 — Public Website & Consultation Form
+  version: 1.0.0
+  description: >
+    10 APIs công khai trên client-web (#11–20 trong SYSTEM_API_OVERVIEW.md).
+    Bảng DB chính: center_info, branches, courses, classes, schedule_slots, student_achievements, news_posts, leads.
+servers:
+  - url: /api/v1
+
+tags:
+  - name: PublicWebsite
+    description: Nội dung công khai và form đăng ký tư vấn cho Khách vãng lai & Học viên.
+
+paths:
+  /public/center-info:
+    get:
+      tags: [PublicWebsite]
+      operationId: getPublicCenterInfo
+      summary: "#11 Lấy thông tin chung của trung tâm"
+      x-permission: public
+      x-scope: PUBLIC
+      responses:
+        '200':
+          description: Thông tin trung tâm.
+          content:
+            application/json:
+              schema:
+                $ref: './phase-03-admin-cms-media.yaml#/components/schemas/CenterInfoSettings'
+
+  /public/branches:
+    get:
+      tags: [PublicWebsite]
+      operationId: listPublicBranches
+      summary: "#12 Lấy danh sách cơ sở đang hoạt động"
+      x-permission: public
+      x-scope: PUBLIC
+      parameters:
+        - name: scope
+          in: query
+          schema:
+            type: string
+            enum: [all-active, map, schedule]
+            default: all-active
+      responses:
+        '200':
+          description: Danh sách cơ sở công khai.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: './phase-03-admin-cms-media.yaml#/components/schemas/BranchRecord'
+
+  /public/courses:
+    get:
+      tags: [PublicWebsite]
+      operationId: listPublicCourses
+      summary: "#13 Lấy danh sách khóa học đã xuất bản (status=ACTIVE)"
+      x-permission: public
+      x-scope: PUBLIC
+      parameters:
+        - name: featured
+          in: query
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: Danh sách khóa học công khai.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: './phase-04-courses-combos.yaml#/components/schemas/CourseRecord'
+
+  /public/courses/{slug}:
+    get:
+      tags: [PublicWebsite]
+      operationId: getPublicCourseBySlug
+      summary: "#14 Xem chi tiết khóa học theo slug"
+      x-permission: public
+      x-scope: PUBLIC
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Chi tiết khóa học.
+          content:
+            application/json:
+              schema:
+                $ref: './phase-04-courses-combos.yaml#/components/schemas/CourseRecord'
+        '404':
+          $ref: './common-schemas.yaml#/components/responses/NotFound'
+
+  /public/schedules:
+    get:
+      tags: [PublicWebsite]
+      operationId: listPublicSchedules
+      summary: "#15 Xem lịch khai giảng công khai theo cơ sở & tháng"
+      x-permission: public
+      x-scope: PUBLIC
+      parameters:
+        - name: branchId
+          in: query
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        - name: month
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 12
+        - name: year
+          in: query
+          schema:
+            type: integer
+            minimum: 2020
+      responses:
+        '200':
+          description: Danh sách lớp khai giảng công khai.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PublicScheduleClassDto'
+
+  /public/schedules/references:
+    get:
+      tags: [PublicWebsite]
+      operationId: listScheduleSlotReferences
+      summary: "#16 Lấy danh mục khung ca học chuẩn (246-18, 246-20, 357-18, 357-20)"
+      x-permission: public
+      x-scope: PUBLIC
+      responses:
+        '200':
+          description: Danh mục khung ca học chuẩn.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ScheduleSlotDto'
+
+  /public/achievements:
+    get:
+      tags: [PublicWebsite]
+      operationId: listPublicAchievements
+      summary: "#17 Lấy danh sách vinh danh học viên điểm cao đã xuất bản"
+      x-permission: public
+      x-scope: PUBLIC
+      responses:
+        '200':
+          description: Danh sách vinh danh công khai (kèm listeningScore, readingScore, totalScore).
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: './phase-03-admin-cms-media.yaml#/components/schemas/AchievementRecord'
+
+  /public/news:
+    get:
+      tags: [PublicWebsite]
+      operationId: listPublicNews
+      summary: "#18 Lấy danh sách tin tức & thông báo đã xuất bản"
+      x-permission: public
+      x-scope: PUBLIC
+      responses:
+        '200':
+          description: Danh sách tin tức công khai.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: './phase-03-admin-cms-media.yaml#/components/schemas/NewsRecord'
+
+  /public/news/{id}:
+    get:
+      tags: [PublicWebsite]
+      operationId: getPublicNewsDetail
+      summary: "#19 Xem chi tiết một bài tin tức"
+      x-permission: public
+      x-scope: PUBLIC
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            description: UUID hoặc slug bài viết.
+      responses:
+        '200':
+          description: Chi tiết bài tin tức.
+          content:
+            application/json:
+              schema:
+                $ref: './phase-03-admin-cms-media.yaml#/components/schemas/NewsRecord'
+        '404':
+          $ref: './common-schemas.yaml#/components/responses/NotFound'
+
+  /public/consultations:
+    post:
+      tags: [PublicWebsite]
+      operationId: submitPublicConsultation
+      summary: "#20 Gửi form đăng ký tư vấn tạo Lead Web (WEB_UNASSIGNED) cho Sale"
+      x-permission: public
+      x-scope: PUBLIC
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublicConsultationRequest'
+      responses:
+        '201':
+          description: Tạo lead mới ở nhóm WEB_UNASSIGNED thành công.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [leadId, message]
+                properties:
+                  leadId:
+                    $ref: './common-schemas.yaml#/components/schemas/Uuid'
+                  message:
+                    type: string
+        '400':
+          $ref: './common-schemas.yaml#/components/responses/BadRequest'
+
+components:
+  schemas:
+    ScheduleSlotDto:
+      type: object
+      required: [scheduleId, label, studyDays, startTime, endTime]
+      properties:
+        scheduleId:
+          type: string
+          example: "246-18"
+        label:
+          type: string
+          example: "Thứ 2–4–6 · 18:00"
+        studyDays:
+          type: string
+        startTime:
+          type: string
+          example: "18:00"
+        endTime:
+          type: string
+          example: "20:00"
+
+    PublicScheduleClassDto:
+      type: object
+      required: [id, classCode, courseId, courseName, branchId, branchName, studyMode, startDate, scheduleLabel, status]
+      properties:
+        id:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        classCode:
+          type: string
+        courseId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        courseName:
+          type: string
+        branchId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        branchName:
+          type: string
+        studyMode:
+          type: string
+          enum: [Offline, Online]
+        startDate:
+          $ref: './common-schemas.yaml#/components/schemas/IsoDate'
+        scheduleSlotId:
+          type: string
+        scheduleLabel:
+          type: string
+        roomLabel:
+          type: string
+        capacity:
+          type: integer
+        enrolledCount:
+          type: integer
+        status:
+          type: string
+          enum: [upcoming, open, full, ongoing, completed, cancelled]
+
+    PublicConsultationRequest:
+      type: object
+      required: [fullName, phone]
+      properties:
+        fullName:
+          type: string
+          minLength: 2
+          maxLength: 160
+        phone:
+          type: string
+          minLength: 9
+          maxLength: 32
+        email:
+          type: string
+          format: email
+        interestedCourseId:
+          type: [string, "null"]
+          format: uuid
+        interestedCourseLabel:
+          type: string
+        preferredBranchId:
+          type: [string, "null"]
+          format: uuid
+        preferredContactTime:
+          type: string
+        note:
+          type: string

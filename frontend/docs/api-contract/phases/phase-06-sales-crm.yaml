@@ -1,0 +1,642 @@
+openapi: 3.1.0
+info:
+  title: Phase 06 — Sales CRM (Leads & Course/Combo Registrations)
+  version: 1.0.0
+  description: >
+    14 APIs nghiệp vụ Tư vấn tuyển sinh (#94–107 trong SYSTEM_API_OVERVIEW.md).
+    Bảng DB chính: leads, enrollments, courses, course_combos, course_combo_items, classes, idempotency_keys.
+servers:
+  - url: /api/v1
+
+tags:
+  - name: SalesDashboard
+  - name: SalesLeads
+  - name: SalesRegistrations
+
+paths:
+  /staff/sales/dashboard:
+    get:
+      tags: [SalesDashboard]
+      operationId: getSalesDashboard
+      summary: "#94 Xem chỉ số hiệu suất trong tháng của Sale"
+      security:
+        - bearerAuth: []
+      x-permission: sales.dashboard.view
+      x-scope: OWN
+      responses:
+        '200':
+          description: Chỉ số khách hàng trong tháng, số khách đã đăng ký và tỷ lệ chuyển đổi.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [customersInMonth, registeredCustomers, conversionRate]
+                properties:
+                  customersInMonth:
+                    type: integer
+                  registeredCustomers:
+                    type: integer
+                  conversionRate:
+                    type: number
+
+  /staff/sales/leads:
+    get:
+      tags: [SalesLeads]
+      operationId: listSalesLeads
+      summary: "#95 Xem danh sách khách hàng của mình (MINE) hoặc từ website (WEB_UNASSIGNED)"
+      security:
+        - bearerAuth: []
+      x-permission: sales.leads.view
+      x-scope: OWN
+      parameters:
+        - name: bucket
+          in: query
+          schema:
+            type: string
+            enum: [MINE, WEB_UNASSIGNED]
+            default: MINE
+        - $ref: './common-schemas.yaml#/components/parameters/SearchQuery'
+        - $ref: './common-schemas.yaml#/components/parameters/PageQuery'
+        - $ref: './common-schemas.yaml#/components/parameters/PageSizeQuery'
+      responses:
+        '200':
+          description: Danh sách khách hàng.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SalesLeadDto'
+                  total:
+                    type: integer
+    post:
+      tags: [SalesLeads]
+      operationId: createSalesLead
+      summary: "#98 Tạo hồ sơ khách hàng mới thủ công"
+      security:
+        - bearerAuth: []
+      x-permission: sales.leads.create
+      x-scope: OWN
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertLeadRequest'
+      responses:
+        '201':
+          description: Khách hàng vừa tạo (thuộc bucket MINE của Sale hiện tại).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesLeadDto'
+        '400':
+          $ref: './common-schemas.yaml#/components/responses/BadRequest'
+        '409':
+          $ref: './common-schemas.yaml#/components/responses/Conflict'
+
+  /staff/sales/leads/duplicates:
+    get:
+      tags: [SalesLeads]
+      operationId: checkSalesLeadDuplicates
+      summary: "#97 Kiểm tra trùng lặp khách hàng theo SĐT / email"
+      security:
+        - bearerAuth: []
+      x-permission: "sales.leads.create|sales.leads.update"
+      x-scope: ALL
+      parameters:
+        - name: phone
+          in: query
+          schema:
+            type: string
+        - name: email
+          in: query
+          schema:
+            type: string
+        - name: excludeLeadId
+          in: query
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+      responses:
+        '200':
+          description: Kết quả kiểm tra trùng.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [emailMatch, phoneMatch]
+                properties:
+                  emailMatch:
+                    type: boolean
+                  phoneMatch:
+                    type: boolean
+
+  /staff/sales/leads/{id}:
+    get:
+      tags: [SalesLeads]
+      operationId: getSalesLeadDetail
+      summary: "#96 Tải chi tiết 1 khách hàng kèm version"
+      security:
+        - bearerAuth: []
+      x-permission: sales.leads.view
+      x-scope: OWN
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+      responses:
+        '200':
+          description: Chi tiết khách hàng.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesLeadDto'
+        '403':
+          $ref: './common-schemas.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './common-schemas.yaml#/components/responses/NotFound'
+    patch:
+      tags: [SalesLeads]
+      operationId: updateSalesLead
+      summary: "#99 Cập nhật thông tin & nhu cầu học của khách hàng"
+      security:
+        - bearerAuth: []
+      x-permission: sales.leads.update
+      x-scope: OWN
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertLeadRequest'
+      responses:
+        '200':
+          description: Khách hàng sau cập nhật.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesLeadDto'
+        '409':
+          $ref: './common-schemas.yaml#/components/responses/Conflict'
+
+  /staff/sales/leads/{id}/claim:
+    post:
+      tags: [SalesLeads]
+      operationId: claimWebLead
+      summary: "#100 Nhận phụ trách khách hàng đăng ký từ website (WEB_UNASSIGNED -> MINE)"
+      security:
+        - bearerAuth: []
+      x-permission: sales.leads.update
+      x-scope: OWN
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+      responses:
+        '200':
+          description: Đã chuyển khách hàng sang danh sách phụ trách của Sale.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesLeadDto'
+        '409':
+          $ref: './common-schemas.yaml#/components/responses/Conflict'
+
+  /registration-options:
+    get:
+      tags: [SalesRegistrations]
+      operationId: listRegistrationOptions
+      summary: "#101 Lấy danh mục Khóa lẻ hoặc Combo phục vụ lập hồ sơ đăng ký"
+      security:
+        - bearerAuth: []
+      x-permission: "sales.courses.view|sales.registrations.create"
+      x-scope: ALL
+      parameters:
+        - name: kind
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [SINGLE, COMBO]
+        - name: courseId
+          in: query
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        - name: comboId
+          in: query
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+      responses:
+        '200':
+          description: Danh sách sản phẩm đăng ký kèm chi tiết sản phẩm đang chọn.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [products]
+                properties:
+                  products:
+                    type: array
+                    items:
+                      type: object
+
+  /staff/sales/registrations:
+    get:
+      tags: [SalesRegistrations]
+      operationId: listSalesRegistrations
+      summary: "#102 Xem danh sách hồ sơ đăng ký do Sale lập (lọc theo tháng/năm)"
+      security:
+        - bearerAuth: []
+      x-permission: sales.registrations.view
+      x-scope: OWN
+      parameters:
+        - name: month
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 12
+        - name: year
+          in: query
+          schema:
+            type: integer
+            minimum: 2020
+      responses:
+        '200':
+          description: Danh sách hồ sơ đăng ký.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SalesRegistrationDto'
+                  total:
+                    type: integer
+    post:
+      tags: [SalesRegistrations]
+      operationId: createSalesRegistration
+      summary: "#105 Xác nhận lập hồ sơ đăng ký khóa lẻ hoặc combo (hỗ trợ Idempotency-Key)"
+      security:
+        - bearerAuth: []
+      x-permission: sales.registrations.create
+      x-scope: OWN
+      parameters:
+        - $ref: './common-schemas.yaml#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertRegistrationRequest'
+      responses:
+        '201':
+          description: Hồ sơ đăng ký & ghi danh lớp vừa tạo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesRegistrationDto'
+        '400':
+          $ref: './common-schemas.yaml#/components/responses/BadRequest'
+        '409':
+          $ref: './common-schemas.yaml#/components/responses/Conflict'
+
+  /staff/sales/registrations/preview:
+    post:
+      tags: [SalesRegistrations]
+      operationId: previewSalesRegistration
+      summary: "#104 Xem trước tổng hợp đăng ký: cam kết đầu ra, học phí và liên kết tài khoản HV"
+      security:
+        - bearerAuth: []
+      x-permission: sales.registrations.create
+      x-scope: OWN
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertRegistrationRequest'
+      responses:
+        '200':
+          description: Dữ liệu xem trước kèm offerVersion và đánh giá cam kết (VALID/LOST/UNDETERMINED).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistrationPreviewDto'
+        '400':
+          $ref: './common-schemas.yaml#/components/responses/BadRequest'
+
+  /staff/sales/registrations/{id}:
+    get:
+      tags: [SalesRegistrations]
+      operationId: getSalesRegistrationDetail
+      summary: "#103 Tải chi tiết 1 hồ sơ đăng ký để chỉnh sửa"
+      security:
+        - bearerAuth: []
+      x-permission: sales.registrations.view
+      x-scope: OWN
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+      responses:
+        '200':
+          description: Chi tiết hồ sơ đăng ký.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesRegistrationDto'
+        '404':
+          $ref: './common-schemas.yaml#/components/responses/NotFound'
+    put:
+      tags: [SalesRegistrations]
+      operationId: updateSalesRegistration
+      summary: "#106 Cập nhật hồ sơ đăng ký đã lập"
+      security:
+        - bearerAuth: []
+      x-permission: sales.registrations.update
+      x-scope: OWN
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertRegistrationRequest'
+      responses:
+        '200':
+          description: Hồ sơ đăng ký sau cập nhật.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesRegistrationDto'
+        '409':
+          $ref: './common-schemas.yaml#/components/responses/Conflict'
+
+  /staff/sales/registrations/{id}/status:
+    post:
+      tags: [SalesRegistrations]
+      operationId: cancelSalesRegistration
+      summary: "#107 Hủy hồ sơ đăng ký (toStatus=CANCELLED, chặn nếu HV đã có điểm)"
+      security:
+        - bearerAuth: []
+      x-permission: sales.registrations.update
+      x-scope: OWN
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [toStatus, version]
+              properties:
+                toStatus:
+                  type: string
+                  enum: [CANCELLED]
+                version:
+                  $ref: './common-schemas.yaml#/components/schemas/OptimisticVersion'
+      responses:
+        '200':
+          description: Đã hủy hồ sơ đăng ký.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesRegistrationDto'
+        '409':
+          $ref: './common-schemas.yaml#/components/responses/Conflict'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      $ref: './common-schemas.yaml#/components/securitySchemes/bearerAuth'
+
+  schemas:
+    SalesLeadDto:
+      type: object
+      required: [leadId, fullName, phone, email, bucket, version]
+      properties:
+        leadId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        studentCode:
+          type: [string, "null"]
+        fullName:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+        schoolOrWork:
+          type: string
+        facebookUrl:
+          type: string
+        purpose:
+          type: string
+        currentLevel:
+          type: string
+        targetScoreText:
+          type: string
+        entryTestScore:
+          type: [integer, "null"]
+        interestedCourseLabel:
+          type: string
+        preferredContactTime:
+          type: string
+        bucket:
+          type: string
+          enum: [WEB_UNASSIGNED, MINE]
+        ownerUserId:
+          type: [string, "null"]
+          format: uuid
+        version:
+          $ref: './common-schemas.yaml#/components/schemas/OptimisticVersion'
+
+    UpsertLeadRequest:
+      type: object
+      required: [fullName, email]
+      properties:
+        fullName:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+          format: email
+        schoolOrWork:
+          type: string
+        facebookUrl:
+          type: string
+        purpose:
+          type: string
+        currentLevel:
+          type: string
+        targetScoreText:
+          type: string
+        entryTestScore:
+          type: [integer, "null"]
+          minimum: 0
+          maximum: 990
+        interestedCourseId:
+          type: [string, "null"]
+          format: uuid
+        interestedCourseLabel:
+          type: string
+        preferredBranchId:
+          type: [string, "null"]
+          format: uuid
+        preferredContactTime:
+          type: string
+        note:
+          type: string
+        version:
+          $ref: './common-schemas.yaml#/components/schemas/OptimisticVersion'
+
+    UpsertRegistrationRequest:
+      type: object
+      required: [leadId, kind, classId]
+      properties:
+        leadId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        kind:
+          type: string
+          enum: [SINGLE, COMBO]
+        courseId:
+          type: [string, "null"]
+          format: uuid
+        comboId:
+          type: [string, "null"]
+          format: uuid
+        classId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        clientStudentId:
+          type: [string, "null"]
+          format: uuid
+        offerVersion:
+          type: integer
+        version:
+          $ref: './common-schemas.yaml#/components/schemas/OptimisticVersion'
+
+    RegistrationPreviewDto:
+      type: object
+      required: [leadId, kind, courseId, productName, classId, classCode, commitment, offerVersion, tuitionVnd, warnings]
+      properties:
+        leadId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        clientStudentId:
+          type: [string, "null"]
+          format: uuid
+        clientUsername:
+          type: [string, "null"]
+        studentName:
+          type: string
+        email:
+          type: string
+        kind:
+          type: string
+          enum: [SINGLE, COMBO]
+        courseId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        comboId:
+          type: [string, "null"]
+          format: uuid
+        productName:
+          type: string
+        classId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        classCode:
+          type: string
+        schedule:
+          type: string
+        teacher:
+          type: [string, "null"]
+        occupancy:
+          type: integer
+        branch:
+          type: string
+        entryTestScore:
+          type: [integer, "null"]
+        minEntryScore:
+          type: [integer, "null"]
+        commitment:
+          type: string
+          enum: [VALID, LOST, UNDETERMINED]
+        offerVersion:
+          type: integer
+        tuitionVnd:
+          type: integer
+        warnings:
+          type: array
+          items:
+            type: string
+
+    SalesRegistrationDto:
+      type: object
+      required: [id, enrollmentCode, leadId, classId, courseId, kind, commitment, tuitionVnd, registrationStatus, academicStatus, registeredAt, version]
+      properties:
+        id:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        enrollmentCode:
+          type: string
+        leadId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        studentId:
+          type: [string, "null"]
+          format: uuid
+        studentName:
+          type: string
+        classId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        classCode:
+          type: string
+        courseId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        comboId:
+          type: [string, "null"]
+          format: uuid
+        kind:
+          type: string
+          enum: [SINGLE, COMBO]
+        commitment:
+          type: string
+          enum: [VALID, LOST, UNDETERMINED]
+        tuitionVnd:
+          type: integer
+        registrationStatus:
+          type: string
+          enum: [ENROLLED, CANCELLED]
+        academicStatus:
+          type: string
+          enum: [STUDYING, ON_HOLD, COMPLETED, STOPPED, TRANSFERRED]
+        registeredAt:
+          $ref: './common-schemas.yaml#/components/schemas/IsoDate'
+        version:
+          $ref: './common-schemas.yaml#/components/schemas/OptimisticVersion'

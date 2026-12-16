@@ -1,0 +1,512 @@
+openapi: 3.1.0
+info:
+  title: Phase 11 — TOEIC Conversion Tables & Test Authoring
+  version: 1.0.0
+  description: >
+    14 APIs quản trị Bảng quy đổi điểm TOEIC (0–100 câu đúng -> 5–495 điểm) và soạn thảo/xuất bản
+    đề thi TOEIC Online (#74–87 trong SYSTEM_API_OVERVIEW.md).
+    Bảng DB chính: toeic_conversion_tables, toeic_conversion_rows, toeic_tests, toeic_test_versions,
+    toeic_test_parts, toeic_question_groups, toeic_questions, toeic_question_options, toeic_answer_keys,
+    toeic_test_working_drafts.
+servers:
+  - url: /api/v1
+
+tags:
+  - name: ToeicConversions
+  - name: TestAuthoring
+
+paths:
+  /staff/config/toeic/conversions:
+    get:
+      tags: [ToeicConversions]
+      operationId: listToeicConversions
+      summary: "#74 Xem danh sách bảng quy đổi điểm TOEIC (0–100 câu đúng)"
+      security:
+        - bearerAuth: []
+      x-permission: "toeic_config.view|tests.view"
+      x-scope: ALL
+      responses:
+        '200':
+          description: Danh sách bảng quy đổi điểm kèm 101 dòng Listening & Reading.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ToeicConversionTableDto'
+    post:
+      tags: [ToeicConversions]
+      operationId: createToeicConversion
+      summary: "#75 Tạo bảng quy đổi điểm TOEIC mới"
+      security:
+        - bearerAuth: []
+      x-permission: toeic_config.create
+      x-scope: ALL
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertToeicConversionRequest'
+      responses:
+        '201':
+          description: Bảng quy đổi điểm vừa tạo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ToeicConversionTableDto'
+        '400':
+          $ref: './common-schemas.yaml#/components/responses/BadRequest'
+
+  /staff/config/toeic/conversions/{id}:
+    put:
+      tags: [ToeicConversions]
+      operationId: updateToeicConversion
+      summary: "#76 Sửa tên bảng, ngày hiệu lực và các dòng quy đổi điểm"
+      security:
+        - bearerAuth: []
+      x-permission: toeic_config.update
+      x-scope: ALL
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertToeicConversionRequest'
+      responses:
+        '200':
+          description: Bảng quy đổi sau cập nhật.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ToeicConversionTableDto'
+        '404':
+          $ref: './common-schemas.yaml#/components/responses/NotFound'
+    delete:
+      tags: [ToeicConversions]
+      operationId: deleteToeicConversion
+      summary: "#77 Xóa một bảng quy đổi điểm không ở trạng thái active"
+      security:
+        - bearerAuth: []
+      x-permission: toeic_config.update
+      x-scope: ALL
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+      responses:
+        '204':
+          description: Đã xóa bảng quy đổi điểm.
+        '409':
+          $ref: './common-schemas.yaml#/components/responses/Conflict'
+
+  /staff/config/toeic/conversions/{id}/activate:
+    post:
+      tags: [ToeicConversions]
+      operationId: activateToeicConversion
+      summary: "#78 Kích hoạt bảng quy đổi điểm áp dụng chính thức (bảng active cũ chuyển sang archived)"
+      security:
+        - bearerAuth: []
+      x-permission: toeic_config.activate
+      x-scope: ALL
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+      responses:
+        '200':
+          description: Bảng quy đổi vừa kích hoạt.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ToeicConversionTableDto'
+        '404':
+          $ref: './common-schemas.yaml#/components/responses/NotFound'
+
+  /staff/learning/tests:
+    get:
+      tags: [TestAuthoring]
+      operationId: listAuthoringTests
+      summary: "#79 Xem danh sách đề thi TOEIC trong kho biên tập (lọc trạng thái & bộ sưu tập)"
+      security:
+        - bearerAuth: []
+      x-permission: tests.view
+      x-scope: ALL
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [draft, published, hidden, archived]
+        - name: collectionGroup
+          in: query
+          schema:
+            type: string
+        - $ref: './common-schemas.yaml#/components/parameters/SearchQuery'
+      responses:
+        '200':
+          description: Danh sách đề thi TOEIC.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ToeicTestSummaryDto'
+    post:
+      tags: [TestAuthoring]
+      operationId: createDraftToeicTest
+      summary: "#81 Tạo bản nháp đề thi TOEIC L&R mới (Tên đề thi & Bộ sưu tập)"
+      security:
+        - bearerAuth: []
+      x-permission: tests.create
+      x-scope: ALL
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, collectionGroup]
+              properties:
+                title:
+                  type: string
+                collectionGroup:
+                  type: string
+                conversionTableId:
+                  type: [string, "null"]
+                  format: uuid
+      responses:
+        '201':
+          description: Đề thi bản nháp vừa tạo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ToeicTestDetailDto'
+
+  /staff/learning/tests/{id}:
+    get:
+      tags: [TestAuthoring]
+      operationId: getAuthoringTestDetail
+      summary: "#80 Xem chi tiết cấu trúc 7 Part, nhóm câu hỏi, câu hỏi, đáp án và phiên bản đề thi"
+      security:
+        - bearerAuth: []
+      x-permission: tests.view
+      x-scope: ALL
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+      responses:
+        '200':
+          description: Chi tiết biên tập đề thi (bao gồm answerKeys và workingDraft nếu có).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ToeicTestDetailDto'
+        '404':
+          $ref: './common-schemas.yaml#/components/responses/NotFound'
+    put:
+      tags: [TestAuthoring]
+      operationId: updateAuthoringTest
+      summary: "#82 Lưu nội dung biên tập đề thi (metadata, bảng quy đổi, 7 Part, câu hỏi, media, đáp án)"
+      security:
+        - bearerAuth: []
+      x-permission: tests.update
+      x-scope: ALL
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ToeicTestDetailDto'
+      responses:
+        '200':
+          description: Đề thi sau khi lưu.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ToeicTestDetailDto'
+        '409':
+          $ref: './common-schemas.yaml#/components/responses/Conflict'
+
+  /staff/learning/tests/{id}/clone:
+    post:
+      tags: [TestAuthoring]
+      operationId: cloneAuthoringTest
+      summary: "#83 Nhân bản đề thi có sẵn thành bản nháp mới"
+      security:
+        - bearerAuth: []
+      x-permission: tests.create
+      x-scope: ALL
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+      responses:
+        '201':
+          description: Bản sao đề thi ở trạng thái draft.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ToeicTestDetailDto'
+
+  /staff/learning/tests/{id}/working-draft:
+    post:
+      tags: [TestAuthoring]
+      operationId: openTestWorkingDraft
+      summary: "#84 Tạo bản nháp chỉnh sửa (working draft) từ đề đã xuất bản"
+      security:
+        - bearerAuth: []
+      x-permission: tests.update
+      x-scope: ALL
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+      responses:
+        '201':
+          description: Đề thi kèm workingDraft vừa mở.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ToeicTestDetailDto'
+    delete:
+      tags: [TestAuthoring]
+      operationId: discardTestWorkingDraft
+      summary: "#85 Hủy bỏ bản nháp chỉnh sửa đang mở của đề thi"
+      security:
+        - bearerAuth: []
+      x-permission: tests.update
+      x-scope: ALL
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+      responses:
+        '204':
+          description: Đã hủy working draft.
+
+  /staff/learning/tests/{id}/publish:
+    post:
+      tags: [TestAuthoring]
+      operationId: publishAuthoringTest
+      summary: "#86 Kiểm định & xuất bản phiên bản đề thi bất biến lên Test Online"
+      security:
+        - bearerAuth: []
+      x-permission: tests.publish
+      x-scope: ALL
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                changeNote:
+                  type: string
+      responses:
+        '200':
+          description: Phiên bản đề thi đã xuất bản.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ToeicTestDetailDto'
+        '400':
+          $ref: './common-schemas.yaml#/components/responses/BadRequest'
+
+  /staff/learning/tests/{id}/status:
+    patch:
+      tags: [TestAuthoring]
+      operationId: updateAuthoringTestStatus
+      summary: "#87 Tạm ẩn, khôi phục xuất bản hoặc lưu trữ đề thi"
+      security:
+        - bearerAuth: []
+      x-permission: tests.publish
+      x-scope: ALL
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [draft, published, hidden, archived]
+      responses:
+        '200':
+          description: Trạng thái mới của đề thi.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ToeicTestSummaryDto'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      $ref: './common-schemas.yaml#/components/securitySchemes/bearerAuth'
+
+  schemas:
+    ToeicConversionRowDto:
+      type: object
+      required: [rawCorrectCount, listeningScaledScore, readingScaledScore]
+      properties:
+        rawCorrectCount:
+          type: integer
+          minimum: 0
+          maximum: 100
+        correctCountLabel:
+          type: string
+        listeningScaledScore:
+          type: integer
+          minimum: 5
+          maximum: 495
+          multipleOf: 5
+        readingScaledScore:
+          type: integer
+          minimum: 5
+          maximum: 495
+          multipleOf: 5
+
+    ToeicConversionTableDto:
+      type: object
+      required: [id, versionCode, title, effectiveFrom, status, rows]
+      properties:
+        id:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        versionCode:
+          type: string
+        title:
+          type: string
+        effectiveFrom:
+          $ref: './common-schemas.yaml#/components/schemas/IsoDate'
+        status:
+          type: string
+          enum: [draft, active, archived]
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/ToeicConversionRowDto'
+
+    UpsertToeicConversionRequest:
+      type: object
+      required: [title, effectiveFrom, rows]
+      properties:
+        title:
+          type: string
+        effectiveFrom:
+          $ref: './common-schemas.yaml#/components/schemas/IsoDate'
+        rows:
+          type: array
+          minItems: 1
+          maxItems: 101
+          items:
+            $ref: '#/components/schemas/ToeicConversionRowDto'
+
+    ToeicTestSummaryDto:
+      type: object
+      required: [id, code, slug, title, collectionGroup, status, activeVersionNumber, attemptsCount, totalQuestions]
+      properties:
+        id:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        code:
+          type: string
+        slug:
+          type: string
+        title:
+          type: string
+        collectionGroup:
+          type: string
+        conversionTableId:
+          type: [string, "null"]
+          format: uuid
+        status:
+          type: string
+          enum: [draft, published, hidden, archived]
+        activeVersionNumber:
+          type: integer
+        attemptsCount:
+          type: integer
+        totalQuestions:
+          type: integer
+        hasWorkingDraft:
+          type: boolean
+        updatedAt:
+          $ref: './common-schemas.yaml#/components/schemas/IsoDateTime'
+
+    ToeicTestDetailDto:
+      allOf:
+        - $ref: '#/components/schemas/ToeicTestSummaryDto'
+        - type: object
+          properties:
+            durationMinutes:
+              type: integer
+            allowPartSelection:
+              type: boolean
+            availableDurationOptions:
+              type: array
+              items:
+                type: integer
+            thumbnailUrl:
+              type: string
+            parts:
+              type: array
+              items:
+                type: object
+            answerKeys:
+              type: object
+              additionalProperties:
+                type: object
+                required: [questionId, correctOptionId]
+                properties:
+                  questionId:
+                    type: string
+                  correctOptionId:
+                    type: string
+                  explanation:
+                    type: string
+                  transcript:
+                    type: string
+                  translation:
+                    type: string
+            workingDraft:
+              type: [object, "null"]
+            version:
+              $ref: './common-schemas.yaml#/components/schemas/OptimisticVersion'

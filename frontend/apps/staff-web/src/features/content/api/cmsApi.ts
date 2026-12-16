@@ -495,10 +495,34 @@ export const cmsApi = {
       throw new StaffApiClientError('Vui lòng nhập Họ tên học viên và Đường dẫn Slug hợp lệ.', 400)
     }
 
-    if (!Number.isInteger(input.totalScore) || input.totalScore < 10 || input.totalScore > 990 || input.totalScore % 5 !== 0) {
+    const hasListening = input.listeningScore !== undefined
+    const hasReading = input.readingScore !== undefined
+    if (hasListening || hasReading) {
+      if (
+        !Number.isInteger(input.listeningScore) ||
+        (input.listeningScore as number) < 5 ||
+        (input.listeningScore as number) > 495 ||
+        (input.listeningScore as number) % 5 !== 0 ||
+        !Number.isInteger(input.readingScore) ||
+        (input.readingScore as number) < 5 ||
+        (input.readingScore as number) > 495 ||
+        (input.readingScore as number) % 5 !== 0
+      ) {
+        throw new StaffApiClientError(
+          'Điểm Listening và Reading phải từ 5 đến 495, theo bước 5 điểm.',
+          400,
+        )
+      }
+    }
+    const resolvedTotalScore =
+      hasListening && hasReading
+        ? (input.listeningScore as number) + (input.readingScore as number)
+        : input.totalScore
+
+    if (!Number.isInteger(resolvedTotalScore) || resolvedTotalScore < 10 || resolvedTotalScore > 990 || resolvedTotalScore % 5 !== 0) {
       throw new StaffApiClientError('Tổng điểm TOEIC từ 10 đến 990, theo bước 5 điểm.', 400)
     }
-    const sanitized = { ...input, studentFullName: input.studentFullName.trim(), slug: normalizedSlug }
+    const sanitized = { ...input, totalScore: resolvedTotalScore, studentFullName: input.studentFullName.trim(), slug: normalizedSlug }
 
     await mockDelay()
     const current = readMockCollection(ACHIEVEMENTS_MOCK_KEY, buildSeedAchievements)

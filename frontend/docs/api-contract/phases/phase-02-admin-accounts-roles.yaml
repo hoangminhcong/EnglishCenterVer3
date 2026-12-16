@@ -1,0 +1,404 @@
+openapi: 3.1.0
+info:
+  title: Phase 02 — Admin Accounts & Fixed Role Matrix
+  version: 1.0.0
+  description: >
+    7 APIs quản trị tài khoản Nhân sự/Học viên và xem ma trận 4 Role cố định (#50–56 trong SYSTEM_API_OVERVIEW.md).
+    Bảng DB chính: roles, permissions, role_permissions, user_accounts, user_role_assignments,
+    employee_profiles, student_profiles, auth_sessions, account_audit_logs.
+servers:
+  - url: /api/v1
+
+tags:
+  - name: AdminRoles
+    description: Ma trận 4 vai trò nhân sự cố định (chỉ đọc).
+  - name: AdminAccounts
+    description: Quản lý tài khoản nhân sự và học viên.
+
+paths:
+  /staff/roles:
+    get:
+      tags: [AdminRoles]
+      operationId: listFixedStaffRoles
+      summary: "#50 Xem ma trận 4 vai trò nhân sự cố định & quyền tương ứng"
+      security:
+        - bearerAuth: []
+      x-permission: roles.view
+      x-scope: ALL
+      responses:
+        '200':
+          description: Danh sách 4 role cố định (ADMIN, SALES, ACADEMIC, TEACHER) kèm danh mục quyền.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [roles, permissions]
+                properties:
+                  roles:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/FixedRoleMatrixItem'
+                  permissions:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PermissionCatalogItem'
+        '401':
+          $ref: './common-schemas.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './common-schemas.yaml#/components/responses/Forbidden'
+
+  /staff/users:
+    get:
+      tags: [AdminAccounts]
+      operationId: listManagedUsers
+      summary: "#51 Tra cứu danh sách tài khoản Nhân sự / Học viên"
+      security:
+        - bearerAuth: []
+      x-permission: accounts.view
+      x-scope: ALL
+      parameters:
+        - name: accountType
+          in: query
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/AccountType'
+        - name: role
+          in: query
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/AccountRole'
+        - name: branchId
+          in: query
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        - name: status
+          in: query
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/AccountStatus'
+        - $ref: './common-schemas.yaml#/components/parameters/SearchQuery'
+        - $ref: './common-schemas.yaml#/components/parameters/PageQuery'
+        - $ref: './common-schemas.yaml#/components/parameters/PageSizeQuery'
+      responses:
+        '200':
+          description: Danh sách tài khoản có phân trang.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, pagination]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ManagedUserAccountDto'
+                  pagination:
+                    $ref: './common-schemas.yaml#/components/schemas/PaginationMeta'
+        '401':
+          $ref: './common-schemas.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './common-schemas.yaml#/components/responses/Forbidden'
+    post:
+      tags: [AdminAccounts]
+      operationId: createStaffAccount
+      summary: "#52 Tạo tài khoản nhân sự mới theo Role cố định"
+      security:
+        - bearerAuth: []
+      x-permission: accounts.create
+      x-scope: ALL
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateStaffAccountRequest'
+      responses:
+        '201':
+          description: Tạo tài khoản nhân sự kèm mật khẩu tạm cho lần đăng nhập đầu tiên.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [account, temporaryPassword]
+                properties:
+                  account:
+                    $ref: '#/components/schemas/ManagedUserAccountDto'
+                  temporaryPassword:
+                    type: string
+        '400':
+          $ref: './common-schemas.yaml#/components/responses/BadRequest'
+        '403':
+          $ref: './common-schemas.yaml#/components/responses/Forbidden'
+        '409':
+          $ref: './common-schemas.yaml#/components/responses/Conflict'
+
+  /staff/users/{id}:
+    patch:
+      tags: [AdminAccounts]
+      operationId: updateStaffAccount
+      summary: "#53 Cập nhật hồ sơ, vai trò và cơ sở của tài khoản nhân sự"
+      security:
+        - bearerAuth: []
+      x-permission: accounts.update
+      x-scope: ALL
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateStaffAccountRequest'
+      responses:
+        '200':
+          description: Thông tin tài khoản nhân sự sau cập nhật.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ManagedUserAccountDto'
+        '400':
+          $ref: './common-schemas.yaml#/components/responses/BadRequest'
+        '404':
+          $ref: './common-schemas.yaml#/components/responses/NotFound'
+        '409':
+          $ref: './common-schemas.yaml#/components/responses/Conflict'
+
+  /staff/users/{id}/lock:
+    post:
+      tags: [AdminAccounts]
+      operationId: lockUserAccount
+      summary: "#54 Khóa tài khoản (Nhân sự hoặc Học viên) và thu hồi phiên"
+      security:
+        - bearerAuth: []
+      x-permission: accounts.lock
+      x-scope: ALL
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+                version:
+                  $ref: './common-schemas.yaml#/components/schemas/OptimisticVersion'
+      responses:
+        '200':
+          description: Đã khóa tài khoản và thu hồi mọi phiên đang hoạt động.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ManagedUserAccountDto'
+        '404':
+          $ref: './common-schemas.yaml#/components/responses/NotFound'
+        '409':
+          $ref: './common-schemas.yaml#/components/responses/Conflict'
+
+  /staff/users/{id}/unlock:
+    post:
+      tags: [AdminAccounts]
+      operationId: unlockUserAccount
+      summary: "#55 Mở khóa tài khoản (Nhân sự hoặc Học viên)"
+      security:
+        - bearerAuth: []
+      x-permission: accounts.lock
+      x-scope: ALL
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                version:
+                  $ref: './common-schemas.yaml#/components/schemas/OptimisticVersion'
+      responses:
+        '200':
+          description: Đã mở khóa tài khoản.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ManagedUserAccountDto'
+        '404':
+          $ref: './common-schemas.yaml#/components/responses/NotFound'
+        '409':
+          $ref: './common-schemas.yaml#/components/responses/Conflict'
+
+  /staff/users/{id}/password-reset:
+    post:
+      tags: [AdminAccounts]
+      operationId: resetStaffPassword
+      summary: "#56 Đặt lại mật khẩu / cấp mật khẩu tạm cho nhân sự"
+      security:
+        - bearerAuth: []
+      x-permission: accounts.reset_password
+      x-scope: ALL
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+      responses:
+        '200':
+          description: Đã cấp mật khẩu tạm và buộc đổi mật khẩu ở lần đăng nhập kế tiếp.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [userId, temporaryPassword, mustChangePassword]
+                properties:
+                  userId:
+                    $ref: './common-schemas.yaml#/components/schemas/Uuid'
+                  temporaryPassword:
+                    type: string
+                  mustChangePassword:
+                    type: boolean
+        '404':
+          $ref: './common-schemas.yaml#/components/responses/NotFound'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      $ref: './common-schemas.yaml#/components/securitySchemes/bearerAuth'
+
+  schemas:
+    PermissionCatalogItem:
+      type: object
+      required: [code, moduleGroup, label]
+      properties:
+        code:
+          type: string
+        moduleGroup:
+          type: string
+        label:
+          type: string
+
+    FixedRoleMatrixItem:
+      type: object
+      required: [role, label, shortBadge, defaultScopeType, defaultLandingRoute, description, permissions]
+      properties:
+        role:
+          $ref: './common-schemas.yaml#/components/schemas/StaffRole'
+        label:
+          type: string
+        shortBadge:
+          type: string
+        defaultScopeType:
+          $ref: './common-schemas.yaml#/components/schemas/AccessScopeType'
+        defaultLandingRoute:
+          type: string
+        description:
+          type: string
+        permissions:
+          type: array
+          items:
+            type: string
+
+    ManagedUserAccountDto:
+      type: object
+      required: [id, username, email, fullName, phone, accountType, portalType, role, status, mustChangePassword, version]
+      properties:
+        id:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        username:
+          type: string
+        email:
+          type: string
+          format: email
+        fullName:
+          type: string
+        phone:
+          type: string
+        accountType:
+          $ref: './common-schemas.yaml#/components/schemas/AccountType'
+        portalType:
+          $ref: './common-schemas.yaml#/components/schemas/PortalType'
+        role:
+          $ref: './common-schemas.yaml#/components/schemas/AccountRole'
+        scopeType:
+          $ref: './common-schemas.yaml#/components/schemas/AccessScopeType'
+        employeeCode:
+          type: [string, "null"]
+        studentCode:
+          type: [string, "null"]
+        branchId:
+          type: [string, "null"]
+          format: uuid
+        branchName:
+          type: [string, "null"]
+        departmentId:
+          type: [string, "null"]
+          format: uuid
+        status:
+          $ref: './common-schemas.yaml#/components/schemas/AccountStatus'
+        mustChangePassword:
+          type: boolean
+        lastLoginAt:
+          type: [string, "null"]
+          format: date-time
+        version:
+          $ref: './common-schemas.yaml#/components/schemas/OptimisticVersion'
+
+    CreateStaffAccountRequest:
+      type: object
+      required: [fullName, username, email, role]
+      properties:
+        fullName:
+          type: string
+        username:
+          type: string
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+        role:
+          $ref: './common-schemas.yaml#/components/schemas/StaffRole'
+        branchId:
+          type: [string, "null"]
+          format: uuid
+        departmentId:
+          type: [string, "null"]
+          format: uuid
+        scopeType:
+          $ref: './common-schemas.yaml#/components/schemas/AccessScopeType'
+        jobTitle:
+          type: string
+
+    UpdateStaffAccountRequest:
+      type: object
+      required: [version]
+      properties:
+        fullName:
+          type: string
+        phone:
+          type: string
+        role:
+          $ref: './common-schemas.yaml#/components/schemas/StaffRole'
+        branchId:
+          type: [string, "null"]
+          format: uuid
+        departmentId:
+          type: [string, "null"]
+          format: uuid
+        scopeType:
+          $ref: './common-schemas.yaml#/components/schemas/AccessScopeType'
+        jobTitle:
+          type: string
+        version:
+          $ref: './common-schemas.yaml#/components/schemas/OptimisticVersion'

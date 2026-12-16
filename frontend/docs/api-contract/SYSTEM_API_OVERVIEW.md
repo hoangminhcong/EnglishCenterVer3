@@ -1,7 +1,7 @@
 # TỔNG QUAN CHỨC NĂNG TOÀN BỘ HỆ THỐNG THEO API
 
 - **Base URL:** `/api/v1`
-- **Tổng số API đã kiểm kê theo giao diện thực tế:** **133 endpoints** (đối chiếu 100% với toàn bộ màn hình, nút bấm và luồng thao tác đang được mount trong `frontend/apps/client-web` và `frontend/apps/staff-web`).
+- **Tổng số API đã kiểm kê theo giao diện thực tế:** **134 endpoints** (đối chiếu 100% với toàn bộ màn hình, nút bấm và luồng thao tác đang được mount trong `frontend/apps/client-web` và `frontend/apps/staff-web`).
 - **Mục tiêu tài liệu:** Cho phép duyệt tổng quan toàn bộ hệ thống theo đúng trục **Từ đối tượng nào → Đến đối tượng nào → Chức năng là gì**, chỉ giữ lại các API phục vụ đúng các chức năng/nút bấm đang tồn tại trên giao diện và bổ sung đầy đủ các API còn thiếu.
 
 ---
@@ -72,7 +72,7 @@ flowchart LR
 
 ---
 
-## 3. CHI TIẾT TOÀN BỘ 133 API THEO ĐỐI TƯỢNG & PHÂN HỆ
+## 3. CHI TIẾT TOÀN BỘ 134 API THEO ĐỐI TƯỢNG & PHÂN HỆ
 
 ### Phần 1: Xác thực & Hồ sơ cá nhân — Auth (`10 APIs`)
 
@@ -189,8 +189,8 @@ flowchart LR
 | 63 | `POST /staff/cms/news` | **Admin** (`news.create`) | **Khách / Học viên** (khi xuất bản) | Soạn bài viết tin tức/thông báo mới. |
 | 64 | `PUT /staff/cms/news/:id` | **Admin** (`news.update`) | **Khách / Học viên** (Website) | Biên tập nội dung hoặc đổi nhanh trạng thái (Xuất bản ngay / Lưu trữ bài viết). |
 | 65 | `GET /staff/cms/achievements` | **Admin** (`achievements.view`) | Admin CMS (`AchievementsPage`) | Xem danh sách hồ sơ thành tích/vinh danh học viên. |
-| 66 | `POST /staff/cms/achievements` | **Admin** (`achievements.create`) | **Khách / Học viên** (khi xuất bản) | Thêm hồ sơ thành tích điểm cao TOEIC của học viên. |
-| 67 | `PUT /staff/cms/achievements/:id` | **Admin** (`achievements.update`) | **Khách / Học viên** (Website) | Sửa hồ sơ thành tích hoặc chuyển trạng thái Xuất bản / Lưu trữ. |
+| 66 | `POST /staff/cms/achievements` | **Admin** (`achievements.create`) | **Khách / Học viên** (khi xuất bản) | Thêm hồ sơ thành tích TOEIC của học viên (nhập điểm `listeningScore`, `readingScore` 5–495; `totalScore` tự động tính = Listening + Reading). |
+| 67 | `PUT /staff/cms/achievements/:id` | **Admin** (`achievements.update`) | **Khách / Học viên** (Website) | Sửa hồ sơ thành tích (họ tên, năm dự thi, `listeningScore`, `readingScore`, `totalScore` tự tính, ảnh) hoặc chuyển trạng thái Xuất bản / Lưu trữ. |
 
 #### 4.3. Quản trị Danh mục Khóa học & Combo khóa học (`6 APIs`)
 
@@ -276,8 +276,8 @@ flowchart LR
 | STT | Method & Endpoint | Từ đối tượng (Quyền) | Đến đối tượng / Tác động | Chức năng cụ thể |
 | :---: | :--- | :--- | :--- | :--- |
 | 111 | `GET /staff/academic/course-syllabi` | **Giáo vụ** (`course-content.view`) | Giáo vụ (`AcademicCourseContentPage`) | Xem danh sách nội dung các buổi học trong khung đào tạo của một khóa học theo `courseId`. |
-| 112 | `POST /staff/academic/courses/:courseId/sessions` | **Giáo vụ** (`course-content.update`) | **Giảng viên** & **Học viên** (nội dung buổi học) | Nút "Tạo buổi mới" thêm một buổi học vào khung nội dung đào tạo của khóa. |
-| 113 | `PATCH /staff/academic/courses/:courseId/sessions/:sessionId` | **Giáo vụ** (`course-content.update`) | **Giảng viên** & **Học viên** | Nút "Sửa" cập nhật nội dung, mục tiêu hoặc tài liệu của một buổi học (có kiểm tra `version`). |
+| 112 | `POST /staff/academic/courses/:courseId/sessions` | **Giáo vụ** (`course-content.update`) | **Giảng viên** & **Học viên** (nội dung buổi học) | Nút "Tạo buổi mới" thêm một buổi học (`sessionNumber`, `title`, `content`; không gắn BTVN số vì BTVN do Giảng viên tự giao). |
+| 113 | `PATCH /staff/academic/courses/:courseId/sessions/:sessionId` | **Giáo vụ** (`course-content.update`) | **Giảng viên** & **Học viên** | Nút "Sửa" cập nhật buổi học (`sessionNumber`, `title`, `content`, có kiểm tra `version`). |
 
 #### 6.3. Quản lý Học viên, Hàng đợi Xếp lớp, Cam kết & Bảo lưu (`7 APIs`)
 
@@ -293,7 +293,7 @@ flowchart LR
 
 ---
 
-### Phần 7: Giảng viên (`Teacher`) — Lịch dạy, Kế hoạch dạy, Điểm danh, Bài tập & Điểm số (`13 APIs`)
+### Phần 7: Giảng viên (`Teacher`) — Lịch dạy, Kế hoạch dạy, Điểm danh, Bài tập & Điểm số (`14 APIs`)
 
 #### 7.1. Dashboard, Lớp phụ trách & Lịch giảng dạy (`4 APIs`)
 
@@ -317,27 +317,28 @@ flowchart LR
 | 126 | `GET /staff/teacher/attendance/:sessionId` | **Giảng viên** (`attendance.view`, `OWN`) | Danh sách điểm danh 1 buổi học (`TeacherAttendancePage`) | Mở bảng danh sách học viên cần điểm danh của một buổi học. |
 | 127 | `POST /staff/teacher/attendance` | **Giảng viên** (`attendance.create/update`, `OWN`) | **Học viên** (Student Portal) & **Admin/Giáo vụ** | Nút "Lưu cập nhật điểm danh" lưu trạng thái điểm danh của cả buổi học. |
 
-#### 7.4. Bài tập & Chấm bài (`3 APIs`)
+#### 7.4. Bài tập & Chấm bài (`4 APIs`)
 
 | STT | Method & Endpoint | Từ đối tượng (Quyền) | Đến đối tượng / Tác động | Chức năng cụ thể |
 | :---: | :--- | :--- | :--- | :--- |
-| 128 | `GET /staff/teacher/assignments` | **Giảng viên** (`assignments.view`, `OWN`) | Danh sách bài tập & tình trạng nộp bài (`TeacherAssignmentsPage`) | Xem danh sách bài tập đã giao cùng tình trạng nộp/chấm của từng học viên theo `classId`, `assignmentId`. |
-| 129 | `POST /staff/teacher/assignments` | **Giảng viên** (`assignments.create`, `OWN`) | **Học viên** (nhận bài tập trên Student Portal) | Nút "Thêm bài tập" giao bài tập mới (nội dung rich-text) cho lớp. |
-| 130 | `PUT /staff/teacher/assignments/:assignmentId/grades/:enrollmentId` | **Giảng viên** (`assignments.grade`, `OWN`) | **Học viên** (xem kết quả & nhận xét trên Student Portal) | Nút "Lưu" đánh giá bài tập của từng học viên (`PASS`/`FAIL`/`COMPLETED`/`MISSING` kèm nhận xét & `version`). |
+| 128 | `GET /staff/teacher/assignments` | **Giảng viên** (`assignments.view`, `OWN`) | Danh sách bài tập & tình trạng nộp bài (`TeacherAssignmentsPage` — 2 tab **Bài tập học viên** & **Giao bài**) | Xem danh sách bài tập đã giao ở tab **Giao bài** (`BTVN01`, `BTVN02`... bung xem nội dung giống giao diện Học viên), và danh sách bài nộp/đánh giá từng học viên ở tab **Bài tập học viên**. |
+| 129 | `POST /staff/teacher/assignments` | **Giảng viên** (`assignments.create`, `OWN`) | **Học viên** (bắn bài tập tới toàn bộ học viên của lớp trên Student Portal) | Nút "Thêm bài tập" trên tab **Giao bài**: lấy đúng lớp đang chọn ở dropdown, tạo BTVN (số thứ tự + nội dung rich-text) và tự khởi tạo bản ghi giao bài cho tất cả học viên đang học trong lớp đó. |
+| 130 | `PUT /staff/teacher/assignments/:assignmentId` | **Giảng viên** (`assignments.update`, `OWN`) | **Học viên** (cập nhật nội dung bài tập hiển thị trên Student Portal) | Nút "Sửa" trên từng thẻ bài tập ở tab **Giao bài**: mở popup chỉnh sửa số thứ tự và nội dung rich-text của bài tập đã giao (có kiểm tra `version`). |
+| 131 | `PUT /staff/teacher/assignments/:assignmentId/grades/:enrollmentId` | **Giảng viên** (`assignments.grade`, `OWN`) | **Học viên** (xem kết quả & nhận xét trên Student Portal) | Nút "Lưu" đánh giá bài tập của từng học viên trên tab **Bài tập học viên** (`PASS`/`FAIL`/`COMPLETED`/`MISSING` kèm nhận xét & `version`). |
 
 #### 7.5. Bảng điểm Kiểm tra chính thức (`3 APIs`)
 
 | STT | Method & Endpoint | Từ đối tượng (Quyền) | Đến đối tượng / Tác động | Chức năng cụ thể |
 | :---: | :--- | :--- | :--- | :--- |
-| 131 | `GET /staff/teacher/grades` | **Giảng viên** (`grades.view`, `OWN`) | Bảng điểm lớp phụ trách (`TeacherGradebookPage`) | Xem bảng điểm kiểm tra chính thức theo `classId` và `category=MID\|FINAL` (chi tiết 8 phần TOEIC `p1..p7d`). |
-| 132 | `POST /staff/teacher/grades` | **Giảng viên** (`grades.create`, `OWN`) | **Học viên** (Student Portal) & **Giáo vụ** (tự đưa vào hàng đợi `CONTINUE`/`RETAKE` khi nhập `FINAL`) | Nhập điểm kiểm tra giữa kỳ / cuối kỳ mới cho học viên. |
-| 133 | `PUT /staff/teacher/grades/:gradeId` | **Giảng viên** (`grades.update`, `OWN`) | **Học viên** & **Giáo vụ** | Nút "Sửa" cập nhật bảng điểm kiểm tra (kèm `partBreakdown`, `version`, `changeReason`). |
+| 132 | `GET /staff/teacher/grades` | **Giảng viên** (`grades.view`, `OWN`) | Bảng điểm lớp phụ trách (`TeacherGradebookPage`) | Xem bảng điểm kiểm tra chính thức theo `classId` và `category=MID\|FINAL` (chi tiết 8 phần TOEIC `p1..p7d`). |
+| 133 | `POST /staff/teacher/grades` | **Giảng viên** (`grades.create`, `OWN`) | **Học viên** (Student Portal) & **Giáo vụ** (tự đưa vào hàng đợi `CONTINUE`/`RETAKE` khi nhập `FINAL`) | Nhập điểm kiểm tra giữa kỳ / cuối kỳ mới cho học viên. |
+| 134 | `PUT /staff/teacher/grades/:gradeId` | **Giảng viên** (`grades.update`, `OWN`) | **Học viên** & **Giáo vụ** | Nút "Sửa" cập nhật bảng điểm kiểm tra (kèm `partBreakdown`, `version`, `changeReason`). |
 
 ---
 
 ## 4. TÓM TẮT SỐ LƯỢNG API & ĐIỂM CẦN LƯU Ý KHI TÍCH HỢP BACKEND
 
-### Thống kê phân bổ 133 API
+### Thống kê phân bổ 134 API
 
 | Phân hệ / Nhóm đối tượng | Số API | Ghi chú |
 | :--- | :---: | :--- |
@@ -347,8 +348,8 @@ flowchart LR
 | 4. Admin (Tài khoản, CMS, Khóa học & Combo, Bảng quy đổi TOEIC, Đề thi & Media, Báo cáo) | 44 | Đã bỏ Tuyển dụng, Tài liệu, Học phí riêng, Khung thang điểm & Mốc TOEIC |
 | 5. Sale (`Sales CRM`) | 14 | Khách hàng, nhận Lead Web, lớp mở, xem trước & đăng ký khóa/combo |
 | 6. Giáo vụ (`Academic`) | 13 | Lớp & duyệt GV, khung buổi học, học viên, hàng đợi xếp lớp, cam kết, bảo lưu |
-| 7. Giảng viên (`Teacher`) | 13 | Dashboard, lịch & nhận lớp, kế hoạch dạy, điểm danh, bài tập, bảng điểm 8 phần |
-| **Tổng cộng** | **133** | **Khớp 100% toàn bộ màn hình & nút bấm đang mount trong `frontend/apps`** |
+| 7. Giảng viên (`Teacher`) | 14 | Dashboard, lịch & nhận lớp, kế hoạch dạy, điểm danh, giao/sửa/chấm bài tập, bảng điểm 8 phần |
+| **Tổng cộng** | **134** | **Khớp 100% toàn bộ màn hình & nút bấm đang mount trong `frontend/apps`** |
 
 ### Điểm cần lưu ý khi nối Backend thật
 
@@ -359,4 +360,4 @@ flowchart LR
    - `client-web`: `/student/tuition`, `/student/learning-plan`, `/student/schedule`, `/student/profile` chưa gắn vào thanh điều hướng; `CareersPage`, `articles`, `learning-materials` chưa mount trong router.
    - `staff-web`: `accounting`, `tuition`, `JobsPage`, `MaterialsPage` và các trang chi tiết cũ của `Sales`/`Academic`/`Teacher` đã bị gỡ khỏi router/sidebar.
 3. **Bước tiếp theo:**
-   - Sinh lại file OpenAPI 3.1 (`packages/contracts/openapi/openapi.yaml`) theo đúng **133 endpoints** này làm hợp đồng duy nhất cho backend.
+   - Sinh lại file OpenAPI 3.1 (`packages/contracts/openapi/openapi.yaml`) theo đúng **134 endpoints** này làm hợp đồng duy nhất cho backend.

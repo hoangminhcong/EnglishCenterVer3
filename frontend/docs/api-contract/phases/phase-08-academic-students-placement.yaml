@@ -1,0 +1,394 @@
+openapi: 3.1.0
+info:
+  title: Phase 08 — Academic Students, Placement Queue, Hold & Class Transfers
+  version: 1.0.0
+  description: >
+    7 APIs quản lý học viên, hàng đợi xếp lớp, cập nhật cam kết đầu ra, duyệt bảo lưu,
+    xem trước & chốt xếp lớp / chuyển lớp (#114–120 trong SYSTEM_API_OVERVIEW.md).
+    Bảng DB chính: student_profiles, enrollments, placement_queue, student_academic_requests,
+    class_transfer_history, idempotency_keys.
+servers:
+  - url: /api/v1
+
+tags:
+  - name: AcademicStudents
+  - name: AcademicPlacement
+
+paths:
+  /staff/academic/students:
+    get:
+      tags: [AcademicStudents]
+      operationId: listAcademicStudents
+      summary: "#114 Xem danh sách học viên theo trạng thái (STUDYING, ON_HOLD, STOPPED), cơ sở"
+      security:
+        - bearerAuth: []
+      x-permission: students.view
+      x-scope: ALL
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [STUDYING, ON_HOLD, STOPPED]
+        - name: branchId
+          in: query
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        - $ref: './common-schemas.yaml#/components/parameters/SearchQuery'
+        - $ref: './common-schemas.yaml#/components/parameters/PageQuery'
+        - $ref: './common-schemas.yaml#/components/parameters/PageSizeQuery'
+      responses:
+        '200':
+          description: Danh sách học viên kèm lớp hiện tại và cam kết.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AcademicStudentEnrollmentDto'
+                  total:
+                    type: integer
+
+  /staff/academic/placement-queue:
+    get:
+      tags: [AcademicPlacement]
+      operationId: listPlacementQueue
+      summary: "#115 Xem hàng đợi xếp lớp (NEW, CONTINUE, RETAKE, RETURN) và yêu cầu bảo lưu (HOLD)"
+      security:
+        - bearerAuth: []
+      x-permission: class-placement.view
+      x-scope: ALL
+      parameters:
+        - name: branchId
+          in: query
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        - name: commitment
+          in: query
+          schema:
+            type: string
+            enum: [VALID, LOST]
+        - $ref: './common-schemas.yaml#/components/parameters/SearchQuery'
+      responses:
+        '200':
+          description: Danh sách hồ sơ hàng đợi xếp lớp & bảo lưu chờ xử lý.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PlacementQueueItemDto'
+
+  /staff/academic/placement-queue/{queueId}/commitment:
+    patch:
+      tags: [AcademicPlacement]
+      operationId: updatePlacementCommitment
+      summary: "#116 Cập nhật trạng thái cam kết đầu ra (VALID / LOST) cho hồ sơ hàng đợi"
+      security:
+        - bearerAuth: []
+      x-permission: class-placement.assign
+      x-scope: ALL
+      parameters:
+        - name: queueId
+          in: path
+          required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [commitment, version]
+              properties:
+                commitment:
+                  type: string
+                  enum: [VALID, LOST]
+                version:
+                  $ref: './common-schemas.yaml#/components/schemas/OptimisticVersion'
+      responses:
+        '200':
+          description: Hồ sơ hàng đợi sau cập nhật.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlacementQueueItemDto'
+        '409':
+          $ref: './common-schemas.yaml#/components/responses/Conflict'
+
+  /staff/academic/student-requests/{id}/status:
+    post:
+      tags: [AcademicPlacement]
+      operationId: resolveStudentHoldRequest
+      summary: "#117 Duyệt yêu cầu bảo lưu (decision=APPROVE_HOLD) và đồng bộ trạng thái học viên"
+      security:
+        - bearerAuth: []
+      x-permission: student-status.manage
+      x-scope: ALL
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision, version]
+              properties:
+                decision:
+                  type: string
+                  enum: [APPROVE_HOLD]
+                resolutionNote:
+                  type: string
+                version:
+                  $ref: './common-schemas.yaml#/components/schemas/OptimisticVersion'
+      responses:
+        '200':
+          description: Đã chuyển trạng thái ghi danh sang ON_HOLD.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [academicStatus]
+                properties:
+                  academicStatus:
+                    type: string
+                    enum: [ON_HOLD]
+        '409':
+          $ref: './common-schemas.yaml#/components/responses/Conflict'
+
+  /staff/academic/placement-preview:
+    post:
+      tags: [AcademicPlacement]
+      operationId: previewPlacementOrTransfer
+      summary: "#118 Xem trước thông tin xếp lớp / chuyển lớp (tính phí học lại nếu cam kết LOST)"
+      security:
+        - bearerAuth: []
+      x-permission: "class-placement.assign|classes.transfer_students"
+      x-scope: ALL
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlacementActionRequest'
+      responses:
+        '200':
+          description: Bản xem trước xếp lớp / chuyển lớp.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlacementPreviewDto'
+        '400':
+          $ref: './common-schemas.yaml#/components/responses/BadRequest'
+        '409':
+          $ref: './common-schemas.yaml#/components/responses/Conflict'
+
+  /staff/academic/placement-confirm:
+    post:
+      tags: [AcademicPlacement]
+      operationId: confirmPlacementFromQueue
+      summary: "#119 Xác nhận xếp lớp từ hàng đợi (Idempotency-Key), tạo enrollment mới & cập nhật sĩ số"
+      security:
+        - bearerAuth: []
+      x-permission: class-placement.assign
+      x-scope: ALL
+      parameters:
+        - $ref: './common-schemas.yaml#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlacementConfirmRequest'
+      responses:
+        '201':
+          description: Ghi danh lớp mới đã tạo thành công.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AcademicStudentEnrollmentDto'
+        '409':
+          $ref: './common-schemas.yaml#/components/responses/Conflict'
+
+  /staff/academic/class-transfers:
+    post:
+      tags: [AcademicPlacement]
+      operationId: transferStudentClass
+      summary: "#120 Điều chuyển học viên sang lớp khác cùng khóa và ghi lịch sử class_transfer_history"
+      security:
+        - bearerAuth: []
+      x-permission: classes.transfer_students
+      x-scope: ALL
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClassTransferRequest'
+      responses:
+        '200':
+          description: Học viên sau khi điều chuyển sang lớp mới.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AcademicStudentEnrollmentDto'
+        '409':
+          $ref: './common-schemas.yaml#/components/responses/Conflict'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      $ref: './common-schemas.yaml#/components/securitySchemes/bearerAuth'
+
+  schemas:
+    AcademicStudentEnrollmentDto:
+      type: object
+      required: [enrollmentId, studentCode, fullName, phone, classId, classCode, courseId, courseName, branchId, branchName, academicStatus, commitment, version]
+      properties:
+        enrollmentId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        studentId:
+          type: [string, "null"]
+          format: uuid
+        studentCode:
+          type: string
+        fullName:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+        classId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        classCode:
+          type: string
+        courseId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        courseName:
+          type: string
+        branchId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        branchName:
+          type: string
+        academicStatus:
+          type: string
+          enum: [STUDYING, ON_HOLD, COMPLETED, STOPPED, TRANSFERRED]
+        commitment:
+          type: string
+          enum: [VALID, LOST, UNDETERMINED]
+        version:
+          $ref: './common-schemas.yaml#/components/schemas/OptimisticVersion'
+
+    PlacementQueueItemDto:
+      type: object
+      required: [queueId, enrollmentId, fullName, queueType, targetCourseId, targetCourseName, commitment, version]
+      properties:
+        queueId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        enrollmentId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        requestId:
+          type: [string, "null"]
+          format: uuid
+        fullName:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+        queueType:
+          type: string
+          enum: [NEW, CONTINUE, RETAKE, RETURN, HOLD]
+        targetCourseId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        targetCourseName:
+          type: string
+        desiredBranchId:
+          type: [string, "null"]
+          format: uuid
+        desiredBranchName:
+          type: [string, "null"]
+        commitment:
+          type: string
+          enum: [VALID, LOST]
+        version:
+          $ref: './common-schemas.yaml#/components/schemas/OptimisticVersion'
+
+    PlacementActionRequest:
+      type: object
+      required: [targetClassId]
+      properties:
+        queueId:
+          type: [string, "null"]
+          format: uuid
+        enrollmentId:
+          type: [string, "null"]
+          format: uuid
+        targetClassId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+
+    PlacementConfirmRequest:
+      type: object
+      required: [queueId, targetClassId, version]
+      properties:
+        queueId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        targetClassId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        version:
+          $ref: './common-schemas.yaml#/components/schemas/OptimisticVersion'
+
+    ClassTransferRequest:
+      type: object
+      required: [enrollmentId, fromClassId, toClassId, version]
+      properties:
+        enrollmentId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        fromClassId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        toClassId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        reason:
+          type: string
+        version:
+          $ref: './common-schemas.yaml#/components/schemas/OptimisticVersion'
+
+    PlacementPreviewDto:
+      type: object
+      required: [fullName, classCode, fromClassId, course, branch, schedule, occupancy, commitment, feeVnd, version]
+      properties:
+        fullName:
+          type: string
+        email:
+          type: string
+        classCode:
+          type: string
+        fromClassId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        course:
+          type: string
+        branch:
+          type: string
+        schedule:
+          type: string
+        occupancy:
+          type: integer
+        teacher:
+          type: [string, "null"]
+        commitment:
+          type: string
+          enum: [VALID, LOST, UNDETERMINED]
+        feeVnd:
+          type: integer
+        version:
+          $ref: './common-schemas.yaml#/components/schemas/OptimisticVersion'

@@ -1,0 +1,445 @@
+openapi: 3.1.0
+info:
+  title: Phase 01 — Authentication & Personal Profile
+  version: 1.0.0
+  description: >
+    10 APIs xác thực hợp nhất cho client-web & staff-web (#1–10 trong SYSTEM_API_OVERVIEW.md).
+    Bảng DB chính: user_accounts, roles, permissions, role_permissions, user_role_assignments,
+    employee_profiles, student_profiles, auth_sessions, password_reset_tokens, account_audit_logs.
+servers:
+  - url: /api/v1
+
+tags:
+  - name: Auth
+    description: Đăng nhập, đăng ký học viên, phiên đăng nhập, mật khẩu và hồ sơ cá nhân nhân sự.
+
+paths:
+  /auth/login:
+    post:
+      tags: [Auth]
+      operationId: authLogin
+      summary: "#1 Đăng nhập hợp nhất (Học viên & Nhân sự)"
+      x-permission: public
+      x-scope: PUBLIC
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Đăng nhập thành công hoặc yêu cầu đổi mật khẩu lần đầu (mustChangePassword=true).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSessionResponse'
+        '400':
+          $ref: './common-schemas.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: './common-schemas.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './common-schemas.yaml#/components/responses/Forbidden'
+
+  /auth/register:
+    post:
+      tags: [Auth]
+      operationId: authRegisterStudent
+      summary: "#2 Đăng ký tài khoản học viên mới trên client-web"
+      x-permission: public
+      x-scope: PUBLIC
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterStudentRequest'
+      responses:
+        '201':
+          description: Tạo tài khoản học viên và hồ sơ student_profiles thành công.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSessionResponse'
+        '400':
+          $ref: './common-schemas.yaml#/components/responses/BadRequest'
+        '409':
+          $ref: './common-schemas.yaml#/components/responses/Conflict'
+
+  /auth/me:
+    get:
+      tags: [Auth]
+      operationId: authMe
+      summary: "#3 Khôi phục & lấy thông tin phiên hiện tại"
+      security:
+        - bearerAuth: []
+      x-permission: authenticated
+      x-scope: SELF
+      responses:
+        '200':
+          description: Thông tin người dùng, vai trò, danh sách quyền và portal đích.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthUserSession'
+        '401':
+          $ref: './common-schemas.yaml#/components/responses/Unauthorized'
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      operationId: authLogout
+      summary: "#4 Đăng xuất và thu hồi phiên (auth_sessions)"
+      x-permission: public
+      x-scope: SELF
+      responses:
+        '200':
+          description: Đã thu hồi phiên đăng nhập.
+          content:
+            application/json:
+              schema:
+                $ref: './common-schemas.yaml#/components/schemas/MessageResponse'
+
+  /auth/me/profile:
+    get:
+      tags: [Auth]
+      operationId: getMyStaffProfile
+      summary: "#5 Xem hồ sơ nhân sự cá nhân (/profile trên staff-web)"
+      security:
+        - bearerAuth: []
+      x-permission: staff.authenticated
+      x-scope: SELF
+      responses:
+        '200':
+          description: Chi tiết hồ sơ nhân sự (mã NV, cơ sở, phòng ban, phạm vi dữ liệu, quyền).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffProfileDto'
+        '401':
+          $ref: './common-schemas.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './common-schemas.yaml#/components/responses/Forbidden'
+    patch:
+      tags: [Auth]
+      operationId: updateMyStaffProfile
+      summary: "#6 Nhân sự tự cập nhật thông tin liên hệ cá nhân"
+      security:
+        - bearerAuth: []
+      x-permission: staff.authenticated
+      x-scope: SELF
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateMyStaffProfileRequest'
+      responses:
+        '200':
+          description: Hồ sơ nhân sự sau cập nhật.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffProfileDto'
+        '400':
+          $ref: './common-schemas.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: './common-schemas.yaml#/components/responses/Unauthorized'
+        '409':
+          $ref: './common-schemas.yaml#/components/responses/Conflict'
+
+  /auth/change-password:
+    post:
+      tags: [Auth]
+      operationId: authChangePassword
+      summary: "#7 Đổi mật khẩu khi đang đăng nhập"
+      security:
+        - bearerAuth: []
+      x-permission: authenticated
+      x-scope: SELF
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+      responses:
+        '200':
+          description: Đổi mật khẩu thành công.
+          content:
+            application/json:
+              schema:
+                $ref: './common-schemas.yaml#/components/schemas/MessageResponse'
+        '400':
+          $ref: './common-schemas.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: './common-schemas.yaml#/components/responses/Unauthorized'
+
+  /auth/first-login-password:
+    post:
+      tags: [Auth]
+      operationId: authFirstLoginPassword
+      summary: "#8 Đổi mật khẩu bắt buộc lần đăng nhập đầu của nhân sự mới"
+      x-permission: public
+      x-scope: PUBLIC
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FirstLoginPasswordRequest'
+      responses:
+        '200':
+          description: Đổi mật khẩu lần đầu thành công và kích hoạt phiên STAFF.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSessionResponse'
+        '400':
+          $ref: './common-schemas.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: './common-schemas.yaml#/components/responses/Unauthorized'
+
+  /auth/forgot-password:
+    post:
+      tags: [Auth]
+      operationId: authForgotPassword
+      summary: "#9 Gửi yêu cầu quên mật khẩu và tạo token khôi phục"
+      x-permission: public
+      x-scope: PUBLIC
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email:
+                  type: string
+                  format: email
+      responses:
+        '200':
+          description: Đã ghi nhận yêu cầu khôi phục mật khẩu.
+          content:
+            application/json:
+              schema:
+                $ref: './common-schemas.yaml#/components/schemas/MessageResponse'
+        '400':
+          $ref: './common-schemas.yaml#/components/responses/BadRequest'
+
+  /auth/reset-password:
+    post:
+      tags: [Auth]
+      operationId: authResetPassword
+      summary: "#10 Đặt lại mật khẩu mới bằng token khôi phục"
+      x-permission: public
+      x-scope: PUBLIC
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, newPassword]
+              properties:
+                token:
+                  type: string
+                  minLength: 16
+                newPassword:
+                  type: string
+                  minLength: 8
+      responses:
+        '200':
+          description: Đặt lại mật khẩu thành công.
+          content:
+            application/json:
+              schema:
+                $ref: './common-schemas.yaml#/components/schemas/MessageResponse'
+        '400':
+          $ref: './common-schemas.yaml#/components/responses/BadRequest'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      $ref: './common-schemas.yaml#/components/securitySchemes/bearerAuth'
+
+  schemas:
+    LoginRequest:
+      type: object
+      required: [identifier, password]
+      properties:
+        identifier:
+          type: string
+          description: Tên đăng nhập (username) hoặc email.
+        password:
+          type: string
+        portal:
+          $ref: './common-schemas.yaml#/components/schemas/PortalType'
+        rememberMe:
+          type: boolean
+          default: false
+
+    RegisterStudentRequest:
+      type: object
+      required: [fullName, username, email, phone, password]
+      properties:
+        fullName:
+          type: string
+          minLength: 2
+          maxLength: 160
+        username:
+          type: string
+          minLength: 3
+          maxLength: 80
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+          minLength: 9
+          maxLength: 20
+        password:
+          type: string
+          minLength: 8
+
+    AuthUserSession:
+      type: object
+      required:
+        - userId
+        - username
+        - email
+        - fullName
+        - accountType
+        - portalType
+        - role
+        - scopeType
+        - permissions
+        - defaultLandingRoute
+        - mustChangePassword
+      properties:
+        userId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        studentId:
+          type: [string, "null"]
+          format: uuid
+        employeeId:
+          type: [string, "null"]
+          format: uuid
+        username:
+          type: string
+        email:
+          type: string
+          format: email
+        fullName:
+          type: string
+        phone:
+          type: string
+        accountType:
+          $ref: './common-schemas.yaml#/components/schemas/AccountType'
+        portalType:
+          $ref: './common-schemas.yaml#/components/schemas/PortalType'
+        role:
+          $ref: './common-schemas.yaml#/components/schemas/AccountRole'
+        scopeType:
+          $ref: './common-schemas.yaml#/components/schemas/AccessScopeType'
+        branchId:
+          type: [string, "null"]
+          format: uuid
+        permissions:
+          type: array
+          items:
+            type: string
+        defaultLandingRoute:
+          type: string
+        mustChangePassword:
+          type: boolean
+
+    AuthSessionResponse:
+      type: object
+      required: [accessToken, user]
+      properties:
+        accessToken:
+          type: string
+        expiresInSeconds:
+          type: integer
+        user:
+          $ref: '#/components/schemas/AuthUserSession'
+
+    StaffProfileDto:
+      type: object
+      required: [userId, employeeId, employeeCode, username, fullName, email, phone, role, scopeType, permissions, version]
+      properties:
+        userId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        employeeId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        employeeCode:
+          type: string
+        username:
+          type: string
+        fullName:
+          type: string
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+        role:
+          $ref: './common-schemas.yaml#/components/schemas/StaffRole'
+        scopeType:
+          $ref: './common-schemas.yaml#/components/schemas/AccessScopeType'
+        branchId:
+          type: [string, "null"]
+          format: uuid
+        branchName:
+          type: [string, "null"]
+        departmentId:
+          type: [string, "null"]
+          format: uuid
+        departmentName:
+          type: [string, "null"]
+        jobTitle:
+          type: string
+        permissions:
+          type: array
+          items:
+            type: string
+        version:
+          $ref: './common-schemas.yaml#/components/schemas/OptimisticVersion'
+
+    UpdateMyStaffProfileRequest:
+      type: object
+      required: [version]
+      properties:
+        fullName:
+          type: string
+          minLength: 2
+          maxLength: 160
+        phone:
+          type: string
+          maxLength: 32
+        version:
+          $ref: './common-schemas.yaml#/components/schemas/OptimisticVersion'
+
+    ChangePasswordRequest:
+      type: object
+      required: [currentPassword, newPassword]
+      properties:
+        currentPassword:
+          type: string
+        newPassword:
+          type: string
+          minLength: 8
+
+    FirstLoginPasswordRequest:
+      type: object
+      required: [identifier, temporaryPassword, newPassword]
+      properties:
+        identifier:
+          type: string
+        temporaryPassword:
+          type: string
+        newPassword:
+          type: string
+          minLength: 8

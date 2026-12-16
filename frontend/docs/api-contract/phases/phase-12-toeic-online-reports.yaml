@@ -1,0 +1,628 @@
+openapi: 3.1.0
+info:
+  title: Phase 12 — TOEIC Online Attempts, Test History & Admin Reports
+  version: 1.0.0
+  description: >
+    14 APIs gồm 12 API Học viên thi TOEIC Online & xem lịch sử bài làm (#21–32)
+    và 2 API Admin Dashboard & Báo cáo thống kê tổng hợp (#92–93 trong SYSTEM_API_OVERVIEW.md).
+    Bảng DB chính: toeic_tests, toeic_test_versions, toeic_test_parts, toeic_question_groups,
+    toeic_questions, toeic_question_options, toeic_answer_keys, toeic_test_attempts,
+    toeic_attempt_answers, toeic_attempt_audio_states, toeic_test_results.
+servers:
+  - url: /api/v1
+
+tags:
+  - name: StudentTestOnline
+  - name: StudentTestHistory
+  - name: AdminDashboardReports
+
+paths:
+  /public/tests:
+    get:
+      tags: [StudentTestOnline]
+      operationId: listPublishedToeicTests
+      summary: "#21 Lấy danh sách đề thi TOEIC Online đã xuất bản"
+      security:
+        - bearerAuth: []
+      x-permission: student.authenticated
+      x-scope: CLIENT
+      parameters:
+        - name: collectionGroup
+          in: query
+          schema:
+            type: string
+        - $ref: './common-schemas.yaml#/components/parameters/SearchQuery'
+      responses:
+        '200':
+          description: Danh sách đề thi (không chứa đáp án).
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PublicTestCatalogItemDto'
+
+  /public/tests/{slug}:
+    get:
+      tags: [StudentTestOnline]
+      operationId: getPublishedTestBySlug
+      summary: "#22 Xem thông tin đề thi TOEIC theo slug (các Part, thời lượng)"
+      security:
+        - bearerAuth: []
+      x-permission: student.authenticated
+      x-scope: CLIENT
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Thông tin đề thi phục vụ TestDetailPage (ẩn answerKeys).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicTestDetailDto'
+        '404':
+          $ref: './common-schemas.yaml#/components/responses/NotFound'
+
+  /public/tests/id/{id}:
+    get:
+      tags: [StudentTestOnline]
+      operationId: getPublishedTestById
+      summary: "#23 Lấy chi tiết phiên bản đề thi theo ID (tải lại đề khi làm bài hoặc xem lịch sử)"
+      security:
+        - bearerAuth: []
+      x-permission: student.authenticated
+      x-scope: CLIENT
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+      responses:
+        '200':
+          description: Cấu trúc Part & câu hỏi của đề thi (ẩn answerKeys).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicTestDetailDto'
+        '404':
+          $ref: './common-schemas.yaml#/components/responses/NotFound'
+
+  /public/test-attempts/in-progress:
+    get:
+      tags: [StudentTestOnline]
+      operationId: getInProgressTestAttempt
+      summary: "#24 Kiểm tra có lượt thi đang làm dở cho testSlug hay không"
+      security:
+        - bearerAuth: []
+      x-permission: student.authenticated
+      x-scope: CLIENT
+      parameters:
+        - name: testSlug
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Lượt thi đang làm dở hoặc null.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  attempt:
+                    oneOf:
+                      - $ref: '#/components/schemas/TestAttemptDto'
+                      - type: "null"
+
+  /public/test-attempts/start:
+    post:
+      tags: [StudentTestOnline]
+      operationId: startTestAttempt
+      summary: "#25 Bắt đầu lượt thi TOEIC mới (Full Test hoặc chọn Part & thời lượng)"
+      security:
+        - bearerAuth: []
+      x-permission: student.authenticated
+      x-scope: CLIENT
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [testId, practiceMode, selectedParts, selectedDuration]
+              properties:
+                testId:
+                  $ref: './common-schemas.yaml#/components/schemas/Uuid'
+                practiceMode:
+                  type: string
+                  enum: [full, custom_parts]
+                selectedParts:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: integer
+                    minimum: 1
+                    maximum: 7
+                selectedDuration:
+                  type: integer
+                  minimum: 5
+                  maximum: 180
+      responses:
+        '201':
+          description: Lượt thi mới được khởi tạo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TestAttemptDto'
+        '409':
+          $ref: './common-schemas.yaml#/components/responses/Conflict'
+
+  /public/test-attempts/{id}:
+    get:
+      tags: [StudentTestOnline]
+      operationId: getTestAttemptById
+      summary: "#26 Lấy trạng thái, đáp án đã chọn, câu gắn cờ và trạng thái audio của lượt thi"
+      security:
+        - bearerAuth: []
+      x-permission: student.authenticated
+      x-scope: CLIENT
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+      responses:
+        '200':
+          description: Trạng thái lượt thi.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TestAttemptDto'
+        '404':
+          $ref: './common-schemas.yaml#/components/responses/NotFound'
+
+  /public/test-attempts/{id}/progress:
+    patch:
+      tags: [StudentTestOnline]
+      operationId: saveTestAttemptProgress
+      summary: "#27 Lưu nháp đáp án, cờ xem lại, xác nhận Part Intro và trạng thái audio one-shot"
+      security:
+        - bearerAuth: []
+      x-permission: student.authenticated
+      x-scope: CLIENT
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveAttemptProgressRequest'
+      responses:
+        '200':
+          description: Trạng thái lượt thi sau khi lưu tiến độ.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TestAttemptDto'
+        '409':
+          $ref: './common-schemas.yaml#/components/responses/Conflict'
+
+  /public/test-attempts/{id}/submit:
+    post:
+      tags: [StudentTestOnline]
+      operationId: submitTestAttempt
+      summary: "#28 Nộp bài thi TOEIC; server chấm bằng toeic_answer_keys và quy đổi điểm TOEIC"
+      security:
+        - bearerAuth: []
+      x-permission: student.authenticated
+      x-scope: CLIENT
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+                  enum: [manual, expired]
+                  default: manual
+      responses:
+        '200':
+          description: Kết quả chấm điểm chi tiết.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TestAttemptResultDto'
+
+  /public/test-attempts/{id}/discard:
+    post:
+      tags: [StudentTestOnline]
+      operationId: discardTestAttempt
+      summary: "#29 Hủy bỏ lượt thi đang làm dở"
+      security:
+        - bearerAuth: []
+      x-permission: student.authenticated
+      x-scope: CLIENT
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+      responses:
+        '200':
+          description: Đã hủy lượt thi.
+          content:
+            application/json:
+              schema:
+                $ref: './common-schemas.yaml#/components/schemas/MessageResponse'
+
+  /public/test-attempts/{id}/result:
+    get:
+      tags: [StudentTestOnline]
+      operationId: getTestAttemptResult
+      summary: "#30 Xem kết quả chi tiết sau khi nộp bài (TestResultPage)"
+      security:
+        - bearerAuth: []
+      x-permission: student.authenticated
+      x-scope: CLIENT
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+      responses:
+        '200':
+          description: Kết quả chi tiết kèm đáp án, lời giải và thống kê từng Part.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TestAttemptResultDto'
+        '404':
+          $ref: './common-schemas.yaml#/components/responses/NotFound'
+
+  /public/test-history:
+    get:
+      tags: [StudentTestHistory]
+      operationId: listStudentTestHistory
+      summary: "#31 Xem danh sách lịch sử các lượt thi TOEIC của học viên"
+      security:
+        - bearerAuth: []
+      x-permission: student.authenticated
+      x-scope: CLIENT
+      parameters:
+        - name: testSlug
+          in: query
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [submitted, expired]
+        - name: fromDate
+          in: query
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/IsoDate'
+        - name: toDate
+          in: query
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/IsoDate'
+      responses:
+        '200':
+          description: Danh sách lịch sử thi.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TestAttemptResultDto'
+
+  /public/test-history/{id}:
+    get:
+      tags: [StudentTestHistory]
+      operationId: getStudentTestHistoryDetail
+      summary: "#32 Xem chi tiết đáp án, lời giải, nghe lại audio của 1 lượt thi trong lịch sử"
+      security:
+        - bearerAuth: []
+      x-permission: student.authenticated
+      x-scope: CLIENT
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+      responses:
+        '200':
+          description: Chi tiết bài làm, đáp án chuẩn, transcript & giải thích.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TestAttemptResultDto'
+        '404':
+          $ref: './common-schemas.yaml#/components/responses/NotFound'
+
+  /staff/dashboard/overview:
+    get:
+      tags: [AdminDashboardReports]
+      operationId: getAdminDashboardOverview
+      summary: "#92 Xem bảng điều khiển tổng quan toàn trung tâm theo kỳ (3m / 6m)"
+      security:
+        - bearerAuth: []
+      x-permission: dashboard.view
+      x-scope: ALL
+      parameters:
+        - name: period
+          in: query
+          schema:
+            type: string
+            enum: ["3m", "6m"]
+            default: "3m"
+      responses:
+        '200':
+          description: Các KPI tổng hợp và dữ liệu biểu đồ theo tháng.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  kpis:
+                    type: object
+                  series:
+                    type: array
+                    items:
+                      type: object
+
+  /staff/reports/summary:
+    get:
+      tags: [AdminDashboardReports]
+      operationId: getAdminReportsSummary
+      summary: "#93 Xem báo cáo thống kê tổng hợp (tuyển sinh, đào tạo, chuyên cần, lượt thi TOEIC Online)"
+      security:
+        - bearerAuth: []
+      x-permission: reports.view
+      x-scope: ALL
+      parameters:
+        - name: branchId
+          in: query
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        - name: period
+          in: query
+          schema:
+            type: string
+            enum: ["3m", "6m", "12m"]
+            default: "3m"
+      responses:
+        '200':
+          description: Báo cáo tổng hợp theo cơ sở và kỳ thống kê.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  enrollmentSummary:
+                    type: object
+                  trainingSummary:
+                    type: object
+                  attendanceRatePercent:
+                    type: number
+                  onlineTestAttemptsCount:
+                    type: integer
+
+components:
+  securitySchemes:
+    bearerAuth:
+      $ref: './common-schemas.yaml#/components/securitySchemes/bearerAuth'
+
+  schemas:
+    PublicTestCatalogItemDto:
+      type: object
+      required: [id, code, slug, title, collectionGroup, durationMinutes, totalQuestions, attemptsCount]
+      properties:
+        id:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        code:
+          type: string
+        slug:
+          type: string
+        title:
+          type: string
+        collectionGroup:
+          type: string
+        durationMinutes:
+          type: integer
+        totalQuestions:
+          type: integer
+        attemptsCount:
+          type: integer
+        thumbnailUrl:
+          type: string
+
+    PublicTestDetailDto:
+      allOf:
+        - $ref: '#/components/schemas/PublicTestCatalogItemDto'
+        - type: object
+          properties:
+            allowPartSelection:
+              type: boolean
+            availableDurationOptions:
+              type: array
+              items:
+                type: integer
+            sampleCheckAudioUrl:
+              type: string
+            parts:
+              type: array
+              items:
+                type: object
+
+    TestAttemptDto:
+      type: object
+      required: [id, studentId, testId, testVersionId, practiceMode, selectedParts, selectedDurationMinutes, startedAt, deadlineAt, status, answers, flaggedQuestionIds, audioStates, introducedParts, currentPartNumber, currentStage]
+      properties:
+        id:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        studentId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        testId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        testVersionId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        practiceMode:
+          type: string
+          enum: [full, custom_parts]
+        selectedParts:
+          type: array
+          items:
+            type: integer
+        selectedDurationMinutes:
+          type: integer
+        startedAt:
+          $ref: './common-schemas.yaml#/components/schemas/IsoDateTime'
+        deadlineAt:
+          $ref: './common-schemas.yaml#/components/schemas/IsoDateTime'
+        timerPausedAt:
+          type: [string, "null"]
+          format: date-time
+        submittedAt:
+          type: [string, "null"]
+          format: date-time
+        status:
+          type: string
+          enum: [in_progress, submitted, expired, discarded]
+        answers:
+          type: object
+          additionalProperties:
+            type: string
+        flaggedQuestionIds:
+          type: array
+          items:
+            type: string
+        audioStates:
+          type: object
+          additionalProperties:
+            type: object
+        introducedParts:
+          type: array
+          items:
+            type: integer
+        currentPartNumber:
+          type: integer
+        currentStage:
+          type: string
+          enum: [part_intro, questions]
+        currentQuestionId:
+          type: [string, "null"]
+        listeningCompleted:
+          type: boolean
+
+    SaveAttemptProgressRequest:
+      type: object
+      properties:
+        answers:
+          type: object
+          additionalProperties:
+            type: string
+        flaggedQuestionIds:
+          type: array
+          items:
+            type: string
+        audioStates:
+          type: object
+          additionalProperties:
+            type: object
+        introducedParts:
+          type: array
+          items:
+            type: integer
+        currentPartNumber:
+          type: integer
+          minimum: 1
+          maximum: 7
+        currentStage:
+          type: string
+          enum: [part_intro, questions]
+        currentQuestionId:
+          type: [string, "null"]
+        timerPausedAt:
+          type: [string, "null"]
+          format: date-time
+        listeningCompleted:
+          type: boolean
+
+    TestAttemptResultDto:
+      type: object
+      required: [attemptId, testId, practiceMode, isFullTestScoreEligible, status, totalQuestions, answeredCount, correctCount, incorrectCount, unansweredCount, accuracyPercent, listeningCorrect, listeningTotal, readingCorrect, readingTotal]
+      properties:
+        attemptId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        testId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        testTitle:
+          type: string
+        practiceMode:
+          type: string
+          enum: [full, custom_parts]
+        isFullTestScoreEligible:
+          type: boolean
+        status:
+          type: string
+          enum: [submitted, expired]
+        actualDurationSeconds:
+          type: integer
+        totalQuestions:
+          type: integer
+        answeredCount:
+          type: integer
+        correctCount:
+          type: integer
+        incorrectCount:
+          type: integer
+        unansweredCount:
+          type: integer
+        accuracyPercent:
+          type: number
+        listeningCorrect:
+          type: integer
+        listeningTotal:
+          type: integer
+        readingCorrect:
+          type: integer
+        readingTotal:
+          type: integer
+        convertedListeningScore:
+          type: [integer, "null"]
+        convertedReadingScore:
+          type: [integer, "null"]
+        convertedTotalScore:
+          type: [integer, "null"]
+        partStats:
+          type: array
+          items:
+            type: object
+        reviews:
+          type: object
+          additionalProperties:
+            type: object

@@ -1,0 +1,650 @@
+openapi: 3.1.0
+info:
+  title: Phase 03 — Admin Content CMS & Media Upload
+  version: 1.0.0
+  description: >
+    12 APIs quản trị CMS (Cơ sở, Thông tin trung tâm, Tin tức, Vinh danh học viên có Listening/Reading tự tính tổng)
+    và Upload Media (#57–67, #88 trong SYSTEM_API_OVERVIEW.md).
+    Bảng DB chính: branches, center_info, news_posts, student_achievements, media_assets.
+servers:
+  - url: /api/v1
+
+tags:
+  - name: AdminBranches
+  - name: AdminCenterInfo
+  - name: AdminNews
+  - name: AdminAchievements
+  - name: StaffMedia
+
+paths:
+  /staff/cms/branches:
+    get:
+      tags: [AdminBranches]
+      operationId: listAdminBranches
+      summary: "#57 Xem danh sách quản trị tất cả cơ sở"
+      security:
+        - bearerAuth: []
+      x-permission: branches.view
+      x-scope: ALL
+      responses:
+        '200':
+          description: Danh sách cơ sở.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BranchRecord'
+    post:
+      tags: [AdminBranches]
+      operationId: createAdminBranch
+      summary: "#58 Thêm cơ sở đào tạo mới"
+      security:
+        - bearerAuth: []
+      x-permission: branches.create
+      x-scope: ALL
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertBranchRequest'
+      responses:
+        '201':
+          description: Cơ sở vừa tạo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BranchRecord'
+        '400':
+          $ref: './common-schemas.yaml#/components/responses/BadRequest'
+        '409':
+          $ref: './common-schemas.yaml#/components/responses/Conflict'
+
+  /staff/cms/branches/{id}:
+    put:
+      tags: [AdminBranches]
+      operationId: updateAdminBranch
+      summary: "#59 Chỉnh sửa thông tin cơ sở"
+      security:
+        - bearerAuth: []
+      x-permission: branches.update
+      x-scope: ALL
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertBranchRequest'
+      responses:
+        '200':
+          description: Cơ sở sau cập nhật.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BranchRecord'
+        '404':
+          $ref: './common-schemas.yaml#/components/responses/NotFound'
+
+  /staff/cms/center-info:
+    get:
+      tags: [AdminCenterInfo]
+      operationId: getAdminCenterInfo
+      summary: "#60 Xem cấu hình thông tin chung của trung tâm"
+      security:
+        - bearerAuth: []
+      x-permission: center_info.view
+      x-scope: ALL
+      responses:
+        '200':
+          description: Cấu hình thông tin trung tâm.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CenterInfoSettings'
+    put:
+      tags: [AdminCenterInfo]
+      operationId: updateAdminCenterInfo
+      summary: "#61 Cập nhật thông tin chung & khung giờ làm việc trung tâm"
+      security:
+        - bearerAuth: []
+      x-permission: center_info.update
+      x-scope: ALL
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CenterInfoSettings'
+      responses:
+        '200':
+          description: Thông tin trung tâm sau khi lưu.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CenterInfoSettings'
+        '400':
+          $ref: './common-schemas.yaml#/components/responses/BadRequest'
+
+  /staff/cms/news:
+    get:
+      tags: [AdminNews]
+      operationId: listAdminNews
+      summary: "#62 Xem danh sách toàn bộ tin tức (nháp, xuất bản, lưu trữ)"
+      security:
+        - bearerAuth: []
+      x-permission: news.view
+      x-scope: ALL
+      responses:
+        '200':
+          description: Danh sách bài viết.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/NewsRecord'
+    post:
+      tags: [AdminNews]
+      operationId: createAdminNews
+      summary: "#63 Tạo bài viết tin tức/thông báo mới"
+      security:
+        - bearerAuth: []
+      x-permission: news.create
+      x-scope: ALL
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertNewsRequest'
+      responses:
+        '201':
+          description: Bài viết vừa tạo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NewsRecord'
+        '400':
+          $ref: './common-schemas.yaml#/components/responses/BadRequest'
+
+  /staff/cms/news/{id}:
+    put:
+      tags: [AdminNews]
+      operationId: updateAdminNews
+      summary: "#64 Cập nhật nội dung hoặc đổi trạng thái bài tin tức"
+      security:
+        - bearerAuth: []
+      x-permission: news.update
+      x-scope: ALL
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertNewsRequest'
+      responses:
+        '200':
+          description: Bài viết sau cập nhật.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NewsRecord'
+        '404':
+          $ref: './common-schemas.yaml#/components/responses/NotFound'
+
+  /staff/cms/achievements:
+    get:
+      tags: [AdminAchievements]
+      operationId: listAdminAchievements
+      summary: "#65 Xem danh sách hồ sơ thành tích/vinh danh học viên"
+      security:
+        - bearerAuth: []
+      x-permission: achievements.view
+      x-scope: ALL
+      responses:
+        '200':
+          description: Danh sách vinh danh học viên.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AchievementRecord'
+    post:
+      tags: [AdminAchievements]
+      operationId: createAdminAchievement
+      summary: "#66 Thêm hồ sơ thành tích TOEIC (listeningScore + readingScore -> totalScore tự tính)"
+      security:
+        - bearerAuth: []
+      x-permission: achievements.create
+      x-scope: ALL
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertAchievementRequest'
+      responses:
+        '201':
+          description: Hồ sơ thành tích vừa tạo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AchievementRecord'
+        '400':
+          $ref: './common-schemas.yaml#/components/responses/BadRequest'
+
+  /staff/cms/achievements/{id}:
+    put:
+      tags: [AdminAchievements]
+      operationId: updateAdminAchievement
+      summary: "#67 Cập nhật hồ sơ thành tích hoặc chuyển trạng thái Xuất bản/Lưu trữ"
+      security:
+        - bearerAuth: []
+      x-permission: achievements.update
+      x-scope: ALL
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertAchievementRequest'
+      responses:
+        '200':
+          description: Hồ sơ thành tích sau cập nhật.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AchievementRecord'
+        '404':
+          $ref: './common-schemas.yaml#/components/responses/NotFound'
+
+  /staff/media/upload:
+    post:
+      tags: [StaffMedia]
+      operationId: uploadStaffMedia
+      summary: "#88 Tải lên tệp hình ảnh / âm thanh tĩnh cho CMS, Khóa học và Đề thi TOEIC"
+      security:
+        - bearerAuth: []
+      x-permission: "courses.create|courses.update|news.create|news.update|achievements.create|achievements.update|tests.update"
+      x-scope: ALL
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, category]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                category:
+                  type: string
+                  enum: [COURSE, NEWS, ACHIEVEMENT, TEST_IMAGE, TEST_AUDIO, GENERAL]
+      responses:
+        '201':
+          description: Thông tin tệp đã lưu và đường dẫn công khai.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaAssetDto'
+        '400':
+          $ref: './common-schemas.yaml#/components/responses/BadRequest'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      $ref: './common-schemas.yaml#/components/securitySchemes/bearerAuth'
+
+  schemas:
+    BranchRecord:
+      type: object
+      required: [id, code, name, shortLabel, studyMode, city, address, isActive, showOnMap, showInSchedule, displayOrder]
+      properties:
+        id:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        code:
+          type: string
+        name:
+          type: string
+        shortLabel:
+          type: string
+        studyMode:
+          type: string
+          enum: [Offline, Online]
+        city:
+          type: string
+        district:
+          type: string
+        address:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+        workingHours:
+          type: string
+        lat:
+          type: [number, "null"]
+        lng:
+          type: [number, "null"]
+        imageUrl:
+          type: [string, "null"]
+        googleMapsUrl:
+          type: string
+        isActive:
+          type: boolean
+        showOnMap:
+          type: boolean
+        showInSchedule:
+          type: boolean
+        displayOrder:
+          type: integer
+
+    UpsertBranchRequest:
+      type: object
+      required: [name, shortLabel, studyMode, address]
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        shortLabel:
+          type: string
+        studyMode:
+          type: string
+          enum: [Offline, Online]
+        city:
+          type: string
+        district:
+          type: string
+        address:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+        workingHours:
+          type: string
+        lat:
+          type: [number, "null"]
+        lng:
+          type: [number, "null"]
+        imageUrl:
+          type: [string, "null"]
+        googleMapsUrl:
+          type: string
+        isActive:
+          type: boolean
+          default: true
+        showOnMap:
+          type: boolean
+          default: true
+        showInSchedule:
+          type: boolean
+          default: true
+        displayOrder:
+          type: integer
+          default: 1
+
+    CenterInfoSettings:
+      type: object
+      required: [name, slogan, intro, hotline, email, address, workingHours, socialLinks, copyrightText]
+      properties:
+        name:
+          type: string
+        slogan:
+          type: string
+        intro:
+          type: string
+        hotline:
+          type: string
+        email:
+          type: string
+        address:
+          type: string
+        workingHours:
+          type: array
+          items:
+            type: object
+            required: [id, label, time]
+            properties:
+              id:
+                type: string
+              label:
+                type: string
+              time:
+                type: string
+              note:
+                type: string
+        socialLinks:
+          type: object
+          properties:
+            facebook:
+              type: string
+            zalo:
+              type: string
+            messenger:
+              type: string
+            instagram:
+              type: string
+            youtube:
+              type: string
+            tiktok:
+              type: string
+        copyrightText:
+          type: string
+        updatedAt:
+          $ref: './common-schemas.yaml#/components/schemas/IsoDateTime'
+
+    StructuredContentBlock:
+      type: object
+      required: [id, type]
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+          enum: [heading, paragraph, list, image, link]
+        text:
+          type: string
+        items:
+          type: array
+          items:
+            type: string
+        src:
+          type: string
+        alt:
+          type: string
+        caption:
+          type: string
+        label:
+          type: string
+        href:
+          type: string
+
+    NewsRecord:
+      type: object
+      required: [id, slug, title, excerpt, category, thumbnailUrl, blocks, status, publishedDate, authorName, updatedAt]
+      properties:
+        id:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        slug:
+          type: string
+        title:
+          type: string
+        excerpt:
+          type: string
+        category:
+          type: string
+        thumbnailUrl:
+          type: string
+        blocks:
+          type: array
+          items:
+            $ref: '#/components/schemas/StructuredContentBlock'
+        status:
+          type: string
+          enum: [draft, published, archived]
+        publishedDate:
+          $ref: './common-schemas.yaml#/components/schemas/IsoDate'
+        authorName:
+          type: string
+        updatedAt:
+          $ref: './common-schemas.yaml#/components/schemas/IsoDateTime'
+
+    UpsertNewsRequest:
+      type: object
+      required: [title, blocks, status]
+      properties:
+        slug:
+          type: string
+        title:
+          type: string
+        excerpt:
+          type: string
+        category:
+          type: string
+        thumbnailUrl:
+          type: string
+        blocks:
+          type: array
+          items:
+            $ref: '#/components/schemas/StructuredContentBlock'
+        status:
+          type: string
+          enum: [draft, published, archived]
+        publishedDate:
+          $ref: './common-schemas.yaml#/components/schemas/IsoDate'
+        authorName:
+          type: string
+
+    AchievementRecord:
+      type: object
+      required: [id, slug, studentFullName, examYear, listeningScore, readingScore, totalScore, certificateImageUrl, status, publishedDate, updatedAt]
+      properties:
+        id:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        slug:
+          type: string
+        studentFullName:
+          type: string
+        anonymizeName:
+          type: boolean
+        courseId:
+          type: [string, "null"]
+          format: uuid
+        courseName:
+          type: string
+        examYear:
+          type: integer
+          minimum: 2015
+          maximum: 2100
+        listeningScore:
+          type: integer
+          minimum: 5
+          maximum: 495
+          multipleOf: 5
+        readingScore:
+          type: integer
+          minimum: 5
+          maximum: 495
+          multipleOf: 5
+        totalScore:
+          type: integer
+          readOnly: true
+          description: Tự động tính bằng listeningScore + readingScore.
+        certificateImageUrl:
+          type: string
+        shareQuote:
+          type: string
+        publicConsentGranted:
+          type: boolean
+        status:
+          type: string
+          enum: [draft, published, hidden, archived]
+        publishedDate:
+          $ref: './common-schemas.yaml#/components/schemas/IsoDate'
+        updatedAt:
+          $ref: './common-schemas.yaml#/components/schemas/IsoDateTime'
+
+    UpsertAchievementRequest:
+      type: object
+      required: [studentFullName, examYear, listeningScore, readingScore, status]
+      properties:
+        studentFullName:
+          type: string
+        anonymizeName:
+          type: boolean
+          default: false
+        courseId:
+          type: [string, "null"]
+          format: uuid
+        courseName:
+          type: string
+        examYear:
+          type: integer
+          minimum: 2015
+          maximum: 2100
+        listeningScore:
+          type: integer
+          minimum: 5
+          maximum: 495
+          multipleOf: 5
+        readingScore:
+          type: integer
+          minimum: 5
+          maximum: 495
+          multipleOf: 5
+        certificateImageUrl:
+          type: string
+        shareQuote:
+          type: string
+        publicConsentGranted:
+          type: boolean
+          default: true
+        status:
+          type: string
+          enum: [draft, published, hidden, archived]
+        publishedDate:
+          $ref: './common-schemas.yaml#/components/schemas/IsoDate'
+
+    MediaAssetDto:
+      type: object
+      required: [id, category, originalFilename, mimeType, fileSizeBytes, publicUrl, createdAt]
+      properties:
+        id:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        category:
+          type: string
+          enum: [COURSE, NEWS, ACHIEVEMENT, TEST_IMAGE, TEST_AUDIO, GENERAL]
+        originalFilename:
+          type: string
+        mimeType:
+          type: string
+        fileSizeBytes:
+          type: integer
+        publicUrl:
+          type: string
+        createdAt:
+          $ref: './common-schemas.yaml#/components/schemas/IsoDateTime'

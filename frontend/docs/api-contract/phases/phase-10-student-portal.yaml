@@ -1,0 +1,274 @@
+openapi: 3.1.0
+info:
+  title: Phase 10 — Student Portal (Overview, Homework Submission & Academic Requests)
+  version: 1.0.0
+  description: >
+    3 APIs Cổng Học viên trên client-web (#33–35 trong SYSTEM_API_OVERVIEW.md).
+    Bảng DB chính: student_profiles, enrollments, classes, class_sessions, attendance_records,
+    class_assignments, assignment_submissions, official_exam_grades, student_academic_requests.
+servers:
+  - url: /api/v1
+
+tags:
+  - name: StudentPortal
+    description: Cổng học tập của học viên đã ghi danh lớp học.
+
+paths:
+  /students/me/portal-overview:
+    get:
+      tags: [StudentPortal]
+      operationId: getStudentPortalOverview
+      summary: "#33 Lấy tổng quan Cổng Học viên (lớp, tiến độ, điểm danh, BTVN, bảng điểm, yêu cầu học vụ)"
+      description: >
+        Quy tắc chọn khóa học: ưu tiên enrollment đang học (STUDYING) mới nhất -> nếu không có
+        thì lấy khóa bảo lưu (ON_HOLD) hoặc hoàn thành (COMPLETED) cuối cùng (hasEnrollment=true);
+        nếu chưa từng ghi danh hoặc trạng thái cuối là ngừng học (STOPPED) thì trả hasEnrollment=false, classInfo=null.
+      security:
+        - bearerAuth: []
+      x-permission: student.authenticated
+      x-scope: CLIENT
+      responses:
+        '200':
+          description: Dữ liệu tổng quan cổng học viên.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentPortalOverviewDto'
+        '401':
+          $ref: './common-schemas.yaml#/components/responses/Unauthorized'
+
+  /assignments/{id}/submissions:
+    post:
+      tags: [StudentPortal]
+      operationId: submitStudentAssignment
+      summary: "#34 Học viên nộp / sửa bài tập về nhà hoặc điền điểm luyện tập LC/RC"
+      security:
+        - bearerAuth: []
+      x-permission: student.enrolled
+      x-scope: CLIENT
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: assignmentId (UUID).
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmitAssignmentRequest'
+      responses:
+        '200':
+          description: Bài nộp sau khi lưu.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentSubmissionResultDto'
+        '400':
+          $ref: './common-schemas.yaml#/components/responses/BadRequest'
+        '403':
+          $ref: './common-schemas.yaml#/components/responses/Forbidden'
+        '409':
+          $ref: './common-schemas.yaml#/components/responses/Conflict'
+
+  /support-requests:
+    post:
+      tags: [StudentPortal]
+      operationId: createStudentAcademicRequest
+      summary: "#35 Học viên gửi yêu cầu học vụ (REPEAT, HOLD, RETURN, CONTINUE) tới Giáo vụ"
+      security:
+        - bearerAuth: []
+      x-permission: student.enrolled
+      x-scope: CLIENT
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateStudentAcademicRequest'
+      responses:
+        '201':
+          description: Yêu cầu học vụ vừa tạo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentAcademicRequestDto'
+        '400':
+          $ref: './common-schemas.yaml#/components/responses/BadRequest'
+        '403':
+          $ref: './common-schemas.yaml#/components/responses/Forbidden'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      $ref: './common-schemas.yaml#/components/securitySchemes/bearerAuth'
+
+  schemas:
+    StudentPortalOverviewDto:
+      type: object
+      required: [hasEnrollment, student, classInfo, sessions, attendance, assignments, grades, academicRequests]
+      properties:
+        hasEnrollment:
+          type: boolean
+        student:
+          type: object
+          required: [id, studentCode, fullName, email, phone, learningStatus]
+          properties:
+            id:
+              $ref: './common-schemas.yaml#/components/schemas/Uuid'
+            studentCode:
+              type: string
+            fullName:
+              type: string
+            email:
+              type: string
+            phone:
+              type: string
+            learningStatus:
+              type: string
+              enum: [WAITING_PLACEMENT, STUDYING, ON_HOLD, COMPLETED, STOPPED]
+            entryTotalScore:
+              type: [integer, "null"]
+            goalTotalScore:
+              type: [integer, "null"]
+        classInfo:
+          type: [object, "null"]
+          properties:
+            id:
+              $ref: './common-schemas.yaml#/components/schemas/Uuid'
+            classCode:
+              type: string
+            courseId:
+              $ref: './common-schemas.yaml#/components/schemas/Uuid'
+            courseName:
+              type: string
+            branchName:
+              type: string
+            teacherName:
+              type: [string, "null"]
+            scheduleLabel:
+              type: string
+            roomLabel:
+              type: string
+            startDate:
+              $ref: './common-schemas.yaml#/components/schemas/IsoDate'
+            totalSessions:
+              type: integer
+        sessions:
+          type: array
+          items:
+            type: object
+        attendance:
+          type: array
+          items:
+            type: object
+        assignments:
+          type: array
+          items:
+            type: object
+        grades:
+          type: array
+          items:
+            type: object
+        academicRequests:
+          type: array
+          items:
+            $ref: '#/components/schemas/StudentAcademicRequestDto'
+
+    SubmitAssignmentRequest:
+      type: object
+      properties:
+        driveLink:
+          type: string
+          format: uri
+        studentAnswerNote:
+          type: string
+        lcCorrect:
+          type: [integer, "null"]
+          minimum: 0
+          maximum: 100
+        rcCorrect:
+          type: [integer, "null"]
+          minimum: 0
+          maximum: 100
+        demoLcScore:
+          type: [integer, "null"]
+          minimum: 0
+          maximum: 495
+        demoRcScore:
+          type: [integer, "null"]
+          minimum: 0
+          maximum: 495
+        version:
+          $ref: './common-schemas.yaml#/components/schemas/OptimisticVersion'
+
+    StudentSubmissionResultDto:
+      type: object
+      required: [assignmentId, hasSubmission, gradeStatus, version]
+      properties:
+        assignmentId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        hasSubmission:
+          type: boolean
+        submissionUrl:
+          type: [string, "null"]
+        studentNote:
+          type: string
+        gradeStatus:
+          type: string
+          enum: ["", PASS, FAIL, COMPLETED, MISSING]
+        teacherComment:
+          type: string
+        submittedAt:
+          type: [string, "null"]
+          format: date-time
+        version:
+          $ref: './common-schemas.yaml#/components/schemas/OptimisticVersion'
+
+    CreateStudentAcademicRequest:
+      type: object
+      required: [requestType, desiredBranchId, desiredShift, desiredScheduleDays]
+      properties:
+        requestType:
+          type: string
+          enum: [REPEAT, HOLD, RETURN, CONTINUE]
+        desiredBranchId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        desiredShift:
+          type: string
+          enum: ["18h", "20h"]
+        desiredScheduleDays:
+          type: string
+          enum: ["2-4-6", "3-5-7"]
+        reason:
+          type: string
+        detailNote:
+          type: string
+
+    StudentAcademicRequestDto:
+      type: object
+      required: [id, requestCode, requestType, status, createdAt]
+      properties:
+        id:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        requestCode:
+          type: string
+        requestType:
+          type: string
+          enum: [REPEAT, HOLD, RETURN, CONTINUE]
+        desiredBranchId:
+          type: [string, "null"]
+          format: uuid
+        desiredShift:
+          type: [string, "null"]
+        desiredScheduleDays:
+          type: [string, "null"]
+        reason:
+          type: string
+        status:
+          type: string
+          enum: [PENDING, APPROVED, REJECTED, CANCELLED, COMPLETED]
+        createdAt:
+          $ref: './common-schemas.yaml#/components/schemas/IsoDateTime'

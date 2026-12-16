@@ -1,0 +1,702 @@
+openapi: 3.1.0
+info:
+  title: Phase 09 — Teacher Portal (Schedule, Attendance, Homework & 8-Part Grades)
+  version: 1.0.0
+  description: >
+    14 APIs tác nghiệp Giảng viên (#121–134 trong SYSTEM_API_OVERVIEW.md).
+    Phạm vi dữ liệu OWN: chỉ truy cập các lớp được phân công (trừ tab OPEN xin nhận lớp).
+    Bảng DB chính: classes, class_sessions, teacher_class_applications, attendance_records,
+    attendance_audit_logs, class_assignments, assignment_submissions, official_exam_grades, grade_audit_logs.
+servers:
+  - url: /api/v1
+
+tags:
+  - name: TeacherSchedule
+  - name: TeacherAttendance
+  - name: TeacherAssignments
+  - name: TeacherGrades
+
+paths:
+  /staff/teacher/dashboard:
+    get:
+      tags: [TeacherSchedule]
+      operationId: getTeacherDashboard
+      summary: "#121 Xem tổng quan buổi dạy hôm nay và lớp đang phụ trách"
+      security:
+        - bearerAuth: []
+      x-permission: teacher.dashboard.view
+      x-scope: OWN
+      parameters:
+        - name: today
+          in: query
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/IsoDate'
+      responses:
+        '200':
+          description: Lịch dạy hôm nay và danh sách lớp đang dạy.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [todaySessions, activeClasses]
+                properties:
+                  todaySessions:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TeacherSessionPlanDto'
+                  activeClasses:
+                    type: array
+                    items:
+                      $ref: './phase-07-academic-classes-syllabus.yaml#/components/schemas/StaffClassItemDto'
+
+  /staff/teacher/classes:
+    get:
+      tags: [TeacherSchedule]
+      operationId: listTeacherClasses
+      summary: "#122 Lấy danh sách lớp được phân công giảng dạy"
+      security:
+        - bearerAuth: []
+      x-permission: teacher.classes.view
+      x-scope: OWN
+      parameters:
+        - name: teachingStatus
+          in: query
+          schema:
+            type: string
+            enum: [UPCOMING, TEACHING, COMPLETED]
+        - $ref: './common-schemas.yaml#/components/parameters/SearchQuery'
+      responses:
+        '200':
+          description: Danh sách lớp phụ trách.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: './phase-07-academic-classes-syllabus.yaml#/components/schemas/StaffClassItemDto'
+                  total:
+                    type: integer
+
+  /staff/teacher/schedule:
+    get:
+      tags: [TeacherSchedule]
+      operationId: getTeacherSchedule
+      summary: "#123 Xem lịch dạy tháng (MINE) hoặc lớp đang mở cần giảng viên (OPEN)"
+      security:
+        - bearerAuth: []
+      x-permission: teacher.schedule.view
+      x-scope: OWN
+      parameters:
+        - name: tab
+          in: query
+          schema:
+            type: string
+            enum: [MINE, OPEN]
+            default: MINE
+        - name: month
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 12
+        - name: year
+          in: query
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Danh sách buổi dạy theo tháng hoặc danh sách lớp đang mở.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  sessions:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TeacherSessionPlanDto'
+                  classes:
+                    type: array
+                    items:
+                      $ref: './phase-07-academic-classes-syllabus.yaml#/components/schemas/StaffClassItemDto'
+
+  /staff/teacher/teaching-requests:
+    post:
+      tags: [TeacherSchedule]
+      operationId: submitTeachingRequest
+      summary: "#124 Nộp đơn nhận dạy một lớp đang mở chưa có giảng viên"
+      security:
+        - bearerAuth: []
+      x-permission: teacher.schedule.request
+      x-scope: OWN
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [classId]
+              properties:
+                classId:
+                  $ref: './common-schemas.yaml#/components/schemas/Uuid'
+                note:
+                  type: string
+      responses:
+        '201':
+          description: Đơn nhận dạy ở trạng thái PENDING.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, classId, status]
+                properties:
+                  id:
+                    $ref: './common-schemas.yaml#/components/schemas/Uuid'
+                  classId:
+                    $ref: './common-schemas.yaml#/components/schemas/Uuid'
+                  status:
+                    type: string
+                    enum: [PENDING]
+        '409':
+          $ref: './common-schemas.yaml#/components/responses/Conflict'
+
+  /staff/teacher/teaching-plans:
+    get:
+      tags: [TeacherSchedule]
+      operationId: listTeacherTeachingPlans
+      summary: "#125 Xem kế hoạch giảng dạy các buổi của lớp phụ trách"
+      security:
+        - bearerAuth: []
+      x-permission: teaching-plan.view
+      x-scope: OWN
+      parameters:
+        - name: classId
+          in: query
+          required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        - name: todayOnly
+          in: query
+          schema:
+            type: boolean
+        - $ref: './common-schemas.yaml#/components/parameters/SearchQuery'
+      responses:
+        '200':
+          description: Danh sách buổi học của lớp.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TeacherSessionPlanDto'
+                  total:
+                    type: integer
+
+  /staff/teacher/attendance/{sessionId}:
+    get:
+      tags: [TeacherAttendance]
+      operationId: getSessionAttendance
+      summary: "#126 Mở bảng điểm danh học viên của 1 buổi học"
+      security:
+        - bearerAuth: []
+      x-permission: attendance.view
+      x-scope: OWN
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+      responses:
+        '200':
+          description: Danh sách học viên và trạng thái điểm danh buổi học.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [entries]
+                properties:
+                  entries:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AttendanceEntryDto'
+
+  /staff/teacher/attendance:
+    post:
+      tags: [TeacherAttendance]
+      operationId: saveSessionAttendance
+      summary: "#127 Lưu cập nhật điểm danh của cả buổi học"
+      security:
+        - bearerAuth: []
+      x-permission: "attendance.create|attendance.update"
+      x-scope: OWN
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sessionId, entries]
+              properties:
+                sessionId:
+                  $ref: './common-schemas.yaml#/components/schemas/Uuid'
+                entries:
+                  type: array
+                  items:
+                    type: object
+                    required: [enrollmentId, status]
+                    properties:
+                      enrollmentId:
+                        $ref: './common-schemas.yaml#/components/schemas/Uuid'
+                      studentId:
+                        type: [string, "null"]
+                        format: uuid
+                      status:
+                        type: string
+                        enum: [Present, Late, Excused, Unexcused]
+                      note:
+                        type: string
+      responses:
+        '200':
+          description: Đã lưu bảng điểm danh buổi học.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sessionId]
+                properties:
+                  sessionId:
+                    $ref: './common-schemas.yaml#/components/schemas/Uuid'
+
+  /staff/teacher/assignments:
+    get:
+      tags: [TeacherAssignments]
+      operationId: listTeacherAssignments
+      summary: "#128 Xem danh sách BTVN đã giao (tab Giao bài) và tình trạng nộp bài từng HV (tab Bài tập học viên)"
+      security:
+        - bearerAuth: []
+      x-permission: assignments.view
+      x-scope: OWN
+      parameters:
+        - name: classId
+          in: query
+          required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        - name: assignmentId
+          in: query
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+      responses:
+        '200':
+          description: Danh sách BTVN của lớp và danh sách bài nộp/đánh giá của học viên.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [assignments, studentCount, roster]
+                properties:
+                  assignments:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ClassAssignmentDto'
+                  studentCount:
+                    type: integer
+                  roster:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AssignmentSubmissionRosterItemDto'
+    post:
+      tags: [TeacherAssignments]
+      operationId: createClassAssignment
+      summary: "#129 Tạo BTVN mới cho lớp đang chọn và tự động giao đến toàn bộ học viên của lớp"
+      security:
+        - bearerAuth: []
+      x-permission: assignments.create
+      x-scope: OWN
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [classId, assignmentNumber, richContent]
+              properties:
+                classId:
+                  $ref: './common-schemas.yaml#/components/schemas/Uuid'
+                assignmentNumber:
+                  type: integer
+                  minimum: 1
+                richContent:
+                  type: string
+                  description: Nội dung HTML đã sanitize (hỗ trợ màu chữ, in đậm, liên kết, xuống dòng).
+      responses:
+        '201':
+          description: Bài tập vừa tạo cùng số lượng học viên đã được giao bài.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClassAssignmentDto'
+        '409':
+          $ref: './common-schemas.yaml#/components/responses/Conflict'
+
+  /staff/teacher/assignments/{assignmentId}:
+    put:
+      tags: [TeacherAssignments]
+      operationId: updateClassAssignment
+      summary: "#130 Sửa số thứ tự và nội dung rich-text của BTVN đã giao"
+      security:
+        - bearerAuth: []
+      x-permission: assignments.update
+      x-scope: OWN
+      parameters:
+        - name: assignmentId
+          in: path
+          required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [assignmentNumber, richContent, version]
+              properties:
+                assignmentNumber:
+                  type: integer
+                  minimum: 1
+                richContent:
+                  type: string
+                version:
+                  $ref: './common-schemas.yaml#/components/schemas/OptimisticVersion'
+      responses:
+        '200':
+          description: Bài tập sau cập nhật.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClassAssignmentDto'
+        '409':
+          $ref: './common-schemas.yaml#/components/responses/Conflict'
+
+  /staff/teacher/assignments/{assignmentId}/grades/{enrollmentId}:
+    put:
+      tags: [TeacherAssignments]
+      operationId: gradeStudentAssignment
+      summary: "#131 Chấm & nhận xét bài tập của từng học viên (PASS/FAIL/COMPLETED/MISSING)"
+      security:
+        - bearerAuth: []
+      x-permission: assignments.grade
+      x-scope: OWN
+      parameters:
+        - name: assignmentId
+          in: path
+          required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        - name: enrollmentId
+          in: path
+          required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [gradeStatus, version]
+              properties:
+                gradeStatus:
+                  type: string
+                  enum: [PASS, FAIL, COMPLETED, MISSING]
+                comment:
+                  type: string
+                version:
+                  $ref: './common-schemas.yaml#/components/schemas/OptimisticVersion'
+      responses:
+        '200':
+          description: Kết quả đánh giá sau cập nhật.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssignmentSubmissionRosterItemDto'
+        '409':
+          $ref: './common-schemas.yaml#/components/responses/Conflict'
+
+  /staff/teacher/grades:
+    get:
+      tags: [TeacherGrades]
+      operationId: listTeacherGrades
+      summary: "#132 Xem bảng điểm kiểm tra MID/FINAL chi tiết 8 phần TOEIC (p1..p7d)"
+      security:
+        - bearerAuth: []
+      x-permission: grades.view
+      x-scope: OWN
+      parameters:
+        - name: classId
+          in: query
+          required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        - name: category
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [MID, FINAL]
+      responses:
+        '200':
+          description: Bảng điểm lớp theo kỳ thi.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [rows]
+                properties:
+                  rows:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/OfficialExamGradeDto'
+    post:
+      tags: [TeacherGrades]
+      operationId: createOfficialExamGrade
+      summary: "#133 Nhập điểm kiểm tra MID/FINAL (khi nhập FINAL tự đưa vào hàng đợi CONTINUE/RETAKE)"
+      security:
+        - bearerAuth: []
+      x-permission: grades.create
+      x-scope: OWN
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [classId, category, entries]
+              properties:
+                classId:
+                  $ref: './common-schemas.yaml#/components/schemas/Uuid'
+                category:
+                  type: string
+                  enum: [MID, FINAL]
+                entries:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: object
+                    required: [enrollmentId, partBreakdown]
+                    properties:
+                      enrollmentId:
+                        $ref: './common-schemas.yaml#/components/schemas/Uuid'
+                      partBreakdown:
+                        $ref: '#/components/schemas/Toeic8PartBreakdown'
+      responses:
+        '201':
+          description: Bản ghi điểm vừa tạo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OfficialExamGradeDto'
+
+  /staff/teacher/grades/{gradeId}:
+    put:
+      tags: [TeacherGrades]
+      operationId: updateOfficialExamGrade
+      summary: "#134 Sửa bảng điểm kiểm tra kèm lý do thay đổi & audit log"
+      security:
+        - bearerAuth: []
+      x-permission: grades.update
+      x-scope: OWN
+      parameters:
+        - name: gradeId
+          in: path
+          required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [partBreakdown, version]
+              properties:
+                partBreakdown:
+                  $ref: '#/components/schemas/Toeic8PartBreakdown'
+                changeReason:
+                  type: string
+                version:
+                  $ref: './common-schemas.yaml#/components/schemas/OptimisticVersion'
+      responses:
+        '200':
+          description: Bản ghi điểm sau cập nhật.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OfficialExamGradeDto'
+        '409':
+          $ref: './common-schemas.yaml#/components/responses/Conflict'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      $ref: './common-schemas.yaml#/components/securitySchemes/bearerAuth'
+
+  schemas:
+    TeacherSessionPlanDto:
+      type: object
+      required: [sessionId, classId, classCode, sessionNumber, date, topic, content]
+      properties:
+        sessionId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        classId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        classCode:
+          type: string
+        courseName:
+          type: string
+        sessionNumber:
+          type: integer
+        date:
+          $ref: './common-schemas.yaml#/components/schemas/IsoDate'
+        topic:
+          type: string
+        content:
+          type: string
+        scheduleLabel:
+          type: string
+        roomLabel:
+          type: string
+
+    AttendanceEntryDto:
+      type: object
+      required: [enrollmentId, fullName, status, version]
+      properties:
+        enrollmentId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        studentId:
+          type: [string, "null"]
+          format: uuid
+        studentCode:
+          type: string
+        fullName:
+          type: string
+        status:
+          type: string
+          enum: ["", Present, Late, Excused, Unexcused]
+        note:
+          type: string
+        version:
+          $ref: './common-schemas.yaml#/components/schemas/OptimisticVersion'
+
+    ClassAssignmentDto:
+      type: object
+      required: [assignmentId, classId, assignmentNumber, richContent, version]
+      properties:
+        assignmentId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        classId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        assignmentNumber:
+          type: integer
+          minimum: 1
+        richContent:
+          type: string
+        assignedCount:
+          type: integer
+        version:
+          $ref: './common-schemas.yaml#/components/schemas/OptimisticVersion'
+
+    AssignmentSubmissionRosterItemDto:
+      type: object
+      required: [enrollmentId, fullName, hasSubmission, gradeStatus, comment, version]
+      properties:
+        enrollmentId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        studentId:
+          type: [string, "null"]
+          format: uuid
+        fullName:
+          type: string
+        hasSubmission:
+          type: boolean
+        submissionUrl:
+          type: [string, "null"]
+        gradeStatus:
+          type: string
+          enum: ["", PASS, FAIL, COMPLETED, MISSING]
+        comment:
+          type: string
+        version:
+          $ref: './common-schemas.yaml#/components/schemas/OptimisticVersion'
+
+    Toeic8PartBreakdown:
+      type: object
+      required: [p1, p2, p3, p4, p5, p6, p7s, p7d]
+      properties:
+        p1:
+          type: integer
+          minimum: 0
+          maximum: 6
+        p2:
+          type: integer
+          minimum: 0
+          maximum: 25
+        p3:
+          type: integer
+          minimum: 0
+          maximum: 39
+        p4:
+          type: integer
+          minimum: 0
+          maximum: 30
+        p5:
+          type: integer
+          minimum: 0
+          maximum: 30
+        p6:
+          type: integer
+          minimum: 0
+          maximum: 16
+        p7s:
+          type: integer
+          minimum: 0
+          maximum: 29
+        p7d:
+          type: integer
+          minimum: 0
+          maximum: 25
+
+    OfficialExamGradeDto:
+      type: object
+      required: [enrollmentId, fullName]
+      properties:
+        gradeId:
+          type: [string, "null"]
+          format: uuid
+        enrollmentId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        fullName:
+          type: string
+        category:
+          type: string
+          enum: [MID, FINAL]
+        partBreakdown:
+          $ref: '#/components/schemas/Toeic8PartBreakdown'
+        listeningScore:
+          type: [integer, "null"]
+        readingScore:
+          type: [integer, "null"]
+        totalScore:
+          type: [integer, "null"]
+        version:
+          $ref: './common-schemas.yaml#/components/schemas/OptimisticVersion'

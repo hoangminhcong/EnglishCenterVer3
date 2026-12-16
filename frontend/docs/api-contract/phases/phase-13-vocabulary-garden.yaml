@@ -1,0 +1,586 @@
+openapi: 3.1.0
+info:
+  title: Phase 13 — Student Vocabulary Garden (Vườn Từ)
+  version: 1.0.0
+  description: >
+    14 APIs học & ôn tập từ vựng cá nhân của Học viên đã ghi danh (#36–49 trong SYSTEM_API_OVERVIEW.md),
+    đồng bộ toàn bộ dữ liệu Vườn Từ thay thế localStorage ở gardenRepository.ts.
+    Bảng DB chính: vocab_courses, vocab_pots, vocab_words, vocab_speed_review_wins, vocab_student_activity.
+servers:
+  - url: /api/v1
+
+tags:
+  - name: VocabularyGarden
+    description: Thư viện Vườn Từ, Chậu từ, Từ vựng (batch 5, level 0/3/6), Vòng học, Speed Review & Streak.
+
+paths:
+  /students/me/vocabulary/library:
+    get:
+      tags: [VocabularyGarden]
+      operationId: getVocabularyLibrary
+      summary: "#36 Lấy toàn bộ thư viện Vườn Từ, chậu từ, tiến độ nở hoa, hạn héo & streak"
+      security:
+        - bearerAuth: []
+      x-permission: student.enrolled
+      x-scope: CLIENT
+      responses:
+        '200':
+          description: Toàn bộ thư viện Vườn Từ của học viên.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VocabularyLibraryDto'
+        '403':
+          $ref: './common-schemas.yaml#/components/responses/Forbidden'
+
+  /students/me/vocabulary/courses:
+    post:
+      tags: [VocabularyGarden]
+      operationId: createVocabularyCourse
+      summary: "#37 Tạo vườn từ vựng mới"
+      security:
+        - bearerAuth: []
+      x-permission: student.enrolled
+      x-scope: CLIENT
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title]
+              properties:
+                title:
+                  type: string
+                  minLength: 1
+                  maxLength: 120
+                coverImage:
+                  type: string
+                  enum: [flower-bed, flower-shelf, seedling]
+      responses:
+        '201':
+          description: Vườn từ mới tạo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VocabCourseSummaryDto'
+
+  /students/me/vocabulary/courses/{id}:
+    patch:
+      tags: [VocabularyGarden]
+      operationId: renameVocabularyCourse
+      summary: "#38 Đổi tên vườn từ vựng"
+      security:
+        - bearerAuth: []
+      x-permission: student.enrolled
+      x-scope: CLIENT
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title]
+              properties:
+                title:
+                  type: string
+                  minLength: 1
+                  maxLength: 120
+      responses:
+        '200':
+          description: Vườn từ sau khi đổi tên.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VocabCourseSummaryDto'
+        '404':
+          $ref: './common-schemas.yaml#/components/responses/NotFound'
+    delete:
+      tags: [VocabularyGarden]
+      operationId: deleteVocabularyCourse
+      summary: "#39 Xóa vườn từ vựng cùng toàn bộ các chậu từ bên trong"
+      security:
+        - bearerAuth: []
+      x-permission: student.enrolled
+      x-scope: CLIENT
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+      responses:
+        '204':
+          description: Đã xóa vườn từ.
+
+  /students/me/vocabulary/courses/{courseId}/pots:
+    post:
+      tags: [VocabularyGarden]
+      operationId: createVocabularyPot
+      summary: "#40 Tạo chậu từ vựng mới kèm danh sách từ ban đầu (tối đa 500 từ/chậu)"
+      security:
+        - bearerAuth: []
+      x-permission: student.enrolled
+      x-scope: CLIENT
+      parameters:
+        - name: courseId
+          in: path
+          required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title]
+              properties:
+                title:
+                  type: string
+                  minLength: 1
+                  maxLength: 120
+                entries:
+                  type: array
+                  maxItems: 500
+                  items:
+                    $ref: '#/components/schemas/VocabWordInput'
+      responses:
+        '201':
+          description: Chậu từ mới tạo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VocabPotSummaryDto'
+        '400':
+          $ref: './common-schemas.yaml#/components/responses/BadRequest'
+
+  /students/me/vocabulary/pots/{id}:
+    patch:
+      tags: [VocabularyGarden]
+      operationId: renameVocabularyPot
+      summary: "#41 Đổi tên chậu từ vựng"
+      security:
+        - bearerAuth: []
+      x-permission: student.enrolled
+      x-scope: CLIENT
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title]
+              properties:
+                title:
+                  type: string
+                  minLength: 1
+                  maxLength: 120
+      responses:
+        '200':
+          description: Chậu từ sau khi đổi tên.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VocabPotSummaryDto'
+    delete:
+      tags: [VocabularyGarden]
+      operationId: deleteVocabularyPot
+      summary: "#42 Xóa một chậu từ vựng cùng danh sách từ bên trong"
+      security:
+        - bearerAuth: []
+      x-permission: student.enrolled
+      x-scope: CLIENT
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+      responses:
+        '204':
+          description: Đã xóa chậu từ.
+
+  /students/me/vocabulary/pots/{id}/words:
+    get:
+      tags: [VocabularyGarden]
+      operationId: listVocabularyPotWords
+      summary: "#43 Lấy danh sách từ vựng chi tiết của 1 chậu"
+      security:
+        - bearerAuth: []
+      x-permission: student.enrolled
+      x-scope: CLIENT
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+      responses:
+        '200':
+          description: Danh sách từ trong chậu.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/VocabWordDto'
+    post:
+      tags: [VocabularyGarden]
+      operationId: appendVocabularyPotWords
+      summary: "#44 Thêm danh sách từ vựng mới vào chậu (tự lọc trùng en/vi, tối đa 500 từ/chậu)"
+      security:
+        - bearerAuth: []
+      x-permission: student.enrolled
+      x-scope: CLIENT
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [entries]
+              properties:
+                entries:
+                  type: array
+                  minItems: 1
+                  maxItems: 500
+                  items:
+                    $ref: '#/components/schemas/VocabWordInput'
+      responses:
+        '201':
+          description: Số lượng từ mới được thêm và danh sách từ hiện tại.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [addedCount, words]
+                properties:
+                  addedCount:
+                    type: integer
+                  words:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/VocabWordDto'
+        '400':
+          $ref: './common-schemas.yaml#/components/responses/BadRequest'
+
+  /students/me/vocabulary/words/{id}:
+    patch:
+      tags: [VocabularyGarden]
+      operationId: updateVocabularyWordSynonyms
+      summary: "#45 Cập nhật từ đồng nghĩa (synonyms) cho 1 từ vựng"
+      security:
+        - bearerAuth: []
+      x-permission: student.enrolled
+      x-scope: CLIENT
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [synonyms]
+              properties:
+                synonyms:
+                  type: string
+      responses:
+        '200':
+          description: Từ vựng sau cập nhật.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VocabWordDto'
+
+  /students/me/vocabulary/pots/{id}/study-rounds:
+    post:
+      tags: [VocabularyGarden]
+      operationId: saveVocabularyStudyRound
+      summary: "#46 Lưu hoàn thành Vòng 1 hoặc Vòng 2 của 1 nhóm từ (nâng level 0->3->6 & cập nhật streak)"
+      security:
+        - bearerAuth: []
+      x-permission: student.enrolled
+      x-scope: CLIENT
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [round, wordIds]
+              properties:
+                round:
+                  type: integer
+                  enum: [1, 2]
+                wordIds:
+                  type: array
+                  minItems: 1
+                  maxItems: 5
+                  items:
+                    $ref: './common-schemas.yaml#/components/schemas/Uuid'
+                completedAt:
+                  $ref: './common-schemas.yaml#/components/schemas/IsoDateTime'
+      responses:
+        '200':
+          description: Tiến độ chậu từ và chuỗi ngày học sau vòng học.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [pot, activity]
+                properties:
+                  pot:
+                    $ref: '#/components/schemas/VocabPotSummaryDto'
+                  activity:
+                    $ref: '#/components/schemas/VocabActivityDto'
+
+  /students/me/vocabulary/pots/{id}/speed-reviews:
+    post:
+      tags: [VocabularyGarden]
+      operationId: saveVocabularySpeedReview
+      summary: "#47 Lưu kết quả Speed Review (chống trùng theo attemptId, tự tính hạn héo 07:00 VN & streak)"
+      security:
+        - bearerAuth: []
+      x-permission: student.enrolled
+      x-scope: CLIENT
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [attemptId, score, answeredCount]
+              properties:
+                attemptId:
+                  type: string
+                  minLength: 4
+                  maxLength: 100
+                score:
+                  type: integer
+                  minimum: 0
+                answeredCount:
+                  type: integer
+                  minimum: 1
+                completedAt:
+                  $ref: './common-schemas.yaml#/components/schemas/IsoDateTime'
+      responses:
+        '200':
+          description: Tiến độ chậu từ (best, reviewWins, nextWitherAt) và streak sau phiên Speed Review.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [pot, activity]
+                properties:
+                  pot:
+                    $ref: '#/components/schemas/VocabPotSummaryDto'
+                  activity:
+                    $ref: '#/components/schemas/VocabActivityDto'
+
+  /students/me/vocabulary/pots/{id}/schedule:
+    patch:
+      tags: [VocabularyGarden]
+      operationId: rescheduleVocabularyPot
+      summary: "#48 Sửa ngày héo / lịch ôn tiếp theo (chỉ cho phép khi reviewWins >= 2 và mọi từ level = 6)"
+      security:
+        - bearerAuth: []
+      x-permission: student.enrolled
+      x-scope: CLIENT
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nextWitherAt]
+              properties:
+                nextWitherAt:
+                  $ref: './common-schemas.yaml#/components/schemas/IsoDateTime'
+      responses:
+        '200':
+          description: Chậu từ sau khi đổi lịch ôn.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VocabPotSummaryDto'
+        '400':
+          $ref: './common-schemas.yaml#/components/responses/BadRequest'
+
+  /students/me/vocabulary/activity:
+    post:
+      tags: [VocabularyGarden]
+      operationId: recordVocabularyDailyActivity
+      summary: "#49 Ghi nhận hoạt động học trong ngày theo múi giờ Việt Nam để duy trì streak"
+      security:
+        - bearerAuth: []
+      x-permission: student.enrolled
+      x-scope: CLIENT
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                completedAt:
+                  $ref: './common-schemas.yaml#/components/schemas/IsoDateTime'
+      responses:
+        '200':
+          description: Trạng thái streak hiện tại.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VocabActivityDto'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      $ref: './common-schemas.yaml#/components/securitySchemes/bearerAuth'
+
+  schemas:
+    VocabWordInput:
+      type: object
+      required: [en, vi]
+      properties:
+        en:
+          type: string
+          minLength: 1
+          maxLength: 160
+        vi:
+          type: string
+          minLength: 1
+          maxLength: 240
+        pos:
+          type: string
+        ipa:
+          type: string
+        synonyms:
+          type: string
+        clue:
+          type: string
+
+    VocabWordDto:
+      allOf:
+        - $ref: '#/components/schemas/VocabWordInput'
+        - type: object
+          required: [id, potId, batch, level]
+          properties:
+            id:
+              $ref: './common-schemas.yaml#/components/schemas/Uuid'
+            potId:
+              $ref: './common-schemas.yaml#/components/schemas/Uuid'
+            batch:
+              type: integer
+              minimum: 0
+            level:
+              type: integer
+              enum: [0, 3, 6]
+
+    VocabPotSummaryDto:
+      type: object
+      required: [id, title, plantDesign, total, bloomed, learnedSteps, best, reviewWins, nextWitherAt]
+      properties:
+        id:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        title:
+          type: string
+        plantDesign:
+          type: string
+          enum: [tulip-amber, tulip-coral, bluebell, lavender, cactus]
+        total:
+          type: integer
+        bloomed:
+          type: integer
+        learnedSteps:
+          type: integer
+        best:
+          type: integer
+        reviewWins:
+          type: integer
+        nextWitherAt:
+          type: [string, "null"]
+          format: date-time
+
+    VocabCourseSummaryDto:
+      type: object
+      required: [id, title, image, pots]
+      properties:
+        id:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        title:
+          type: string
+        image:
+          type: string
+          enum: [flower-bed, flower-shelf, seedling]
+        pots:
+          type: array
+          items:
+            $ref: '#/components/schemas/VocabPotSummaryDto'
+
+    VocabActivityDto:
+      type: object
+      required: [day, streak]
+      properties:
+        day:
+          $ref: './common-schemas.yaml#/components/schemas/IsoDate'
+        streak:
+          type: integer
+          minimum: 0
+        longestStreak:
+          type: integer
+          minimum: 0
+
+    VocabularyLibraryDto:
+      type: object
+      required: [courses]
+      properties:
+        courses:
+          type: array
+          items:
+            $ref: '#/components/schemas/VocabCourseSummaryDto'
+        activity:
+          oneOf:
+            - $ref: '#/components/schemas/VocabActivityDto'
+            - type: "null"

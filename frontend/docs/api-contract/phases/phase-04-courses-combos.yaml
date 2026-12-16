@@ -1,0 +1,343 @@
+openapi: 3.1.0
+info:
+  title: Phase 04 — Courses & Course Combos
+  version: 1.0.0
+  description: >
+    6 APIs quản trị Danh mục khóa học TOEIC và Combo khóa học theo thứ tự lộ trình
+    (#68–73 trong SYSTEM_API_OVERVIEW.md).
+    Bảng DB chính: courses, course_combos, course_combo_items.
+servers:
+  - url: /api/v1
+
+tags:
+  - name: AdminCourses
+  - name: AdminCourseCombos
+
+paths:
+  /staff/courses:
+    get:
+      tags: [AdminCourses]
+      operationId: listStaffCourses
+      summary: "#68 Xem danh sách quản trị các khóa học TOEIC"
+      security:
+        - bearerAuth: []
+      x-permission: "courses.view|classes.view|course-content.view|training.view|toeic_config.view"
+      x-scope: ALL
+      parameters:
+        - name: context
+          in: query
+          schema:
+            type: string
+            enum: [CLASS_CREATE, CURRICULUM]
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/CourseStatus'
+      responses:
+        '200':
+          description: Danh sách khóa học.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CourseRecord'
+    post:
+      tags: [AdminCourses]
+      operationId: createStaffCourse
+      summary: "#69 Tạo khóa học TOEIC mới"
+      security:
+        - bearerAuth: []
+      x-permission: courses.create
+      x-scope: ALL
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertCourseRequest'
+      responses:
+        '201':
+          description: Khóa học vừa tạo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourseRecord'
+        '400':
+          $ref: './common-schemas.yaml#/components/responses/BadRequest'
+        '409':
+          $ref: './common-schemas.yaml#/components/responses/Conflict'
+
+  /staff/courses/{id}:
+    put:
+      tags: [AdminCourses]
+      operationId: updateStaffCourse
+      summary: "#70 Cập nhật khóa học TOEIC"
+      security:
+        - bearerAuth: []
+      x-permission: courses.update
+      x-scope: ALL
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertCourseRequest'
+      responses:
+        '200':
+          description: Khóa học sau cập nhật.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourseRecord'
+        '404':
+          $ref: './common-schemas.yaml#/components/responses/NotFound'
+        '409':
+          $ref: './common-schemas.yaml#/components/responses/Conflict'
+
+  /staff/course-combos:
+    get:
+      tags: [AdminCourseCombos]
+      operationId: listCourseCombos
+      summary: "#71 Xem danh sách combo khóa học"
+      security:
+        - bearerAuth: []
+      x-permission: courses.view
+      x-scope: ALL
+      responses:
+        '200':
+          description: Danh sách combo khóa học kèm thứ tự lộ trình.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CourseComboRecord'
+    post:
+      tags: [AdminCourseCombos]
+      operationId: createCourseCombo
+      summary: "#72 Tạo combo khóa học mới (tối thiểu 2 khóa khác nhau theo thứ tự lộ trình)"
+      security:
+        - bearerAuth: []
+      x-permission: courses.create
+      x-scope: ALL
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertCourseComboRequest'
+      responses:
+        '201':
+          description: Combo khóa học vừa tạo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourseComboRecord'
+        '400':
+          $ref: './common-schemas.yaml#/components/responses/BadRequest'
+        '409':
+          $ref: './common-schemas.yaml#/components/responses/Conflict'
+
+  /staff/course-combos/{id}:
+    put:
+      tags: [AdminCourseCombos]
+      operationId: updateCourseCombo
+      summary: "#73 Chỉnh sửa combo khóa học"
+      security:
+        - bearerAuth: []
+      x-permission: courses.update
+      x-scope: ALL
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertCourseComboRequest'
+      responses:
+        '200':
+          description: Combo khóa học sau cập nhật.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourseComboRecord'
+        '404':
+          $ref: './common-schemas.yaml#/components/responses/NotFound'
+        '409':
+          $ref: './common-schemas.yaml#/components/responses/Conflict'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      $ref: './common-schemas.yaml#/components/securitySchemes/bearerAuth'
+
+  schemas:
+    CourseStatus:
+      type: string
+      enum: [DRAFT, ACTIVE, PAUSED, ARCHIVED]
+
+    CourseRecord:
+      type: object
+      required: [id, code, slug, name, sessionsCount, listedTuitionVnd, status, isFeatured, displayOrder, version]
+      properties:
+        id:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        code:
+          type: string
+        slug:
+          type: string
+        name:
+          type: string
+        scheduleTitle:
+          type: string
+        scheduleSubtitle:
+          type: string
+        targetScoreLabel:
+          type: string
+        minEntryScore:
+          type: [integer, "null"]
+          minimum: 0
+          maximum: 990
+        passingScore:
+          type: [integer, "null"]
+          minimum: 10
+          maximum: 990
+        levelLabel:
+          type: string
+        durationLabel:
+          type: string
+        sessionsCount:
+          type: integer
+          minimum: 1
+        listedTuitionVnd:
+          type: integer
+          minimum: 0
+        shortDescription:
+          type: string
+        description:
+          type: string
+        highlights:
+          type: array
+          items:
+            type: string
+        thumbnailUrl:
+          type: string
+        status:
+          $ref: '#/components/schemas/CourseStatus'
+        isFeatured:
+          type: boolean
+        displayOrder:
+          type: integer
+        version:
+          $ref: './common-schemas.yaml#/components/schemas/OptimisticVersion'
+
+    UpsertCourseRequest:
+      type: object
+      required: [code, slug, name, sessionsCount, listedTuitionVnd, status]
+      properties:
+        code:
+          type: string
+        slug:
+          type: string
+        name:
+          type: string
+        scheduleTitle:
+          type: string
+        scheduleSubtitle:
+          type: string
+        targetScoreLabel:
+          type: string
+        minEntryScore:
+          type: [integer, "null"]
+        passingScore:
+          type: [integer, "null"]
+        levelLabel:
+          type: string
+        durationLabel:
+          type: string
+        sessionsCount:
+          type: integer
+          minimum: 1
+        listedTuitionVnd:
+          type: integer
+          minimum: 0
+        shortDescription:
+          type: string
+        description:
+          type: string
+        highlights:
+          type: array
+          items:
+            type: string
+        thumbnailUrl:
+          type: string
+        status:
+          $ref: '#/components/schemas/CourseStatus'
+        isFeatured:
+          type: boolean
+          default: false
+        displayOrder:
+          type: integer
+          default: 1
+        version:
+          $ref: './common-schemas.yaml#/components/schemas/OptimisticVersion'
+
+    CourseComboRecord:
+      type: object
+      required: [id, code, name, courseIds, firstCourseId, priceVnd, status, version]
+      properties:
+        id:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        code:
+          type: string
+        name:
+          type: string
+        courseIds:
+          type: array
+          minItems: 2
+          uniqueItems: true
+          items:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        firstCourseId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        priceVnd:
+          type: integer
+          minimum: 0
+        status:
+          $ref: '#/components/schemas/CourseStatus'
+        version:
+          $ref: './common-schemas.yaml#/components/schemas/OptimisticVersion'
+
+    UpsertCourseComboRequest:
+      type: object
+      required: [name, courseIds, priceVnd, status]
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        courseIds:
+          type: array
+          minItems: 2
+          uniqueItems: true
+          items:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        priceVnd:
+          type: integer
+          minimum: 0
+        status:
+          $ref: '#/components/schemas/CourseStatus'
+        version:
+          $ref: './common-schemas.yaml#/components/schemas/OptimisticVersion'

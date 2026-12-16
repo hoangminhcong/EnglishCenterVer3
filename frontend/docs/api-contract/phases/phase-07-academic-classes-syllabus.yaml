@@ -1,0 +1,448 @@
+openapi: 3.1.0
+info:
+  title: Phase 07 — Academic Classes, Teacher Approval, Course Syllabi & Training Supervision
+  version: 1.0.0
+  description: >
+    9 APIs mở lớp, duyệt đơn nhận dạy Giảng viên (sinh lịch class_sessions), nội dung buổi học theo khóa
+    (không có cột BTVN số) và giám sát lớp đào tạo (#89–91, #108–113 trong SYSTEM_API_OVERVIEW.md).
+    Bảng DB chính: classes, schedule_slots, teacher_class_applications, course_syllabus_sessions, class_sessions.
+servers:
+  - url: /api/v1
+
+tags:
+  - name: TrainingSupervision
+  - name: AcademicClasses
+  - name: AcademicSyllabus
+
+paths:
+  /staff/training/classes:
+    get:
+      tags: [TrainingSupervision]
+      operationId: listTrainingSupervisionClasses
+      summary: "#89 Giám sát thực tế các lớp đang đào tạo (sĩ số, tiến độ buổi học, trạng thái)"
+      security:
+        - bearerAuth: []
+      x-permission: training.view
+      x-scope: ALL
+      parameters:
+        - name: branchId
+          in: query
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        - name: courseId
+          in: query
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        - name: studyMode
+          in: query
+          schema:
+            type: string
+            enum: [Offline, Online]
+        - name: status
+          in: query
+          schema:
+            type: string
+        - $ref: './common-schemas.yaml#/components/parameters/SearchQuery'
+      responses:
+        '200':
+          description: Danh sách lớp đào tạo.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/StaffClassItemDto'
+
+  /staff/training/public-schedules:
+    get:
+      tags: [TrainingSupervision]
+      operationId: listTrainingPublicSchedules
+      summary: "#90 Xem danh sách lịch khai giảng công khai đang mở tuyển sinh"
+      security:
+        - bearerAuth: []
+      x-permission: training.view
+      x-scope: ALL
+      responses:
+        '200':
+          description: Danh sách lịch khai giảng công khai.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: './phase-05-public-website.yaml#/components/schemas/PublicScheduleClassDto'
+
+  /staff/training/center-classes:
+    get:
+      tags: [TrainingSupervision]
+      operationId: listCenterOpenClasses
+      summary: "#91 Lấy danh sách lớp đào tạo đang mở kèm sĩ số/chỗ trống (Admin & Sale)"
+      security:
+        - bearerAuth: []
+      x-permission: "training.view|sales.courses.view"
+      x-scope: ALL
+      parameters:
+        - name: courseId
+          in: query
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        - name: branchId
+          in: query
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        - name: scheduleSlotId
+          in: query
+          schema:
+            type: string
+        - name: month
+          in: query
+          schema:
+            type: integer
+        - name: year
+          in: query
+          schema:
+            type: integer
+        - name: availableOnly
+          in: query
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: Danh sách lớp mở tuyển sinh.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/StaffClassItemDto'
+
+  /staff/academic/classes:
+    get:
+      tags: [AcademicClasses]
+      operationId: listAcademicClasses
+      summary: "#108 Xem danh sách lớp học (CLASSES) hoặc danh sách duyệt đơn Giảng viên (APPROVAL)"
+      security:
+        - bearerAuth: []
+      x-permission: classes.view
+      x-scope: ALL
+      parameters:
+        - name: tab
+          in: query
+          schema:
+            type: string
+            enum: [CLASSES, APPROVAL]
+            default: CLASSES
+        - name: month
+          in: query
+          schema:
+            type: integer
+        - name: year
+          in: query
+          schema:
+            type: integer
+        - name: branchId
+          in: query
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        - name: courseId
+          in: query
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        - name: scheduleSlotId
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Danh sách lớp học hoặc đơn nhận dạy chờ duyệt.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/StaffClassItemDto'
+    post:
+      tags: [AcademicClasses]
+      operationId: createAcademicClass
+      summary: "#109 Mở lớp học mới theo khóa học, cơ sở, ca học và ngày khai giảng"
+      security:
+        - bearerAuth: []
+      x-permission: classes.create
+      x-scope: ALL
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAcademicClassRequest'
+      responses:
+        '201':
+          description: Lớp học mới (chờ duyệt & mở đơn nhận dạy cho Giảng viên).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffClassItemDto'
+        '400':
+          $ref: './common-schemas.yaml#/components/responses/BadRequest'
+
+  /staff/academic/classes/{id}/approve:
+    post:
+      tags: [AcademicClasses]
+      operationId: approveAcademicClass
+      summary: "#110 Duyệt mở lớp, chọn đơn Giảng viên (applicationId) và sinh lịch buổi học (class_sessions)"
+      security:
+        - bearerAuth: []
+      x-permission: classes.update
+      x-scope: ALL
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version]
+              properties:
+                applicationId:
+                  type: [string, "null"]
+                  format: uuid
+                version:
+                  $ref: './common-schemas.yaml#/components/schemas/OptimisticVersion'
+      responses:
+        '200':
+          description: Lớp đã được duyệt, chốt giảng viên và sinh đầy đủ class_sessions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffClassItemDto'
+        '409':
+          $ref: './common-schemas.yaml#/components/responses/Conflict'
+
+  /staff/academic/course-syllabi:
+    get:
+      tags: [AcademicSyllabus]
+      operationId: listCourseSyllabusSessions
+      summary: "#111 Xem danh sách nội dung các buổi học của 1 khóa học"
+      security:
+        - bearerAuth: []
+      x-permission: course-content.view
+      x-scope: ALL
+      parameters:
+        - name: courseId
+          in: query
+          required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+      responses:
+        '200':
+          description: Danh sách buổi học theo thứ tự sessionNumber (không có cột BTVN số).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sessions]
+                properties:
+                  sessions:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SyllabusSessionDto'
+
+  /staff/academic/courses/{courseId}/sessions:
+    post:
+      tags: [AcademicSyllabus]
+      operationId: createCourseSyllabusSession
+      summary: "#112 Tạo buổi học mới trong khung đào tạo khóa học"
+      security:
+        - bearerAuth: []
+      x-permission: course-content.update
+      x-scope: ALL
+      parameters:
+        - name: courseId
+          in: path
+          required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertSyllabusSessionRequest'
+      responses:
+        '201':
+          description: Buổi học vừa tạo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyllabusSessionDto'
+        '400':
+          $ref: './common-schemas.yaml#/components/responses/BadRequest'
+        '409':
+          $ref: './common-schemas.yaml#/components/responses/Conflict'
+
+  /staff/academic/courses/{courseId}/sessions/{sessionId}:
+    patch:
+      tags: [AcademicSyllabus]
+      operationId: updateCourseSyllabusSession
+      summary: "#113 Cập nhật buổi học (sessionNumber, title, content)"
+      security:
+        - bearerAuth: []
+      x-permission: course-content.update
+      x-scope: ALL
+      parameters:
+        - name: courseId
+          in: path
+          required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpsertSyllabusSessionRequest'
+      responses:
+        '200':
+          description: Buổi học sau cập nhật.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyllabusSessionDto'
+        '404':
+          $ref: './common-schemas.yaml#/components/responses/NotFound'
+        '409':
+          $ref: './common-schemas.yaml#/components/responses/Conflict'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      $ref: './common-schemas.yaml#/components/securitySchemes/bearerAuth'
+
+  schemas:
+    StaffClassItemDto:
+      type: object
+      required: [id, classCode, courseId, courseName, branchId, branchName, scheduleSlotId, scheduleLabel, startDate, capacity, occupancy, approvalStatus, recruitmentStatus, teachingStatus, version]
+      properties:
+        id:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        classCode:
+          type: string
+        courseId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        courseName:
+          type: string
+        branchId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        branchName:
+          type: string
+        scheduleSlotId:
+          type: string
+        scheduleLabel:
+          type: string
+        studyMode:
+          type: string
+          enum: [Offline, Online]
+        roomLabel:
+          type: string
+        teacherId:
+          type: [string, "null"]
+          format: uuid
+        teacherName:
+          type: [string, "null"]
+        applicationId:
+          type: [string, "null"]
+          format: uuid
+        canApprove:
+          type: boolean
+        startDate:
+          $ref: './common-schemas.yaml#/components/schemas/IsoDate'
+        capacity:
+          type: integer
+        occupancy:
+          type: integer
+        completedSessions:
+          type: integer
+        totalSessions:
+          type: integer
+        attendanceRatePercent:
+          type: [number, "null"]
+        approvalStatus:
+          type: string
+          enum: [PENDING, APPROVED, REJECTED]
+        recruitmentStatus:
+          type: string
+          enum: [OPEN, CLOSED]
+        teachingStatus:
+          type: string
+          enum: [UPCOMING, TEACHING, COMPLETED]
+        version:
+          $ref: './common-schemas.yaml#/components/schemas/OptimisticVersion'
+
+    CreateAcademicClassRequest:
+      type: object
+      required: [courseId, branchId, scheduleId, startDate]
+      properties:
+        courseId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        branchId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        scheduleId:
+          type: string
+          description: Mã khung ca học chuẩn (VD 246-18, 357-20).
+        startDate:
+          $ref: './common-schemas.yaml#/components/schemas/IsoDate'
+        roomLabel:
+          type: string
+        capacity:
+          type: integer
+          minimum: 1
+          default: 18
+
+    SyllabusSessionDto:
+      type: object
+      required: [id, courseId, sessionNumber, title, content, version]
+      properties:
+        id:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        courseId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        sessionNumber:
+          type: integer
+          minimum: 1
+        title:
+          type: string
+        content:
+          type: string
+        activityType:
+          type: string
+          enum: [class, review, demo, mid, final]
+        version:
+          $ref: './common-schemas.yaml#/components/schemas/OptimisticVersion'
+
+    UpsertSyllabusSessionRequest:
+      type: object
+      required: [sessionNumber, title, content]
+      properties:
+        sessionNumber:
+          type: integer
+          minimum: 1
+        title:
+          type: string
+        content:
+          type: string
+        activityType:
+          type: string
+          enum: [class, review, demo, mid, final]
+          default: class
+        version:
+          $ref: './common-schemas.yaml#/components/schemas/OptimisticVersion'

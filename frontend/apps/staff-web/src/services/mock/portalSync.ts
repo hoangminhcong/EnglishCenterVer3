@@ -19,7 +19,8 @@ function publicValue(key: string) {
       const names = r.studentFullName.trim().split(/\s+/)
       const name = r.anonymizeName ? names.map((part, i) => i ? part[0] + '.' : part).join(' ') : r.studentFullName
       return { id: r.id, studentFullName: name, certificateImageUrl: r.certificateImageUrl,
-        examYear: r.examYear, totalScore: r.totalScore, status: 'published', shareQuote: r.shareQuote }
+        examYear: r.examYear, listeningScore: r.listeningScore, readingScore: r.readingScore,
+        totalScore: r.totalScore, status: 'published', shareQuote: r.shareQuote }
     })
   if (key === courses) return data.filter((r: { status: string }) => ['active', 'paused'].includes(r.status))
   if (key === DEMO_STUDENT_SUPERVISION_KEY) return data.filter((r: { status: string }) => r.status === 'suspended')
