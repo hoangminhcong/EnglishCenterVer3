@@ -1231,9 +1231,14 @@ button:disabled:not(.right, .wrong, .muted) {
   color: inherit;
 }
 .pot-art {
+  --pot-halo: #fff4d3;
   min-height: 151px;
-  background: radial-gradient(circle at 50% 51%, #fff4d3, transparent 61%), linear-gradient(#fbf6eb, #f1e5ce);
+  background: radial-gradient(circle at 50% 51%, var(--pot-halo), transparent 66%), linear-gradient(#fbf6eb, #f1e5ce);
 }
+.pot-art:has([data-plant="tulip-coral"]) { --pot-halo: #ffe9dc; }
+.pot-art:has([data-plant="bluebell"]) { --pot-halo: #d9f0ff; }
+.pot-art:has([data-plant="lavender"]) { --pot-halo: #eee0fc; }
+.pot-art:has([data-plant="cactus"]) { --pot-halo: #e5f3d5; }
 .pot-art .garden-art-badge { max-width: calc(100% - 38px); }
 .pot-card .plant { width: min(83%, 140px); height: 135px; translate: 0 4px; }
 .garden-water-drops {

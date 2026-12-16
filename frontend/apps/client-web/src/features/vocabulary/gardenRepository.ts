@@ -10,9 +10,12 @@ interface Entry {
   clue?: string
 }
 interface Word extends Required<Entry> { id: number; batch: number; level: number }
+const plantDesigns = ['tulip-amber', 'tulip-coral', 'bluebell', 'lavender', 'cactus'] as const
+type PlantDesign = typeof plantDesigns[number]
 interface Pot {
   id: number
   title: string
+  plantDesign?: PlantDesign
   words: Word[]
   best: number
   reviewWins: number
@@ -31,6 +34,10 @@ type Scope = 'course' | 'pot'
 
 function newPot(id: number, title: string): Pot {
   return { id, title, words: [], best: 0, reviewWins: 0, wins: [], nextWitherAt: null }
+}
+
+function designOf(pot: Pot): PlantDesign {
+  return pot.plantDesign ?? (pot.id % 2 === 0 ? 'tulip-amber' : 'tulip-coral')
 }
 
 const starterWords = [
@@ -66,7 +73,7 @@ function seedGarden(): Garden {
 }
 
 function summary(pot: Pot) {
-  return { id: pot.id, title: pot.title, total: pot.words.length, bloomed: pot.words.filter(w => w.level === 6).length,
+  return { id: pot.id, title: pot.title, plantDesign: designOf(pot), total: pot.words.length, bloomed: pot.words.filter(w => w.level === 6).length,
     learnedSteps: pot.words.reduce((total, word) => total + word.level, 0),
     best: pot.best, reviewWins: pot.reviewWins, nextWitherAt: pot.nextWitherAt }
 }
@@ -177,9 +184,13 @@ export function createGardenRepository(studentId: string) {
     async createPot(courseId: number, title: string, entries: Entry[]) {
       const words = await prepare(entries)
       return write(g => {
+        const course = courseById(g, courseId)
         const pot = newPot(g.nextId++, titleOf(title))
+        const previous = course.pots.at(-1)
+        const choices = previous ? plantDesigns.filter(design => design !== designOf(previous)) : plantDesigns
+        pot.plantDesign = choices[Math.floor(Math.random() * choices.length)]
         append(g, pot, words)
-        courseById(g, courseId).pots.push(pot)
+        course.pots.push(pot)
         return pot.id
       })
     },

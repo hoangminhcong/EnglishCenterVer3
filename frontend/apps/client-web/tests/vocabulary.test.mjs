@@ -32,6 +32,31 @@ test('garden covers alternate by position for new and saved gardens', async () =
   ])
 })
 
+test('new pots save a randomly drawn design while older pots keep their tulips', async (t) => {
+  const studentId = 'garden-plant-design'
+  const garden = createGardenRepository(studentId)
+  const [starter] = await garden.listCourses()
+  assert.deepEqual(starter.pots.map(pot => pot.plantDesign), ['tulip-amber', 'tulip-coral'])
+
+  const draws = [0.45, 0.6, 0.99]
+  t.mock.method(Math, 'random', () => draws.shift())
+  const courseId = await garden.createCourse('Vườn hoa')
+  const words = [{ en: 'flower', vi: 'hoa', pos: 'n', ipa: '/ˈflaʊər/' }]
+  const bluebell = await garden.createPot(courseId, 'Hoa chuông', words)
+  const lavender = await garden.createPot(courseId, 'Oải hương', words)
+  const cactus = await garden.createPot(courseId, 'Xương rồng', words)
+  assert.deepEqual((await garden.listCourses())[1].pots.map(pot => pot.plantDesign), ['bluebell', 'lavender', 'cactus'])
+
+  await garden.remove('pot', bluebell)
+  await garden.rename('pot', lavender, 'Nhánh oải hương')
+  const courses = await createGardenRepository(studentId).listCourses()
+  assert.deepEqual(courses[0].pots.map(pot => pot.plantDesign), ['tulip-amber', 'tulip-coral'])
+  assert.deepEqual(courses[1].pots.map(pot => [pot.id, pot.plantDesign]), [
+    [lavender, 'lavender'], [cactus, 'cactus'],
+  ])
+  assert.deepEqual(draws, [])
+})
+
 test('rounds persist per student and deleting the sample library does not reseed it', async () => {
   const first = createGardenRepository('garden-learner-a')
   const second = createGardenRepository('garden-learner-b')

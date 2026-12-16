@@ -53,7 +53,7 @@ export function PotCard({ pot, href, now, edit }) {
     <Link to={href} className="pot-link" aria-label={"Mở chậu " + pot.title}>
       <span className="garden-art pot-art">
         <span className="garden-art-badge" data-wilted={wilted || undefined}>{flowerLabels[stage]}</span>
-        <Plant level={stage} potId={pot.id}/>
+        <Plant level={stage} design={pot.plantDesign}/>
         {watering && <span className="garden-water-drops" aria-hidden="true">
           <Droplet size={16}/><Droplet size={13}/><Droplet size={15}/>
         </span>}

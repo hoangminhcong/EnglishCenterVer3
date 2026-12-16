@@ -22,7 +22,7 @@ export function GardenBanner({ account, library, course, pot, now }) {
         <img src={art + "flower-shelf.webp"} alt="" />
       </div>
       <div className="garden-avatar" aria-hidden="true">
-        {pot ? <Plant level={flowerStage(pot, now)} potId={pot.id} large /> :
+        {pot ? <Plant level={flowerStage(pot, now)} design={pot.plantDesign} large /> :
           <img src={art + (course?.image ?? "sunflower") + ".webp"} alt="" />}
       </div>
       <div className="garden-intro">
