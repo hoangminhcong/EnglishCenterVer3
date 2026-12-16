@@ -1,0 +1,17 @@
+spring:
+  application:
+    name: backend
+  profiles:
+    default: dev
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+
+server:
+  servlet:
+    context-path: /api/v1
+
+app:
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:}
