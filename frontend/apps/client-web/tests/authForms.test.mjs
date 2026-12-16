@@ -1,3 +1,4 @@
+import { authFixture } from './auth-api-fixture.mjs'
 import assert from 'node:assert/strict'
 import { after, afterEach, beforeEach, test } from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -22,7 +23,7 @@ queryClient.setDefaultOptions({ queries: { gcTime: Infinity, staleTime: 60_000, 
 const { RequireStudent } = await import('../src/app/router/RequireStudent.tsx')
 const { default: UserAccountDropdown } = await import('../src/features/auth/components/UserAccountDropdown.tsx')
 const { AuthPage } = await import('../src/features/auth/pages/AuthPage.tsx')
-const { authService, authSessionStore, sessionKey } = await import('../src/features/auth/services/authService.ts')
+const { authService, authSessionStore } = await import('../src/features/auth/services/authService.ts')
 const { demoStudentIdentity, DEMO_ENROLLMENTS_PREFIX } = await import('@english-center/contracts')
 const { consultationApi } = await import('../src/features/consultation/api/consultationApi.ts')
 const { runWorkflow, getStudentEnrollments } = await import('../../staff-web/src/services/mock/roleWorkflows/store.mjs')
@@ -30,7 +31,11 @@ const { runWorkflow, getStudentEnrollments } = await import('../../staff-web/src
 let root
 let router
 
+let api
+const originalFetch = globalThis.fetch
 beforeEach(() => {
+  api = authFixture()
+  globalThis.fetch = api.fetch
   browser.localStorage.clear()
   browser.sessionStorage.clear()
   document.body.innerHTML = '<div id="test-root"></div>'
@@ -40,7 +45,9 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount())
   router.dispose()
+  globalThis.fetch = api.fetch
   await authService.logout()
+  globalThis.fetch = originalFetch
   queryClient.clear()
 })
 
@@ -151,7 +158,7 @@ test('login sends current values and rememberMe once while a request is pending'
     identifier: 'latest', password: 'Latest123', rememberMe: false,
   })
   await act(async () => {
-    sessionStorage.setItem(sessionKey, demoStudentIdentity.id)
+    api.signIn(demoStudentIdentity.id)
     await authService.restoreSession()
     finishLogin({ outcome: 'SUCCESS' })
   })
@@ -176,25 +183,24 @@ test('registration displays validation errors and allows retry after a rejected 
   assert.equal(router.state.location.pathname, '/login')
 })
 
-test('staff credentials show the staff portal notice and clear the password', async (t) => {
-  const network = t.mock.method(globalThis, 'fetch', () => { throw new Error('Unexpected network request') })
+test('staff credentials show the staff portal notice and clear the password', async () => {
   await openForm('/login')
   await fill({ 'login-identifier': 'admin@ec.test', 'login-password': 'Staff123' })
   await submit('loginForm')
   assert.equal(router.state.location.pathname, '/login')
-  assert.equal(network.mock.callCount(), 0)
+  assert.deepEqual(api.calls, ['/api/v1/auth/login'])
   assert.match(document.body.textContent, /Mở cổng nhân sự để tiếp tục/)
   assert.equal(document.getElementById('login-password').value, '')
 })
 
-test('register, login, restore and logout use only the local demo session', async (t) => {
-  const network = t.mock.method(globalThis, 'fetch', () => { throw new Error('Unexpected network request') })
+test('register opens a session, login checks credentials and logout prevents restoration', async () => {
   await openForm('/register')
   await fill(registration)
   await submit('registerForm')
-  await waitFor(() => router.state.location.pathname === '/login')
-  assert.equal(document.getElementById('login-identifier').value, 'test.auth.form')
-  await fill({ 'login-password': 'Wrong123' })
+  await waitFor(() => router.state.location.pathname === '/test-online')
+  assert.equal(authSessionStore.getCurrentUser().username, 'test.auth.form')
+  await act(async () => { await authService.logout(); await router.navigate('/login') })
+  await fill({ 'login-identifier': 'test.auth.form', 'login-password': 'Wrong123' })
   await submit('loginForm')
   await waitFor(() => !document.querySelector('button[type="submit"]').disabled)
   assert.equal(router.state.location.pathname, '/login')
@@ -209,7 +215,8 @@ test('register, login, restore and logout use only the local demo session', asyn
   assert.equal(authSessionStore.getCurrentUser().id, id)
   await act(async () => { await authService.logout(); await authService.restoreSession() })
   assert.equal(authSessionStore.getCurrentUser(), null)
-  assert.equal(network.mock.callCount(), 0)
+  assert.ok(api.calls.includes('/api/v1/auth/logout'))
+  assert.equal(api.calls.at(-1), '/api/v1/auth/refresh')
 })
 
 test('consultation, account, confirmed registration and cancellation grant distinct access', async () => {
@@ -225,9 +232,6 @@ test('consultation, account, confirmed registration and cancellation grant disti
   await act(async () => document.querySelector('a[href="/register"]').click())
   await fill(registration)
   await submit('registerForm')
-  await waitFor(() => router.state.location.pathname === '/login')
-  await fill({ 'login-password': registration['reg-password'] })
-  await submit('loginForm')
   await waitFor(() => router.state.location.pathname === '/test-online/toeic-test-01-2026')
   assert.equal(router.state.location.search, '?part=1')
   const user = authSessionStore.getCurrentUser()

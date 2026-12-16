@@ -25,7 +25,7 @@ export interface AuthUser {
   portal: 'CLIENT'
   accountStatus: StaffAccountStatus
   avatarUrl?: string
-  createdAt: string
+  createdAt?: string
 }
 
 export interface LoginPayload {

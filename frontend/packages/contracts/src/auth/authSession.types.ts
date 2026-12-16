@@ -1,5 +1,6 @@
 import type { IsoDateTimeString } from '../common/api.types'
 import type {
+  AccountRole,
   AccountType,
   PermissionCode,
   PortalType,
@@ -29,6 +30,29 @@ export type EmployeeWorkStatus = (typeof EMPLOYEE_WORK_STATUSES)[number]
 
 export const ACCESS_SCOPE_TYPES = ['OWN', 'TEAM', 'BRANCH', 'ALL'] as const
 export type AccessScopeType = (typeof ACCESS_SCOPE_TYPES)[number]
+
+/** Phase 01 wire format shared by login, registration and token renewal. */
+export interface AuthSessionResponse {
+  accessToken: string
+  expiresInSeconds?: number
+  user: {
+    userId: string
+    studentId?: string | null
+    employeeId?: string | null
+    username: string
+    email: string
+    fullName: string
+    phone?: string
+    accountType: AccountType
+    portalType: PortalType
+    role: AccountRole
+    scopeType: AccessScopeType | 'CLIENT'
+    branchId?: string | null
+    permissions: readonly string[]
+    defaultLandingRoute: string
+    mustChangePassword: boolean
+  }
+}
 
 export interface PermissionScopeGrant {
   type: AccessScopeType
@@ -224,12 +248,36 @@ export interface ChangeOwnStaffPasswordRequestDto {
   confirmPassword: string
 }
 
+export interface StaffProfileDto {
+  userId: string
+  employeeId: string
+  employeeCode: string
+  username: string
+  email: string
+  fullName: string
+  phone: string
+  role: StaffRole
+  scopeType: AccessScopeType
+  branchId: string | null
+  branchName: string | null
+  departmentId: string | null
+  departmentName: string | null
+  jobTitle: string
+  permissions: readonly string[]
+  version: number
+  createdAt: IsoDateTimeString
+  lastLoginAt: IsoDateTimeString | null
+  defaultLandingRoute: string
+}
+
 export interface UpdateOwnStaffProfileRequestDto {
+  version?: number
   phone: string
 }
 
 export interface StaffOwnProfileBundleDto {
-  account: StaffUserAccountDto
+  version?: number
+  account: Pick<StaffUserAccountDto, 'id' | 'username' | 'email' | 'createdAt' | 'lastLoginAt'>
   employee: StaffEmployeeProfileDto
   session: AuthenticatedStaffSessionDto
 }

@@ -1,8 +1,10 @@
+import { authFixture } from './auth-api-fixture.mjs'
 import assert from 'node:assert/strict'
 import { statSync } from 'node:fs'
-import test, { afterEach } from 'node:test'
+import test, { afterEach, beforeEach } from 'node:test'
+import { createSessionRefresher } from '@english-center/api-client'
 import { demoStudentIdentity, DEMO_STUDENT_ACCOUNTS_KEY } from '@english-center/contracts'
-import { authService, authSessionStore, sessionKey } from '../src/features/auth/services/authService.ts'
+import { authService, authSessionStore } from '../src/features/auth/services/authService.ts'
 import { courseApi } from '../src/features/courses/api/courseApi.ts'
 import { studentPortalRepository } from '../src/features/student-portal/repositories/studentPortal.repository.ts'
 import { attemptApi } from '../src/features/test-online/api/attemptApi.ts'
@@ -10,23 +12,57 @@ import { historyApi } from '../src/features/test-online/api/historyApi.ts'
 import { ATTEMPTS_STORAGE_KEY, attemptStorageService } from '../src/features/test-online/services/attemptService.ts'
 import { testApi } from '../src/features/test-online/api/testApi.ts'
 
+const originalFetch = globalThis.fetch
+let api
+beforeEach(() => {
+  api = authFixture()
+  globalThis.fetch = api.fetch
+})
+
 async function signIn(id = demoStudentIdentity.id) {
-  sessionStorage.setItem(sessionKey, id)
+  api.signIn(id)
   await authService.restoreSession()
 }
 
+test('refresh shares concurrent requests within a portal and does not retry a rejected cookie', async (t) => {
+  const network = t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(url, 'https://api.example.org/api/v1/auth/refresh')
+    assert.equal(options.method, 'POST')
+    assert.equal(options.credentials, 'include')
+    assert.equal(options.headers.Authorization, undefined)
+    assert.equal(options.body, undefined)
+    const portal = options.headers['X-Portal']
+    if (portal === 'STAFF') return Response.json({ code: 'UNAUTHORIZED' }, { status: 401 })
+    assert.equal(portal, 'CLIENT')
+    return Response.json({ accessToken: 'test', user: { portalType: portal } })
+  })
+  const client = createSessionRefresher('https://api.example.org/api/v1/', 'CLIENT')
+  const staff = createSessionRefresher('https://api.example.org/api/v1/', 'STAFF')
+  const [first, second] = await Promise.all([client(), client()])
+  assert.equal(first, second)
+  assert.equal(first.user.portalType, 'CLIENT')
+  assert.equal(network.mock.callCount(), 1)
+  await assert.rejects(staff(), { status: 401 })
+  assert.equal(network.mock.callCount(), 2)
+  await client()
+  assert.equal(network.mock.callCount(), 3)
+})
+
 afterEach(async () => {
+  globalThis.fetch = api.fetch
   await authService.logout()
+  globalThis.fetch = originalFetch
   localStorage.clear()
 })
 
 test('sample courses are public and students can get published tests offline', async (t) => {
-  const network = t.mock.method(globalThis, 'fetch', () => { throw new Error('Unexpected network request') })
+  const network = t.mock.method(globalThis, 'fetch', api.fetch)
   assert.ok((await courseApi.getPublicCourses()).length > 0)
   await assert.rejects(testApi.getTests(), /đăng nhập/)
   await signIn()
   assert.ok((await testApi.getTests()).length > 0)
-  assert.equal(network.mock.callCount(), 0)
+  assert.equal(network.mock.callCount(), 1)
+  assert.deepEqual(api.calls, ['/api/v1/auth/refresh'])
 })
 
 test('Test 1 of 2026 plays one local track per question for the first 20 questions', async () => {

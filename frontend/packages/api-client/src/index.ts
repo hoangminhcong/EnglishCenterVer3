@@ -1,4 +1,6 @@
+export { createPortalAuth, isWrongPortal } from './auth/portalAuth'
 export type { AuthTokenProvider } from './auth/tokenProvider'
+export { createSessionRefresher } from './auth/refreshSession'
 export {
   createApiClient,
   type ApiClientConfig,

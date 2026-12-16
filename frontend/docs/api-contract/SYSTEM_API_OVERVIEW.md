@@ -1,7 +1,7 @@
 # TỔNG QUAN CHỨC NĂNG TOÀN BỘ HỆ THỐNG THEO API
 
 - **Base URL:** `/api/v1`
-- **Tổng số API đã kiểm kê theo giao diện thực tế:** **134 endpoints** (đối chiếu 100% với toàn bộ màn hình, nút bấm và luồng thao tác đang được mount trong `frontend/apps/client-web` và `frontend/apps/staff-web`).
+- **135 API** gồm 134 API theo các luồng giao diện và API #135 để gia hạn phiên trên `client-web` và `staff-web`.
 - **Mục tiêu tài liệu:** Cho phép duyệt tổng quan toàn bộ hệ thống theo đúng trục **Từ đối tượng nào → Đến đối tượng nào → Chức năng là gì**, chỉ giữ lại các API phục vụ đúng các chức năng/nút bấm đang tồn tại trên giao diện và bổ sung đầy đủ các API còn thiếu.
 
 ---
@@ -72,9 +72,9 @@ flowchart LR
 
 ---
 
-## 3. CHI TIẾT TOÀN BỘ 134 API THEO ĐỐI TƯỢNG & PHÂN HỆ
+## 3. CHI TIẾT TOÀN BỘ 135 API THEO ĐỐI TƯỢNG & PHÂN HỆ
 
-### Phần 1: Xác thực & Hồ sơ cá nhân — Auth (`10 APIs`)
+### Phần 1: Xác thực & Hồ sơ cá nhân — Auth (`11 APIs`)
 
 | STT | Method & Endpoint | Từ đối tượng (Quyền) | Đến đối tượng / Tác động | Chức năng cụ thể |
 | :---: | :--- | :--- | :--- | :--- |
@@ -88,6 +88,7 @@ flowchart LR
 | 8 | `POST /auth/first-login-password` | Nhân sự mới được cấp tài khoản (`public`) | Tài khoản nhân sự mới → kích hoạt phiên `STAFF` | Hoàn tất đổi mật khẩu bắt buộc trong lần đăng nhập đầu tiên trên `StaffLoginPage`. |
 | 9 | `POST /auth/forgot-password` | Khách / Học viên (`public`) | Chính người yêu cầu | Gửi yêu cầu quên mật khẩu trên `ForgotPasswordPage` và tạo token khôi phục. |
 | 10 | `POST /auth/reset-password` | Khách / Học viên (`public`) | Tài khoản tương ứng | Đặt lại mật khẩu mới bằng token khôi phục trên `ResetPasswordPage`. |
+| 135 | `POST /auth/refresh` | Học viên hoặc nhân sự có refresh cookie hợp lệ | Phiên hiện tại (`SELF`) | Gửi `X-Portal` và cookie HttpOnly. Nhận JWT mới, thông tin tài khoản và cookie thay thế. |
 
 ---
 
@@ -338,26 +339,27 @@ flowchart LR
 
 ## 4. TÓM TẮT SỐ LƯỢNG API & ĐIỂM CẦN LƯU Ý KHI TÍCH HỢP BACKEND
 
-### Thống kê phân bổ 134 API
+### Thống kê phân bổ 135 API
 
 | Phân hệ / Nhóm đối tượng | Số API | Ghi chú |
 | :--- | :---: | :--- |
-| 1. Xác thực & Hồ sơ cá nhân (Dùng chung) | 10 | Hợp nhất `client-web` & `staff-web` |
+| 1. Xác thực & Hồ sơ cá nhân (Dùng chung) | 11 | Hợp nhất `client-web` & `staff-web`, gồm gia hạn phiên |
 | 2. Khách vãng lai & Học viên (Public + Test Online) | 22 | 10 Public CMS/Catalog/Schedules + 12 Test Online |
 | 3. Học viên (`Student Portal` & Học từ vựng) | 17 | 3 Student Portal + 14 Học từ vựng cá nhân (Vườn Từ) |
 | 4. Admin (Tài khoản, CMS, Khóa học & Combo, Bảng quy đổi TOEIC, Đề thi & Media, Báo cáo) | 44 | Đã bỏ Tuyển dụng, Tài liệu, Học phí riêng, Khung thang điểm & Mốc TOEIC |
 | 5. Sale (`Sales CRM`) | 14 | Khách hàng, nhận Lead Web, lớp mở, xem trước & đăng ký khóa/combo |
 | 6. Giáo vụ (`Academic`) | 13 | Lớp & duyệt GV, khung buổi học, học viên, hàng đợi xếp lớp, cam kết, bảo lưu |
 | 7. Giảng viên (`Teacher`) | 14 | Dashboard, lịch & nhận lớp, kế hoạch dạy, điểm danh, giao/sửa/chấm bài tập, bảng điểm 8 phần |
-| **Tổng cộng** | **134** | **Khớp 100% toàn bộ màn hình & nút bấm đang mount trong `frontend/apps`** |
+| **Tổng cộng** | **135** | 134 API theo giao diện và 1 API gia hạn phiên |
 
 ### Điểm cần lưu ý khi nối Backend thật
 
-1. **Hiện trạng `client-web` và `staff-web` đang chạy dữ liệu mock cục bộ (`localStorage`):**
+1. **Hiện trạng tích hợp của hai portal**
+   - Phase 01 dùng HTTP cho cả 11 API xác thực và hồ sơ. Xem [cấu hình backend](../../../backend/docs/SECURITY.md). Các chức năng dưới đây vẫn dùng dữ liệu mẫu cục bộ.
    - Các trang `Sales`, `Academic`, `Teacher` đã định nghĩa sẵn đúng verb + path qua `localWorkflow` (`roleWorkflows/*.mjs`); khi nối backend thật chỉ cần trỏ adapter sang HTTP client gọi đúng các endpoint trên.
    - Các trang `Admin`, `client-web` (bao gồm `Vocabulary` ở `gardenRepository.ts`) và `Combo khóa học` (`CoursesPage.tsx`) đang đọc/ghi trực tiếp `localStorage` và cần nối vào các endpoint tương ứng trong tài liệu này (bao gồm `POST /staff/media/upload` thay cho base64 dataURL).
 2. **Các màn hình / code cũ chưa mount (đã loại khỏi danh sách API):**
    - `client-web`: `/student/tuition`, `/student/learning-plan`, `/student/schedule`, `/student/profile` chưa gắn vào thanh điều hướng; `CareersPage`, `articles`, `learning-materials` chưa mount trong router.
    - `staff-web`: `accounting`, `tuition`, `JobsPage`, `MaterialsPage` và các trang chi tiết cũ của `Sales`/`Academic`/`Teacher` đã bị gỡ khỏi router/sidebar.
 3. **Bước tiếp theo:**
-   - Sinh lại file OpenAPI 3.1 (`packages/contracts/openapi/openapi.yaml`) theo đúng **134 endpoints** này làm hợp đồng duy nhất cho backend.
+   - Khi tổng hợp OpenAPI 3.1, giữ đủ 135 endpoint từ [13 phase](phases).

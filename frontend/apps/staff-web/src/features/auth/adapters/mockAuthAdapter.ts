@@ -325,7 +325,7 @@ export const mockAuthAdapter: AuthRepository = {
     }
 
     return {
-      account: { ...account, accountType: 'STAFF' },
+      account,
       employee,
       session,
     }

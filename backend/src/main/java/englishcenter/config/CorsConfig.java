@@ -21,7 +21,7 @@ class CorsConfig {
         policy.setAllowedOrigins(allowedOrigins);
         policy.setAllowCredentials(true);
         policy.setAllowedMethods(List.of("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        policy.setAllowedHeaders(List.of("Authorization", "Content-Type", "Idempotency-Key", "Accept"));
+        policy.setAllowedHeaders(List.of("Authorization", "Content-Type", "Idempotency-Key", "Accept", "X-Portal"));
         policy.validateAllowCredentials();
 
         var source = new UrlBasedCorsConfigurationSource();

@@ -85,7 +85,7 @@ export function StaffProfilePage() {
   }
 
   const updateProfileMutation = useMutation({
-    mutationFn: (phoneValue: string) => updateOwnProfile({ phone: phoneValue }),
+    mutationFn: (phoneValue: string) => updateOwnProfile({ phone: phoneValue, version: bundle?.version }),
     onSuccess: (updatedBundle) => {
       setEditedPhone(null)
       setProfileError(null)

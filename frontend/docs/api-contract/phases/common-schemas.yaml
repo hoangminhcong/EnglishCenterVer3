@@ -16,6 +16,7 @@ components:
       bearerFormat: JWT
       description: >
         JWT Access Token ngắn hạn cấp bởi POST /auth/login (kèm HttpOnly Refresh Cookie).
+        POST /auth/refresh nhận cookie và X-Portal để cấp lại JWT khi hết hạn.
         Backend xác thực tài khoản chưa bị LOCKED/DEACTIVATED và kiểm tra RBAC theo x-permission & x-scope.
 
   parameters:

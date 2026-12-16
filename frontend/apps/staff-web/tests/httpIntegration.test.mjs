@@ -2,16 +2,54 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { testAuthoringApi } from '../src/features/learning/api/testAuthoringApi.ts'
 import { coursesApi } from '../src/features/courses/api/coursesApi.ts'
+import { mockAuthAdapter } from '../src/features/auth/adapters/mockAuthAdapter.ts'
 import { authService } from '../src/features/auth/services/authService.ts'
 import { readStaffIdentityStore, writeStaffIdentityStore } from '../src/features/auth/mocks/staffIdentityMockStore.ts'
 import { isPermittedStaffRoute } from '../src/services/permissions/permissions.config.ts'
 import { runWorkflow } from '../src/services/mock/roleWorkflows/store.mjs'
 import { seed } from '../src/services/mock/roleWorkflows/seed.mjs'
 
+test('staff authenticates over HTTP, refreshes once on 401 and submits the displayed version', async (t) => {
+  const calls = []
+  const user = { portalType: 'STAFF', userId: 'u1', employeeId: 'e1', username: 'teacher',
+    role: 'TEACHER', scopeType: 'OWN', permissions: ['grades.view'], fullName: 'Anh' }
+  let renewed = false
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    const route = new URL(url).pathname
+    calls.push(route)
+    assert.equal(options.credentials, 'include')
+    if (route === '/api/v1/auth/login') {
+      assert.equal(JSON.parse(options.body).portal, 'STAFF')
+      return Response.json({ user, accessToken: 'initial' })
+    }
+    if (route === '/api/v1/auth/refresh' || route === '/api/v1/auth/logout') {
+      assert.equal(options.headers['X-Portal'], 'STAFF')
+      assert.equal(options.headers.Authorization, undefined)
+      renewed = true
+      return Response.json({ user, accessToken: 'renewed' })
+    }
+    assert.equal(route, '/api/v1/auth/me/profile')
+    if (!renewed) return Response.json({ code: 'UNAUTHORIZED' }, { status: 401 })
+    assert.equal(options.headers.Authorization, 'Bearer renewed')
+    const changes = JSON.parse(options.body ?? '{}')
+    if (options.method === 'PATCH') assert.deepEqual(changes, { version: 4, phone: '0901234567' })
+    return Response.json({ ...user, ...changes, version: options.method === 'PATCH' ? 5 : 4 })
+  })
+  const result = await authService.login({ identifier: 'teacher', password: 'test' })
+  assert.equal(result.session.employee.id, 'e1')
+  assert.equal(result.session.scopes['grades.view'].type, 'OWN')
+  const profile = await authService.getMyProfileBundle()
+  const updated = await authService.updateOwnProfile({ phone: '0901234567', version: profile.version })
+  assert.equal(updated.version, 5)
+  await authService.logout()
+  assert.equal(calls.filter(p => p.endsWith('/refresh')).length, 1)
+  assert.equal(calls.at(-1), '/api/v1/auth/logout')
+})
+
 test('staff can browse sample courses and restore an empty session offline', async (t) => {
   const network = t.mock.method(globalThis, 'fetch', () => { throw new Error('Unexpected network request') })
   assert.ok((await coursesApi.listCourses()).length > 0)
-  assert.equal(await authService.getCurrentSession(), null)
+  assert.equal(await mockAuthAdapter.getCurrentUser(), null)
   assert.equal(network.mock.callCount(), 0)
 })
 
@@ -29,7 +67,7 @@ test('two exams with the same name get separate URLs and full TOEIC defaults', a
 
 test('tuvan can sign in and resume sales on a browser that stored only students', async (t) => {
   t.after(async () => {
-    await authService.logout()
+    await mockAuthAdapter.logout()
     localStorage.clear()
   })
   const identity = readStaffIdentityStore()
@@ -47,9 +85,9 @@ test('tuvan can sign in and resume sales on a browser that stored only students'
   db.enrollments = db.enrollments.map(({ leadId, ownerId: _owner, ...e }) => ({ ...e, studentId: leadId }))
   localStorage.setItem('ec_role_workflows_v1', JSON.stringify(db))
 
-  const result = await authService.login({ identifier: 'tuvan', password: 'Staff@2026', rememberMe: false })
+  const result = await mockAuthAdapter.login({ identifier: 'tuvan', password: 'Staff@2026', rememberMe: false })
   assert.equal(result.outcome, 'AUTHENTICATED')
-  const session = await authService.getCurrentSession()
+  const session = await mockAuthAdapter.getCurrentUser()
   assert.equal(session.role, 'SALES')
   assert.equal(session.defaultLandingRoute, '/sales/dashboard')
   for (const path of ['/sales/dashboard', '/sales/courses', '/sales/registrations/new', '/sales/registrations']) {

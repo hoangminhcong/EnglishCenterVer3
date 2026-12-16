@@ -1,5 +1,4 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { DEMO_STUDENT_SUPERVISION_KEY } from '@english-center/contracts'
 import { authService, sessionKey } from '@/features/auth/services/authService'
 
 export function AppProviders({ children }: { children: ReactNode }) {
@@ -12,7 +11,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
     }
     void restore()
     const onStorage = (event: StorageEvent) => {
-      if (!event.key || event.key === sessionKey || event.key === DEMO_STUDENT_SUPERVISION_KEY) void restore()
+      if (!event.key || event.key === sessionKey) void restore()
     }
     window.addEventListener('storage', onStorage)
     window.addEventListener('focus', restore)

@@ -27,6 +27,8 @@ export function ForgotPasswordPage() {
     try {
       const response = await authService.requestPasswordReset({ email });
       setConfirmationMessage(response.message);
+    } catch (error) {
+      setEmailError(error instanceof Error ? error.message : 'Chưa thể gửi yêu cầu. Vui lòng thử lại.');
     } finally {
       setIsSubmitting(false);
     }

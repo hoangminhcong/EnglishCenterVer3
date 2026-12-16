@@ -5,7 +5,7 @@ import { Loader2 } from 'lucide-react'
 import { usePageTitle } from '@/hooks/usePageTitle'
 import { sanitizeClientInternalPath } from '@/services/portal/portalResolver'
 import AuthFormField from '../components/AuthFormField'
-import { authService, authValidators } from '../services/authService'
+import { authService, authSessionStore, authValidators } from '../services/authService'
 import { useStudentCourseAccess } from '@/features/student-portal/hooks/useStudentPortal'
 import { FormLogin } from '../components/FormLogin'
 import { validationConfig } from '../services/validationConfig'
@@ -115,7 +115,7 @@ export function AuthPage({ defaultTab = 'login' }: AuthPageProps) {
             setRegisterError(response.message)
             return
           }
-          // Chuẩn bị form đăng nhập và chuyển trang kèm thông báo thành công.
+          if (authSessionStore.getCurrentUser()) return
           setRegPassword('')
           setRegConfirmPassword('')
           navigate('/login', {

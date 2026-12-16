@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
   title: Phase 01 — Authentication & Personal Profile
-  version: 1.0.0
+  version: 1.1.0
   description: >
-    10 APIs xác thực hợp nhất cho client-web & staff-web (#1–10 trong SYSTEM_API_OVERVIEW.md).
+    11 API xác thực hợp nhất cho client-web và staff-web (#1–10 và #135 trong SYSTEM_API_OVERVIEW.md).
     Bảng DB chính: user_accounts, roles, permissions, role_permissions, user_role_assignments,
     employee_profiles, student_profiles, auth_sessions, password_reset_tokens, account_audit_logs.
 servers:
@@ -29,7 +29,12 @@ paths:
               $ref: '#/components/schemas/LoginRequest'
       responses:
         '200':
-          description: Đăng nhập thành công hoặc yêu cầu đổi mật khẩu lần đầu (mustChangePassword=true).
+          description: >
+            Đăng nhập thành công hoặc yêu cầu đổi mật khẩu lần đầu. Khi mustChangePassword=true,
+            accessToken là chuỗi rỗng, expiresInSeconds bằng 0 và không có phiên mới.
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/RefreshCookie'
           content:
             application/json:
               schema:
@@ -57,6 +62,9 @@ paths:
       responses:
         '201':
           description: Tạo tài khoản học viên và hồ sơ student_profiles thành công.
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/RefreshCookie'
           content:
             application/json:
               schema:
@@ -92,13 +100,27 @@ paths:
       summary: "#4 Đăng xuất và thu hồi phiên (auth_sessions)"
       x-permission: public
       x-scope: SELF
+      description: Thu hồi phiên theo cookie của portal đã chọn và xóa cookie. Có thể gọi lại khi đã đăng xuất.
+      parameters:
+        - name: X-Portal
+          in: header
+          required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/PortalType'
       responses:
         '200':
           description: Đã thu hồi phiên đăng nhập.
+          headers:
+            Set-Cookie:
+              description: Xóa cookie tương ứng với portal bằng Max-Age=0.
+              schema:
+                type: string
           content:
             application/json:
               schema:
                 $ref: './common-schemas.yaml#/components/schemas/MessageResponse'
+        '403':
+          $ref: './common-schemas.yaml#/components/responses/Forbidden'
 
   /auth/me/profile:
     get:
@@ -145,6 +167,8 @@ paths:
           $ref: './common-schemas.yaml#/components/responses/BadRequest'
         '401':
           $ref: './common-schemas.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './common-schemas.yaml#/components/responses/Forbidden'
         '409':
           $ref: './common-schemas.yaml#/components/responses/Conflict'
 
@@ -191,6 +215,9 @@ paths:
       responses:
         '200':
           description: Đổi mật khẩu lần đầu thành công và kích hoạt phiên STAFF.
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/RefreshCookie'
           content:
             application/json:
               schema:
@@ -227,6 +254,12 @@ paths:
                 $ref: './common-schemas.yaml#/components/schemas/MessageResponse'
         '400':
           $ref: './common-schemas.yaml#/components/responses/BadRequest'
+        '503':
+          description: Dịch vụ gửi email chưa sẵn sàng.
+          content:
+            application/json:
+              schema:
+                $ref: './common-schemas.yaml#/components/schemas/ErrorResponse'
 
   /auth/reset-password:
     post:
@@ -259,8 +292,65 @@ paths:
         '400':
           $ref: './common-schemas.yaml#/components/responses/BadRequest'
 
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      operationId: authRefresh
+      summary: "#135 Gia hạn phiên bằng refresh cookie"
+      description: >
+        Gửi cookie HttpOnly tương ứng với X-Portal, không cần access token hoặc body.
+        Trình duyệt gửi credentials include. Mỗi lần thành công thay refresh token
+        dùng một lần và giữ nguyên hạn cuối của phiên trong auth_sessions.
+        Không tự thử lại khi nhận 401. Các yêu cầu đồng thời nên dùng chung một lần gia hạn.
+      x-permission: authenticated
+      x-scope: SELF
+      security:
+        - clientRefreshCookie: []
+        - staffRefreshCookie: []
+      parameters:
+        - name: X-Portal
+          in: header
+          required: true
+          description: CLIENT dùng ec_refresh_client, STAFF dùng ec_refresh_staff.
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/PortalType'
+      responses:
+        '200':
+          description: JWT mới và thông tin người dùng theo quyền hiện tại.
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/RefreshCookie'
+            Cache-Control:
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSessionResponse'
+        '401':
+          $ref: './common-schemas.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './common-schemas.yaml#/components/responses/Forbidden'
+
 components:
+  headers:
+    RefreshCookie:
+      description: >
+        Khi kích hoạt hoặc gia hạn phiên, đặt cookie ec_refresh_client hoặc ec_refresh_staff
+        theo portal. HttpOnly, SameSite=Strict, Path=/api/v1/auth, Secure trên production.
+        Không cấp cookie trong bước yêu cầu đổi mật khẩu lần đầu.
+      schema:
+        type: string
   securitySchemes:
+    clientRefreshCookie:
+      type: apiKey
+      in: cookie
+      name: ec_refresh_client
+    staffRefreshCookie:
+      type: apiKey
+      in: cookie
+      name: ec_refresh_staff
     bearerAuth:
       $ref: './common-schemas.yaml#/components/securitySchemes/bearerAuth'
 
@@ -279,6 +369,7 @@ components:
         rememberMe:
           type: boolean
           default: false
+          description: Ghi nhớ 7 ngày khi chọn, mặc định cookie phiên trình duyệt với hạn tối đa 24 giờ.
 
     RegisterStudentRequest:
       type: object
@@ -401,6 +492,13 @@ components:
           type: [string, "null"]
         jobTitle:
           type: string
+        defaultLandingRoute:
+          type: string
+        createdAt:
+          $ref: './common-schemas.yaml#/components/schemas/IsoDateTime'
+        lastLoginAt:
+          type: [string, "null"]
+          format: date-time
         permissions:
           type: array
           items:

@@ -1,6 +1,6 @@
 # English Center V3 — PostgreSQL Database & Migrations
 
-Thư mục này chứa toàn bộ lệnh SQL khởi tạo cơ sở dữ liệu **PostgreSQL** chuẩn hóa theo đúng **134 endpoints** trong [SYSTEM_API_OVERVIEW.md](../frontend/docs/api-contract/SYSTEM_API_OVERVIEW.md) và các hợp đồng dữ liệu thực tế của `client-web` & `staff-web`.
+Thư mục này chứa các lệnh SQL khởi tạo cơ sở dữ liệu **PostgreSQL** cho **135 API** trong [SYSTEM_API_OVERVIEW.md](../frontend/docs/api-contract/SYSTEM_API_OVERVIEW.md) và các hợp đồng dữ liệu của `client-web` và `staff-web`.
 
 > Đã loại bỏ hoàn toàn các phân hệ không còn dùng (Study Zone, Kế toán/Học phí riêng, Tuyển dụng, Khung thang điểm & Mốc TOEIC, cột BTVN số trong khung buổi học) và bổ sung đầy đủ các tính năng mới (Vườn Từ 14 API, điểm Listening/Reading tự tính ở Vinh danh học viên, BTVN Rich-HTML giao toàn lớp, bảng quy đổi TOEIC 0–100 câu đúng).
 
@@ -31,7 +31,9 @@ database/
 
 ## 2. Cách chạy khởi tạo Database (PostgreSQL 15+)
 
-### Cách 1: Chạy bằng script PowerShell (khuyên dùng)
+Với backend hiện tại, dùng [Flyway trên PostgreSQL local](../backend/docs/DATABASE.md). Hai cách dưới đây dành cho môi trường cũ. Không dùng chung các cách này với Flyway trên cùng database vì lịch sử migration được theo dõi riêng.
+
+### Cách 1: Chạy bằng script PowerShell
 ```powershell
 # 1. Tạo database mới (nếu chưa có)
 createdb -U postgres english_center_v3
@@ -51,12 +53,12 @@ psql "postgresql://postgres:postgres@localhost:5432/english_center_v3" -v ON_ERR
 
 ---
 
-## 3. Đối chiếu 56 bảng với 134 API
+## 3. Đối chiếu 56 bảng với 135 API
 
 | File Migration | Các bảng tạo mới | Phục vụ nhóm API |
 | :--- | :--- | :--- |
 | `001` | `_migrations` | Quản lý phiên bản migration |
-| `002` | `branches`, `departments`, `roles`, `permissions`, `role_permissions`, `user_accounts`, `user_role_assignments`, `employee_profiles`, `student_profiles`, `auth_sessions`, `password_reset_tokens`, `account_audit_logs` | Auth (#1–10), Public Branches (#12), Admin Accounts & Roles (#50–56), Admin Branches (#57–59) |
+| `002` | `branches`, `departments`, `roles`, `permissions`, `role_permissions`, `user_accounts`, `user_role_assignments`, `employee_profiles`, `student_profiles`, `auth_sessions`, `password_reset_tokens`, `account_audit_logs` | Auth (#1–10, #135), Public Branches (#12), Admin Accounts & Roles (#50–56), Admin Branches (#57–59) |
 | `003` | `media_assets`, `center_info`, `news_posts`, `student_achievements` | Public CMS (#11, #17–19), Admin CMS (#60–67), Media Upload (#88) |
 | `004` | `courses`, `course_combos`, `course_combo_items`, `course_syllabus_sessions` | Public Courses (#13–14), Admin Courses & Combos (#68–73), Sale Options (#101), Academic Syllabus (#111–113) |
 | `005` | `schedule_slots`, `classes`, `teacher_class_applications`, `class_sessions` | Public Schedules (#15–16), Admin Training (#89–91), Academic Classes (#108–110), Teacher Schedule/Plans (#121–125) |

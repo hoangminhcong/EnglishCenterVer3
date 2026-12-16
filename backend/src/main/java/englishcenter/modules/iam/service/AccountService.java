@@ -1,0 +1,150 @@
+package englishcenter.modules.iam.service;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.util.UUID;
+
+import englishcenter.common.exception.ApiException;
+import englishcenter.infrastructure.mail.ResetMail;
+import englishcenter.modules.iam.dto.AuthRequests.*;
+import englishcenter.modules.iam.dto.AuthUserSession;
+import englishcenter.modules.iam.dto.RegisterStudentRequest;
+import englishcenter.modules.iam.dto.StaffProfileDto;
+import englishcenter.modules.iam.repository.AccountRepository;
+import englishcenter.modules.iam.repository.AuthSessionRepository;
+import englishcenter.modules.iam.service.RefreshSessionService.Renewal;
+import englishcenter.security.authentication.SessionPrincipal;
+import englishcenter.security.authentication.TokenSecrets;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import static englishcenter.common.normalization.ContactNormalizer.identifierKey;
+import static org.springframework.http.HttpStatus.*;
+
+@Service
+public class AccountService {
+    private final AccountRepository accounts;
+    private final AuthSessionRepository sessions;
+    private final RefreshSessionService refresh;
+    private final PasswordEncoder encoder;
+    private final Clock clock;
+    private final ResetMail mail;
+    private final ApplicationEventPublisher events;
+    private final String dummyHash;
+
+    public AccountService(AccountRepository accounts, AuthSessionRepository sessions, RefreshSessionService refresh,
+                          PasswordEncoder encoder, Clock clock, ResetMail mail, ApplicationEventPublisher events) {
+        this.accounts = accounts;
+        this.sessions = sessions;
+        this.refresh = refresh;
+        this.encoder = encoder;
+        this.clock = clock;
+        this.mail = mail;
+        this.events = events;
+        this.dummyHash = encoder.encode(TokenSecrets.generate());
+    }
+
+    @Transactional
+    public Renewal login(Login input, String agent) {
+        var account = verify(input.identifier(), input.password());
+        if (input.portal() != null && !input.portal().equals(account.portal())) {
+            throw new ApiException(FORBIDDEN, "PORTAL_MISMATCH", "STAFF".equals(account.portal())
+                    ? "Vui lòng đăng nhập tại Cổng Nhân sự." : "Vui lòng đăng nhập tại Cổng Học viên.");
+        }
+        var user = sessions.user(account.id(), account.portal()).orElseThrow(AccountService::unavailable);
+        return refresh.start(user, Boolean.TRUE.equals(input.rememberMe()), agent);
+    }
+
+    @Transactional
+    public Renewal register(RegisterStudentRequest input, String agent) {
+        String email = identifierKey(input.email());
+        if (accounts.identifierExists(identifierKey(input.username()), email)) {
+            throw new ApiException(CONFLICT, "Tên đăng nhập hoặc email đã được sử dụng.");
+        }
+        UUID id = accounts.register(input, email, encoder.encode(input.password()));
+        var user = sessions.activeUser(id, "CLIENT").orElseThrow(() ->
+                new ApiException(SERVICE_UNAVAILABLE, "Chưa cấu hình vai trò học viên."));
+        return refresh.start(user, false, agent);
+    }
+
+    @Transactional
+    public Renewal firstPassword(FirstPassword input, String agent) {
+        var account = verify(input.identifier(), input.temporaryPassword());
+        if (!account.firstLogin() || !"STAFF".equals(account.portal())) {
+            throw new ApiException(BAD_REQUEST, "Tài khoản không cần đổi mật khẩu lần đầu.");
+        }
+        replacePassword(account.id(), input.newPassword(), account.hash(), true, null);
+        return refresh.start(sessions.activeUser(account.id(), "STAFF").orElseThrow(AccountService::unavailable),
+                false, agent);
+    }
+
+    @Transactional
+    public void changePassword(SessionPrincipal current, ChangePassword input) {
+        UUID id = current.user().userId();
+        String hash = accounts.currentHash(id);
+        if (!encoder.matches(input.currentPassword(), hash)) {
+            throw new ApiException(BAD_REQUEST, "Mật khẩu hiện tại chưa đúng.");
+        }
+        replacePassword(id, input.newPassword(), hash, false, current.sessionId());
+    }
+
+    @Transactional
+    public void forgot(ForgotPassword input) {
+        mail.requireConfigured();
+        String email = identifierKey(input.email());
+        accounts.resetAccount(email).ifPresent(id -> {
+            String token = TokenSecrets.generate();
+            accounts.createReset(id, TokenSecrets.hash(token), clock.instant().plus(Duration.ofMinutes(15)));
+            events.publishEvent(new ResetMail.Requested(email, token));
+        });
+    }
+
+    @Transactional
+    public void reset(ResetPassword input) {
+        UUID id = accounts.consumeReset(TokenSecrets.hash(input.token()), clock.instant())
+                .orElseThrow(() -> new ApiException(BAD_REQUEST, "Liên kết đặt lại mật khẩu không còn hiệu lực."));
+        replacePassword(id, input.newPassword(), accounts.currentHash(id), false, null);
+    }
+
+    public StaffProfileDto profile(AuthUserSession user) {
+        return accounts.profile(user);
+    }
+
+    @Transactional
+    public StaffProfileDto update(AuthUserSession user, UpdateProfile input) {
+        String fullName = input.fullName() == null ? null : input.fullName().strip();
+        if ((fullName == null && input.phone() == null)
+                || (fullName != null && fullName.codePointCount(0, fullName.length()) < 2)) {
+            throw new ApiException(BAD_REQUEST, "Kiểm tra họ tên và thông tin cần cập nhật.");
+        }
+        if (!accounts.update(user.userId(), input.version(), fullName,
+                input.phone() == null ? null : input.phone().strip())) {
+            throw new ApiException(CONFLICT, "Hồ sơ đã thay đổi. Vui lòng tải lại trang.");
+        }
+        return accounts.profile(user);
+    }
+
+    private AccountRepository.Account verify(String identifier, String password) {
+        var account = accounts.login(identifierKey(identifier));
+        if (!encoder.matches(password, account.map(AccountRepository.Account::hash).orElse(dummyHash))
+                || account.isEmpty()) {
+            throw new ApiException(UNAUTHORIZED, "Tên đăng nhập hoặc mật khẩu chưa đúng.");
+        }
+        if (!"ACTIVE".equals(account.get().status())) throw unavailable();
+        return account.get();
+    }
+
+    private void replacePassword(UUID id, String password, String previousHash, boolean first, UUID keep) {
+        if (encoder.matches(password, previousHash)) {
+            throw new ApiException(BAD_REQUEST, "Mật khẩu mới phải khác mật khẩu hiện tại.");
+        }
+        accounts.password(id, encoder.encode(password), first);
+        sessions.revokeOthers(id, keep);
+    }
+
+    private static ApiException unavailable() {
+        return new ApiException(FORBIDDEN, "Tài khoản không thể truy cập. Vui lòng liên hệ trung tâm.");
+    }
+}

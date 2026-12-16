@@ -18,6 +18,7 @@ import {
 import { projectSessionToStaffUser } from '@/types/rbac.types'
 import { StaffAuthContext } from '@/features/auth/context/staffAuthContextInstance'
 import {
+  STAFF_AUTH_EXPIRED,
   STAFF_AUTH_SYNC_EVENT,
   authService,
 } from '@/features/auth/services/authService'
@@ -64,10 +65,13 @@ export function StaffAuthProvider({ children }: { children: ReactNode }) {
       }).catch((error: Error) => { if (active) setSessionError(error.message) })
     }
 
+    const expired = () => applySession(null)
+    window.addEventListener(STAFF_AUTH_EXPIRED, expired)
     window.addEventListener('focus', handleSync)
     window.addEventListener(STAFF_AUTH_SYNC_EVENT, handleSync)
     return () => {
       active = false
+      window.removeEventListener(STAFF_AUTH_EXPIRED, expired)
       window.removeEventListener('focus', handleSync)
       window.removeEventListener(STAFF_AUTH_SYNC_EVENT, handleSync)
     }
@@ -118,9 +122,10 @@ export function StaffAuthProvider({ children }: { children: ReactNode }) {
   )
 
   const logout = useCallback(async () => {
-    await authService.logout()
-    staffQueryClient.clear()
-    applySession(null)
+    try { await authService.logout() } finally {
+      staffQueryClient.clear()
+      applySession(null)
+    }
   }, [applySession])
 
   const user = useMemo(
