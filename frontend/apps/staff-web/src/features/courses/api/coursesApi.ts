@@ -1,3 +1,4 @@
+import type { CourseDetails } from '@english-center/contracts'
 import { staffRequest } from '@/features/auth/services/authService'
 
 export type CourseStatus = 'DRAFT' | 'ACTIVE' | 'PAUSED' | 'ARCHIVED'
@@ -20,6 +21,7 @@ export type CourseRecord = {
   description: string
   highlights: string[]
   thumbnailUrl: string
+  details?: CourseDetails
   status: CourseStatus
   isFeatured: boolean
   displayOrder: number

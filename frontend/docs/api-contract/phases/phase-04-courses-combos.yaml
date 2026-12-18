@@ -19,6 +19,11 @@ paths:
       tags: [AdminCourses]
       operationId: listStaffCourses
       summary: "#68 Xem danh sách quản trị các khóa học TOEIC"
+      description: >
+        Khi Admin mở “Sửa chi tiết”, staff-web dùng bản ghi từ danh sách không truyền
+        context để điền thẻ “Trang chi tiết”. Bản ghi có details nếu khóa đã lưu nội dung.
+        Giáo vụ và các truy vấn có context CLASS_CREATE hoặc CURRICULUM không nhận details.
+        Lưu lại version tại thời điểm mở form để gửi khi cập nhật.
       security:
         - bearerAuth: []
       x-permission: "courses.view|classes.view|course-content.view|training.view|toeic_config.view"
@@ -42,10 +47,17 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/CourseRecord'
+        '401':
+          $ref: './common-schemas.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './common-schemas.yaml#/components/responses/Forbidden'
     post:
       tags: [AdminCourses]
       operationId: createStaffCourse
       summary: "#69 Tạo khóa học TOEIC mới"
+      description: >
+        Admin có thể gửi kèm details ngay khi tạo khóa học. Khi tạo mới không cần version.
+        Ảnh chọn từ máy được tải lên qua API #88 với category COURSE trước khi lưu.
       security:
         - bearerAuth: []
       x-permission: courses.create
@@ -58,13 +70,17 @@ paths:
               $ref: '#/components/schemas/UpsertCourseRequest'
       responses:
         '201':
-          description: Khóa học vừa tạo.
+          description: Khóa học vừa tạo kèm version và details nếu đã gửi.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/CourseRecord'
         '400':
           $ref: './common-schemas.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: './common-schemas.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './common-schemas.yaml#/components/responses/Forbidden'
         '409':
           $ref: './common-schemas.yaml#/components/responses/Conflict'
 
@@ -72,7 +88,14 @@ paths:
     put:
       tags: [AdminCourses]
       operationId: updateStaffCourse
-      summary: "#70 Cập nhật khóa học TOEIC"
+      summary: "#70 Cập nhật thông tin chung và trang chi tiết khóa học TOEIC"
+      description: >
+        Admin chọn “Sửa chi tiết” và “Lưu thay đổi”. Gửi thông tin chung của khóa
+        cùng toàn bộ details và version lấy từ #68. Các mục bị bỏ khỏi details
+        sẽ bị xóa khi lưu. Bỏ hẳn trường details để giữ nội dung cũ hoặc gửi
+        details là {} để xóa toàn bộ nội dung riêng. Thiếu version khi gửi details
+        hoặc URL không hợp lệ trả 400. Phiên bản cũ, trùng mã hoặc trùng slug trả 409.
+        Thay đổi của khóa ACTIVE xuất hiện trên #14 khi tải lại trang.
       security:
         - bearerAuth: []
       x-permission: courses.update
@@ -88,14 +111,20 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/UpsertCourseRequest'
+              $ref: '#/components/schemas/UpdateCourseRequest'
       responses:
         '200':
-          description: Khóa học sau cập nhật.
+          description: Khóa học sau cập nhật với version tăng một đơn vị và details đã lưu nếu có.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/CourseRecord'
+        '400':
+          $ref: './common-schemas.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: './common-schemas.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './common-schemas.yaml#/components/responses/Forbidden'
         '404':
           $ref: './common-schemas.yaml#/components/responses/NotFound'
         '409':
@@ -188,6 +217,121 @@ components:
       type: string
       enum: [DRAFT, ACTIVE, PAUSED, ARCHIVED]
 
+    CourseDetailLines:
+      type: array
+      maxItems: 100
+      items: { type: string, minLength: 1, maxLength: 5000 }
+
+    CoursePictures:
+      type: array
+      maxItems: 100
+      items:
+        type: object
+        required: [src]
+        properties:
+          src: { type: string, minLength: 1, maxLength: 2048 }
+          alt: { type: string, maxLength: 500 }
+          caption: { type: string, maxLength: 500 }
+
+    CourseDetails:
+      type: object
+      description: >
+        Nội dung trang chi tiết công khai, độc lập với giáo trình từng buổi.
+        Khi cập nhật, gửi version cùng details để thay toàn bộ nội dung.
+        Bỏ qua details để giữ nguyên, gửi {} để xóa. Ảnh dùng đường dẫn nội bộ hoặc HTTP(S).
+        Admin nhận nội dung đã lưu qua #68 khi không truyền context. Khách xem qua #14.
+        Các danh sách hiển thị theo thứ tự phần tử trong mảng.
+      properties:
+        bannerImage: { type: string, maxLength: 2048 }
+        introduction:
+          type: object
+          required: [paragraphs]
+          properties:
+            heading: { type: string, maxLength: 180 }
+            paragraphs: { $ref: '#/components/schemas/CourseDetailLines' }
+            images: { $ref: '#/components/schemas/CoursePictures' }
+            bullets:
+              type: array
+              maxItems: 100
+              items:
+                type: object
+                required: [id, text]
+                properties:
+                  id: { type: string, maxLength: 64 }
+                  lead: { type: string, maxLength: 500 }
+                  text: { type: string, maxLength: 5000 }
+        benefits:
+          type: object
+          required: [items]
+          properties:
+            heading: { type: string, maxLength: 180 }
+            image: { type: string, maxLength: 2048 }
+            imageAlt: { type: string, maxLength: 500 }
+            items:
+              type: array
+              maxItems: 100
+              items:
+                type: object
+                required: [id, title, description]
+                properties:
+                  id: { type: string, maxLength: 64 }
+                  title: { type: string, maxLength: 180 }
+                  description: { type: string, maxLength: 5000 }
+        expectedOutcomes:
+          type: object
+          required: [items]
+          properties:
+            heading: { type: string, maxLength: 180 }
+            items: { $ref: '#/components/schemas/CourseDetailLines' }
+            media:
+              type: object
+              properties:
+                thumbnailUrl: { type: string, maxLength: 2048 }
+                videoUrl: { type: string, maxLength: 2048, description: 'YouTube, player.vimeo.com, MP4 hoặc WebM.' }
+                title: { type: string, maxLength: 180 }
+                durationLabel: { type: string, maxLength: 80 }
+        teachingMethod:
+          type: object
+          required: [paragraphs]
+          properties:
+            heading: { type: string, maxLength: 180 }
+            paragraphs: { $ref: '#/components/schemas/CourseDetailLines' }
+            highlights: { $ref: '#/components/schemas/CourseDetailLines' }
+        curriculum:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            required: [id, title, topics]
+            properties:
+              id: { type: string, maxLength: 64 }
+              title: { type: string, maxLength: 180 }
+              sessions: { type: string, maxLength: 80 }
+              topics: { $ref: '#/components/schemas/CourseDetailLines' }
+        gallery: { $ref: '#/components/schemas/CoursePictures' }
+        testimonials:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            required: [id, studentName, score, comment]
+            properties:
+              id: { type: string, maxLength: 64 }
+              studentName: { type: string, maxLength: 180 }
+              schoolOrWork: { type: string, maxLength: 180 }
+              score: { type: string, maxLength: 80 }
+              comment: { type: string, maxLength: 5000 }
+        faqs:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            required: [id, question, answer]
+            properties:
+              id: { type: string, maxLength: 64 }
+              question: { type: string, maxLength: 500 }
+              answer: { type: string, maxLength: 5000 }
+
     CourseRecord:
       type: object
       required: [id, code, slug, name, sessionsCount, listedTuitionVnd, status, isFeatured, displayOrder, version]
@@ -234,6 +378,8 @@ components:
             type: string
         thumbnailUrl:
           type: string
+        details:
+          $ref: '#/components/schemas/CourseDetails'
         status:
           $ref: '#/components/schemas/CourseStatus'
         isFeatured:
@@ -242,6 +388,32 @@ components:
           type: integer
         version:
           $ref: './common-schemas.yaml#/components/schemas/OptimisticVersion'
+
+    UpdateCourseRequest:
+      type: object
+      allOf:
+        - $ref: '#/components/schemas/UpsertCourseRequest'
+      dependentRequired:
+        details: [version]
+      examples:
+        - code: DEMO-01
+          slug: tieng-anh-can-ban
+          name: Tiếng Anh căn bản
+          sessionsCount: 24
+          listedTuitionVnd: 2400000
+          status: ACTIVE
+          version: 3
+          details:
+            introduction:
+              heading: Giới thiệu khóa học
+              paragraphs: [Khóa học dành cho người mới bắt đầu.]
+            benefits:
+              items:
+                - id: phat-am
+                  title: Phát âm
+                  description: Nhận biết trọng âm và luyện phát âm theo ngữ cảnh.
+            expectedOutcomes:
+              items: [Nghe hiểu hội thoại ngắn trong đời sống.]
 
     UpsertCourseRequest:
       type: object
@@ -283,6 +455,8 @@ components:
             type: string
         thumbnailUrl:
           type: string
+        details:
+          $ref: '#/components/schemas/CourseDetails'
         status:
           $ref: '#/components/schemas/CourseStatus'
         isFeatured:

@@ -54,22 +54,24 @@ function RegistrationForm({ edit, initial }: { edit: string; initial: Row }) {
     first = combo
       ? text(active, 'firstCourseId') || keyOf(rows(active.orderedCourses)[0] ?? {}, 'courseId')
       : product
+  const classLocked = !!edit && initial.canChangeClass === false
   const filter = { courseId: first, branchId: branch, scheduleId: schedule, availableOnly: true }
-  const branches = useSalesQuery(['branches'], salesApi.branches, step === 2),
-    slots = useSalesQuery(['slots'], trainingApi.slots, step === 2),
-    classes = useSalesQuery(['classes', filter], () => salesApi.classes(filter), step === 2 && !!first)
-  const days = new Map<string, string>(), times = new Map<string, string>()
-  for (const slot of slots.data ?? []) {
-    days.set(slot.scheduleId.split('-')[0], slot.studyDays)
-    times.set(slot.startTime, slot.startTime)
-  }
-  const availableClasses = rows(classes.data)
+  const pickingClass = step === 2 && !classLocked
+  const branches = useSalesQuery(['branches'], salesApi.branches, pickingClass),
+    slots = useSalesQuery(['slots'], trainingApi.slots, pickingClass),
+    classes = useSalesQuery(['classes', filter], () => salesApi.classes(filter), pickingClass && !!first)
+  const scheduleOptions: [string, string][] = (slots.data ?? []).map((slot) => [
+    slot.scheduleId,
+    `${slot.studyDays} - ${slot.startTime}`,
+  ])
+  const availableClasses = classLocked ? [initial] : rows(classes.data)
   // Khi sửa, lớp đang giữ chỗ vẫn có thể đã đủ sĩ số.
-  if (edit && !branch && !schedule && first === initial.courseId && classes.isSuccess &&
+  if (edit && !classLocked && !branch && !schedule && first === initial.courseId && classes.isSuccess &&
       !availableClasses.some(row => row.classId === initial.classId)) {
     availableClasses.unshift(initial)
   }
-  const payload = { leadId: lead, kind, [productKey]: product, classId: cls }
+  const selectedClass = classLocked ? text(initial, 'classId') : cls
+  const payload = { leadId: lead, kind, [productKey]: product, classId: selectedClass }
   const preview = useSalesQuery(['preview', payload], () => salesApi.preview(payload), step === 3)
   const save = useSalesSave(),
     attempt = useRef({ fingerprint: '', token: '' }),
@@ -181,6 +183,9 @@ function RegistrationForm({ edit, initial }: { edit: string; initial: Row }) {
               )}
             </div>
             {feedback(products, detail)}
+            {classLocked && first && first !== initial.courseId && (
+              <p role="alert">Không thể đổi lớp. Vui lòng chọn gói phù hợp với khóa học hiện tại.</p>
+            )}
             {product && (
               <dl className="wf-panel staff-form-panel summary-values">
                 <div>
@@ -215,28 +220,32 @@ function RegistrationForm({ edit, initial }: { edit: string; initial: Row }) {
         )}
         {step === 2 && (
           <>
-            <div className="wf-bar staff-filter-panel">
-              {select(
-                'Cơ sở',
-                branch,
-                (v) => {
-                  setBranch(v)
-                  setCls('')
-                },
-                choices(rows(branches.data), 'id', 'name'),
-                'Tất cả',
-              )}
-              {select(
-                'Lịch học',
-                schedule,
-                (v) => {
-                  setSchedule(v)
-                  setCls('')
-                },
-                [...days.entries(), ...times.entries()],
-                'Tất cả',
-              )}
-            </div>
+            {classLocked ? (
+              <p role="status">Chỉ được đổi lớp trước ngày khai giảng. Giữ nguyên lớp {text(initial, 'classCode')}.</p>
+            ) : (
+              <div className="wf-bar staff-filter-panel">
+                {select(
+                  'Cơ sở',
+                  branch,
+                  (v) => {
+                    setBranch(v)
+                    setCls('')
+                  },
+                  choices(rows(branches.data), 'id', 'name'),
+                  'Tất cả',
+                )}
+                {select(
+                  'Lịch học',
+                  schedule,
+                  (v) => {
+                    setSchedule(v)
+                    setCls('')
+                  },
+                  scheduleOptions,
+                  'Tất cả',
+                )}
+              </div>
+            )}
             {feedback(classes, branches, slots)}
             {table(
               [
@@ -262,7 +271,7 @@ function RegistrationForm({ edit, initial }: { edit: string; initial: Row }) {
                 }
               }),
               'Chưa có lớp phù hợp.',
-              { name: 'registration-class', label: 'Chọn lớp', value: cls, onChange: setCls },
+              classLocked ? undefined : { name: 'registration-class', label: 'Chọn lớp', value: cls, onChange: setCls },
             )}
           </>
         )}
@@ -312,7 +321,9 @@ function RegistrationForm({ edit, initial }: { edit: string; initial: Row }) {
                 )}
                 {Array.isArray(view.warnings) &&
                   view.warnings.map((v, i) => (
-                    <p key={i}>{typeof v === 'string' ? v : text(object(v), 'message')}</p>
+                    <p key={i} role={view.entryTestScore == null ? 'alert' : undefined}>
+                      {typeof v === 'string' ? v : text(object(v), 'message')}
+                    </p>
                   ))}
               </div>
             )}
@@ -324,8 +335,8 @@ function RegistrationForm({ edit, initial }: { edit: string; initial: Row }) {
         {step < 3 ? (
           <button
             className="primary staff-action-shine"
-            disabled={!(step === 0 ? lead : step === 1 ? first && detail.isSuccess
-              : classes.isSuccess && availableClasses.some(row => row.classId === cls))}
+            disabled={!(step === 0 ? lead : step === 1 ? first && detail.isSuccess && (!classLocked || first === initial.courseId)
+              : (classLocked || classes.isSuccess) && availableClasses.some(row => row.classId === selectedClass))}
             onClick={() => {
               setStep(step + 1)
             }}
@@ -335,7 +346,7 @@ function RegistrationForm({ edit, initial }: { edit: string; initial: Row }) {
         ) : (
           <button
             className="primary staff-action-shine"
-            disabled={!preview.isSuccess || preview.isFetching || save.isPending}
+            disabled={!preview.isSuccess || preview.isFetching || save.isPending || view.entryTestScore == null}
             onClick={commit}
           >
             {edit ? 'Lưu thay đổi' : 'Đăng ký'}

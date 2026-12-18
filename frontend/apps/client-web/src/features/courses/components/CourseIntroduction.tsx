@@ -82,7 +82,7 @@ export default function CourseIntroduction({
                 <figure className="overflow-hidden rounded-2xl border-4 border-[#DCEAF3] bg-white shadow-xl">
                   <ImageBox
                     src={images[0].src}
-                    alt={images[0].alt}
+                    alt={images[0].alt || courseName}
                     label={courseName}
                     className="aspect-[16/11] w-full"
                   />
@@ -103,7 +103,7 @@ export default function CourseIntroduction({
                     >
                       <ImageBox
                         src={img.src}
-                        alt={img.alt}
+                        alt={img.alt || courseName}
                         label={courseName}
                         className="aspect-[16/10] w-full"
                       />

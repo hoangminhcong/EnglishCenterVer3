@@ -9,5 +9,6 @@ export function useCourseDetail(slug: string) {
   return useAsync(fetcher, [slug], {
     queryKey: CLIENT_QUERY_KEYS.courses.detail(slug),
     enabled: Boolean(slug),
+    revalidateOnMount: true,
   })
 }

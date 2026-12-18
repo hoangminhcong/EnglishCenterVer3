@@ -90,8 +90,21 @@ export function createPortalAuth(baseUrl: string, portal: PortalType, expired: (
   return {
     login: (identifier: string, password: string, rememberMe = false) =>
       open('/auth/login', { identifier: identifier.trim(), password, portal, rememberMe }),
-    register: (data: { fullName: string; email: string; phone: string; username: string; password: string }) =>
-      open('/auth/register', data),
+    async register(data: { fullName: string; email: string; phone: string; username: string; password: string }): Promise<
+      { verificationRequired: true; message: string } | { verificationRequired: false; user: User }
+    > {
+      clear()
+      const started = epoch
+      const result = await http.post<AuthSessionResponse | { verificationRequired: true; message: string }>(
+        '/auth/register',
+        data,
+      )
+      if ('verificationRequired' in result && result.verificationRequired) {
+        return { verificationRequired: true, message: result.message }
+      }
+      return { verificationRequired: false, user: accept(result as AuthSessionResponse, started) }
+    },
+    verifyRegistration: (token: string) => open('/auth/verify-registration', { token }),
     firstPassword: (identifier: string, temporaryPassword: string, newPassword: string) =>
       open('/auth/first-login-password', { identifier, temporaryPassword, newPassword }),
     async current(): Promise<User | null> {

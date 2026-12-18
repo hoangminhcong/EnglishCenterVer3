@@ -1,11 +1,11 @@
 openapi: 3.1.0
 info:
   title: Phase 08 — Academic Students, Placement Queue, Hold & Class Transfers
-  version: 1.1.0
+  version: 1.2.0
   description: >
     7 APIs quản lý học viên, hàng đợi xếp lớp, cập nhật cam kết đầu ra, duyệt bảo lưu,
     xem trước & chốt xếp lớp / chuyển lớp (#114–120 trong SYSTEM_API_OVERVIEW.md).
-    Bảng DB chính: student_profiles, enrollments, placement_queue, student_academic_requests,
+    Bảng DB chính: student_profiles, enrollments, classes, placement_queue, student_academic_requests,
     class_transfer_history, idempotency_keys.
 servers:
   - url: /api/v1
@@ -19,7 +19,15 @@ paths:
     get:
       tags: [AcademicStudents]
       operationId: listAcademicStudents
-      summary: "#114 Xem danh sách học viên theo trạng thái (STUDYING, ON_HOLD, STOPPED), cơ sở"
+      summary: "#114 Xem danh sách học viên theo trạng thái học và cơ sở"
+      description: >
+        Xét từng lượt ghi danh ENROLLED theo ngày tại Asia/Ho_Chi_Minh.
+        Với ghi danh STUDYING trong DB, trả ASSIGNED (Đã xếp) trước ngày khai giảng,
+        STUDYING (Đang học) từ ngày khai giảng đến hết ngày kết thúc.
+        Khi chưa có ngày kết thúc, giữ STUDYING cho đến khi có trạng thái kết thúc.
+        Khóa đã hoàn thành hoặc đã qua ngày kết thúc được tính là COMPLETED.
+        Giữ nguyên ON_HOLD và STOPPED. Khi bỏ status, trả cả bốn trạng thái của bộ lọc,
+        không gồm COMPLETED và TRANSFERRED. Lọc theo trạng thái đã tính trước khi phân trang.
       security:
         - bearerAuth: []
       x-permission: students.view
@@ -29,7 +37,7 @@ paths:
           in: query
           schema:
             type: string
-            enum: [STUDYING, ON_HOLD, STOPPED]
+            enum: [ASSIGNED, STUDYING, ON_HOLD, STOPPED]
         - name: branchId
           in: query
           schema:
@@ -39,7 +47,10 @@ paths:
         - $ref: './common-schemas.yaml#/components/parameters/PageSizeQuery'
       responses:
         '200':
-          description: Danh sách học viên kèm lớp hiện tại và cam kết.
+          description: >
+            Danh sách học viên kèm mã lớp (classCode), hình thức đăng ký và cam kết.
+            Cột Hình thức đăng ký hiển thị courseName khi kind là SINGLE
+            và comboName khi kind là COMBO.
           content:
             application/json:
               schema:
@@ -79,7 +90,10 @@ paths:
         - $ref: './common-schemas.yaml#/components/parameters/PageSizeQuery'
       responses:
         '200':
-          description: Danh sách hồ sơ hàng đợi xếp lớp & bảo lưu chờ xử lý.
+          description: >
+            Danh sách hồ sơ chờ xếp lớp hoặc bảo lưu. kind và comboName lấy từ lượt ghi danh nguồn.
+            Cột Hình thức đăng ký hiển thị targetCourseName khi kind là SINGLE
+            và comboName khi kind là COMBO.
           content:
             application/json:
               schema:
@@ -185,7 +199,12 @@ paths:
     post:
       tags: [AcademicPlacement]
       operationId: previewPlacementOrTransfer
-      summary: "#118 Xem trước thông tin xếp lớp / chuyển lớp (tính phí học lại nếu cam kết LOST)"
+      summary: "#118 Xem trước thông tin xếp lớp hoặc chuyển lớp"
+      description: >
+        Truyền đúng một trong hai trường queueId hoặc enrollmentId cùng targetClassId.
+        Với enrollmentId, chỉ cho xếp lại khi lớp hiện tại chưa khai giảng và ghi danh
+        ở trạng thái ASSIGNED. Với queueId, không xếp sang lớp mới khi hồ sơ nguồn
+        đang học. Vi phạm trả 409. Học lại khi mất cam kết được tính phí theo lớp đích.
       security:
         - bearerAuth: []
       x-permission: "class-placement.assign|classes.transfer_students"
@@ -212,6 +231,7 @@ paths:
     post:
       tags: [AcademicPlacement]
       operationId: confirmPlacementFromQueue
+      description: Trả 409 nếu học viên vẫn đang học ở lớp nguồn.
       summary: "#119 Xác nhận xếp lớp từ hàng đợi (Idempotency-Key), tạo enrollment mới & cập nhật sĩ số"
       security:
         - bearerAuth: []
@@ -227,7 +247,9 @@ paths:
               $ref: '#/components/schemas/PlacementConfirmRequest'
       responses:
         '201':
-          description: Ghi danh lớp mới đã tạo thành công.
+          description: >
+            Ghi danh mới có trạng thái ASSIGNED nếu lớp đích chưa khai giảng,
+            STUDYING nếu lớp đang học.
           content:
             application/json:
               schema:
@@ -239,7 +261,12 @@ paths:
     post:
       tags: [AcademicPlacement]
       operationId: transferStudentClass
-      summary: "#120 Điều chuyển học viên sang lớp khác cùng khóa và ghi lịch sử class_transfer_history"
+      summary: "#120 Xếp lại lớp trước ngày khai giảng và ghi lịch sử chuyển lớp"
+      description: >
+        Chỉ cho phép ghi danh ENROLLED còn ở trạng thái ASSIGNED. Lớp đích phải khác
+        lớp hiện tại, cùng khóa, đang tuyển và còn chỗ. Kiểm tra lại lớp nguồn, ngày
+        khai giảng và version khi xác nhận. Từ 00:00 ngày khai giảng theo giờ Việt Nam,
+        trả 409 kể cả khi đã xem trước. Khi thành công, tính lại trạng thái theo lớp đích.
       security:
         - bearerAuth: []
       x-permission: classes.transfer_students
@@ -277,6 +304,8 @@ components:
         - classCode
         - courseId
         - courseName
+        - kind
+        - comboName
         - branchId
         - branchName
         - academicStatus
@@ -305,19 +334,25 @@ components:
           $ref: './common-schemas.yaml#/components/schemas/Uuid'
         courseName:
           type: string
+          examples: ["SUBMARINE"]
+        kind:
+          $ref: './common-schemas.yaml#/components/schemas/EnrollmentKind'
+        comboName:
+          $ref: './common-schemas.yaml#/components/schemas/EnrollmentComboName'
         branchId:
           $ref: './common-schemas.yaml#/components/schemas/Uuid'
         branchName:
           type: string
         academicStatus:
           type: string
-          enum: [STUDYING, ON_HOLD, COMPLETED, STOPPED, TRANSFERRED]
+          enum: [ASSIGNED, STUDYING, ON_HOLD, COMPLETED, STOPPED, TRANSFERRED]
+          description: Trạng thái theo ngày của lớp hiện tại, áp dụng cả cho kết quả xếp lớp và chuyển lớp.
         commitment:
           type: string
           enum: [VALID, LOST, UNDETERMINED]
         canReassign:
           type: boolean
-          description: true khi academicStatus=STUDYING và registrationStatus=ENROLLED.
+          description: Chỉ true khi có quyền classes.transfer_students, ghi danh ENROLLED và academicStatus là ASSIGNED.
         version:
           $ref: './common-schemas.yaml#/components/schemas/OptimisticVersion'
 
@@ -330,6 +365,8 @@ components:
         - queueType
         - targetCourseId
         - targetCourseName
+        - kind
+        - comboName
         - previousBranch
         - commitment
         - canApprove
@@ -366,6 +403,11 @@ components:
           $ref: './common-schemas.yaml#/components/schemas/Uuid'
         targetCourseName:
           type: string
+          examples: ["SUBMARINE"]
+        kind:
+          $ref: './common-schemas.yaml#/components/schemas/EnrollmentKind'
+        comboName:
+          $ref: './common-schemas.yaml#/components/schemas/EnrollmentComboName'
         previousBranch:
           type: string
         desiredBranchId:
@@ -385,6 +427,7 @@ components:
           type: boolean
         canPlace:
           type: boolean
+          description: Cần quyền class-placement.assign, yêu cầu khác HOLD và ghi danh nguồn không đang học.
         version:
           $ref: './common-schemas.yaml#/components/schemas/OptimisticVersion'
 

@@ -44,7 +44,7 @@ public final class RegistrationDtos {
             UUID branchId, String schedule, String scheduleLabel, String branch, String branchName,
             int occupancy, int capacity, String teacher, String teacherName, String kind, String commitment,
             long tuitionVnd, int offerVersion, String registrationStatus, String academicStatus,
-            LocalDate registeredAt, int version) {}
+            LocalDate registeredAt, int version, boolean canChangeClass) {}
 
     public record RegistrationList(List<Registration> items, long total, PaginationMeta pagination) {}
 }

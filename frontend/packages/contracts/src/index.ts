@@ -194,3 +194,5 @@ export {
 } from './demo/student'
 export type { NewsPublishStatus, ManagedNewsRecord, StructuredContentBlock, AchievementInput, AchievementVisibilityStatus, ManagedAchievementRecord } from './public/editorial.types'
 export { buildSeedNews, buildSeedAchievements } from './demo/editorial'
+
+export type * from './public/courseDetails'

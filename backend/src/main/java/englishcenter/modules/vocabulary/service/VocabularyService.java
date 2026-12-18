@@ -362,6 +362,20 @@ public class VocabularyService {
                 request.rawText(), limits.maxEn(), limits.maxVi(), limits.maxIpa()));
     }
 
+    // Cerebras Vision AI helper: directly read cropped/compressed notebook photo into structured entries
+    public ParseTextResponse scanVocabularyImage(AuthUserSession user, ScanImageRequest request) {
+        requireEnrolledStudent(user);
+        String dataUrl = request.imageDataUrl() == null ? "" : request.imageDataUrl().strip();
+        if (!dataUrl.startsWith("data:image/jpeg;base64,")
+                && !dataUrl.startsWith("data:image/png;base64,")
+                && !dataUrl.startsWith("data:image/webp;base64,")) {
+            throw new ApiException(BAD_REQUEST, "Định dạng ảnh quét không hợp lệ.");
+        }
+        var limits = repo.wordColumnLimits();
+        return new ParseTextResponse(enrichment.scanVocabularyImage(
+                dataUrl, limits.maxEn(), limits.maxVi(), limits.maxIpa()));
+    }
+
     private VocabActivityDto recordActivityTx(UUID studentId, OffsetDateTime completedAt) {
         Instant effective = normalizeCompletedAt(completedAt).toInstant();
         LocalDate day = effective.atZone(VN_ZONE).toLocalDate();

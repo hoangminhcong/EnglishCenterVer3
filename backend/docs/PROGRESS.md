@@ -91,6 +91,15 @@ Ngày 17/12/2026, đã hoàn thành triển khai toàn bộ Phase 00–13 trên 
 
 ## Phase 07 · Lớp, giáo trình và giám sát đào tạo
 
+### Cập nhật kiểm tra trùng lịch nhận dạy (17/12/2026)
+
+- API #123 trả mã lớp và ngày trùng đầu tiên trên tab OPEN. Trang Lịch giảng dạy của staff-web hiện cảnh báo thay nút Nộp đơn. API #124 kiểm tra lại trước khi lưu đơn và trả 409 nếu lịch đã thay đổi gây trùng.
+- Đối chiếu cả khóa với lịch đã phân công của giảng viên, bỏ qua lớp hoặc buổi đã hủy. Lớp chờ duyệt chưa có buổi dùng cùng cách tính ngày với bước duyệt. Hai ca liền nhau và đơn đang chờ duyệt không gây trùng.
+- Kiểm thử `TeachingSchedulePostgresTests` qua với `TRAINING_TEST_DB_URL` trỏ tới PostgreSQL tạm có migrations 001–007. Build, lint staff-web và kiểm tra render React bằng dữ liệu mô phỏng đều qua. Chưa thử trực tiếp trong trình duyệt. Không thay đổi DB thật.
+- Bộ kiểm thử chung còn lỗi ngoài luồng này. Java 25 `clean verify` đạt 33/38, 5 lỗi ở đăng ký tài khoản và CMS. Staff-web đạt 21/23, 2 lỗi ở tạo đề TOEIC và mock đăng nhập giáo vụ.
+
+### Triển khai ban đầu
+
 - Đã nối [9 API #89–91 và #108–113](../../frontend/docs/api-contract/phases/phase-07-academic-classes-syllabus.yaml). Giáo vụ mở lớp theo UUID khóa và cơ sở, ngày khai giảng, mã ca, phòng và sức chứa. Lớp mới chờ duyệt, chưa mở tuyển sinh. Khi duyệt, lớp mở tuyển sinh và Sale có thể ghi danh trực tiếp nếu còn chỗ. Website tiếp tục dùng #15 với các điều kiện công khai của Phase 05.
 - Giáo vụ quản lý nội dung theo số buổi của khóa. Duyệt lớp tạo đủ số buổi theo mã ca 246 hoặc 357, bắt đầu từ ngày học hợp lệ đầu tiên kể từ ngày khai giảng. Mỗi buổi lưu nội dung giáo trình tại thời điểm duyệt. Buổi chưa có giáo trình có liên kết rỗng và nội dung trống. Việc sửa giáo trình sau đó không ghi đè lịch đã sinh.
 - Đã nối thêm [#121–125](../../frontend/docs/api-contract/phases/phase-09-teacher-portal.yaml) để giảng viên xem tổng quan, danh sách lớp phụ trách, lịch tháng, nộp đơn và xem kế hoạch giảng dạy. Giáo vụ duyệt một đơn và từ chối các đơn chờ còn lại trong cùng giao dịch. Nếu chưa có đơn, Giáo vụ có thể duyệt mở lớp trước và phân công sau mà vẫn giữ lịch cũ.
@@ -99,6 +108,10 @@ Ngày 17/12/2026, đã hoàn thành triển khai toàn bộ Phase 00–13 trên 
 - Biên dịch Java 25 với `-DskipTests compile` và kiểm tra kiểu TypeScript cho cả hai portal, contracts và api-client thành công. Chưa chạy bộ test, thử API hay kiểm thử trình duyệt theo yêu cầu.
 
 ## Phase 08 · Học viên, hàng đợi xếp lớp, bảo lưu và chuyển lớp
+
+- Cập nhật 17/12/2026. Khi xếp lớp từ hàng đợi trước ngày khai giảng lớp nguồn, lượt ghi danh cũ chuyển sang `TRANSFERRED/CANCELLED` để trả chỗ. Đã sửa một lượt ghi danh cũ bị đánh dấu hoàn thành sớm, giữ nguyên điểm và học phí. Không thay đổi schema hoặc giao diện.
+- Đã thử [dữ liệu mẫu 2026](../../database/seed/002_completed_cohort_2026.sql) trên PostgreSQL tạm rồi nạp một lần vào DB dự án. Có 4 lớp kết thúc trong quá khứ, 31 hồ sơ mẫu không kèm tài khoản đăng nhập, 40 lượt ghi danh và 22 hồ sơ đang chờ. Script cần đúng các combo đang có trong DB dự án.
+- Java 25 biên dịch thành công. `PlacementPostgresTests` và `TeachingSchedulePostgresTests` đều qua trên PostgreSQL tạm. Chưa kiểm tra giao diện sau khi nạp dữ liệu.
 
 - Đã triển khai đủ [7 API #114–120](../../frontend/docs/api-contract/phases/phase-08-academic-students-placement.yaml) trong `modules/training` (`PlacementController`, `PlacementService`, `PlacementRepository`, `PlacementKeys`, `PlacementDtos`) và mở route tương ứng trong `SecurityConfig`.
 - Giáo vụ tra cứu danh sách học viên có phân trang (`STUDYING`, `ON_HOLD`, `STOPPED`), tra cứu hàng đợi xếp lớp & bảo lưu (`NEW`, `CONTINUE`, `RETAKE`, `RETURN`, `HOLD`) kèm mã ca gợi ý, cập nhật cam kết đầu ra (`VALID`/`LOST`, kiểm tra `placement_queue.version`), duyệt bảo lưu (`APPROVE_HOLD`, kiểm tra `student_academic_requests.version`, đồng bộ trạng thái `ON_HOLD` sang `enrollments`, `placement_queue` và `student_profiles`).
@@ -159,5 +172,17 @@ Ngày 17/12/2026, đã hoàn thành triển khai toàn bộ Phase 00–13 trên 
 ## Hoàn tất & Phần còn lại trước khi lên môi trường thật
 
 - Đã hoàn thành đủ **135/135 API** của cả 13 phase giữa backend Java 25, `client-web` và `staff-web`.
-- Khi sẵn sàng nâng schema lên `011` (`database/migrations/011_add_missing_workflow_columns.sql`), cần người dùng xác nhận trước khi áp dụng lên PostgreSQL để mở đầy đủ `exam_date`, `resume_mode` và giới hạn `180/400/180` ký tự của `vocab_words`.
 - Trước khi triển khai production, cần chạy kiểm thử tự động (`clean verify` + test hai portal), cấu hình biến môi trường thật (PostgreSQL, `JWT_SECRET_BASE64`, Gmail SMTP, Supabase Storage, Cerebras API keys) và rà soát trên môi trường staging.
+
+## Bổ sung Phase 04–05 · Nội dung trang chi tiết khóa học
+
+- Admin mở nút **Sửa chi tiết** tại `/courses` hoặc chọn thẻ **Trang chi tiết** trong form thêm/sửa khóa học. Ảnh dùng API tải tệp COURSE. Các mục giới thiệu, lợi ích, đầu ra, video, phương pháp, chương trình, thư viện ảnh, cảm nhận và câu hỏi được lưu cùng phiên bản khóa học.
+- API #68–70 và #14 dùng `details`. Website chỉ hiển thị khóa ACTIVE và dùng mô tả chi tiết nếu chưa có giới thiệu riêng. Đã bỏ dữ liệu mẫu phía client, giữ giáo trình của Giáo vụ độc lập.
+- Được người dùng duyệt, Flyway đã áp dụng 011–014 trên DB đang cấu hình và xác nhận đủ 14 migration. 014 chuyển nội dung Foundation đang hiển thị sang `courses.details`, giữ nguyên các khóa còn lại.
+- Đã bổ sung ca kiểm thử API. Lần chạy clean verify ban đầu dừng khi Maven tải POM. Theo yêu cầu tiếp theo của người dùng, không chạy lại build, test hay kiểm thử trình duyệt.
+
+## Phase 06 và 08 · Khóa chuyển lớp từ ngày khai giảng
+
+- Tab Học viên của Giáo vụ hiển thị và lọc Đã xếp (`ASSIGNED`) trước ngày khai giảng. Từ ngày khai giảng đến hết ngày kết thúc theo giờ Việt Nam, học viên ở trạng thái Đang học (`STUDYING`). Backend tính theo từng lượt ghi danh, không cần thay đổi schema. Giữ nguyên Bảo lưu và Ngừng học.
+- Backend kiểm tra quyền xếp lại ở cả bước xem trước và xác nhận, chặn thay lớp đang học qua hàng đợi và khi Sale sửa đăng ký. Đã cập nhật giao diện staff-web, YAML Phase 06, Phase 08 và SYSTEM_API_OVERVIEW.md.
+- Đã biên dịch Java 25 và chạy thành công 2/2 ca PlacementPostgresTests trên PostgreSQL tạm, gồm mốc nửa đêm, ngày cuối khóa, hàng đợi và sửa đăng ký. Typecheck staff-web và lint ba file giao diện đã qua. Đã đọc được hai YAML và đối chiếu 129 tham chiếu. Đã nạp lại backend local và kiểm tra kết nối qua proxy staff-web. Chưa chạy toàn bộ clean verify hay thao tác trên trình duyệt.

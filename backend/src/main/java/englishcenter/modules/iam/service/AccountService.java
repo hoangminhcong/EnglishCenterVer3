@@ -57,13 +57,41 @@ public class AccountService {
         return refresh.start(user, Boolean.TRUE.equals(input.rememberMe()), agent);
     }
 
+    public record RegisterResult(Renewal session, boolean verificationRequired, String message) {}
+
     @Transactional
-    public Renewal register(RegisterStudentRequest input, String agent) {
+    public RegisterResult register(RegisterStudentRequest input, String agent) {
         String email = identifierKey(input.email());
         if (accounts.identifierExists(identifierKey(input.username()), email)) {
             throw new ApiException(CONFLICT, "Tên đăng nhập hoặc email đã được sử dụng.");
         }
-        UUID id = accounts.register(input, email, encoder.encode(input.password()));
+        String passwordHash = encoder.encode(input.password());
+        if (accounts.hasUnlinkedEnrolledLeadByEmail(email)) {
+            mail.requireConfigured();
+            String token = TokenSecrets.generate();
+            accounts.createPendingRegistration(input, email, passwordHash, TokenSecrets.hash(token),
+                    clock.instant().plus(Duration.ofMinutes(15)));
+            events.publishEvent(new ResetMail.VerificationRequested(email, input.fullName(), token));
+            return new RegisterResult(null, true,
+                    "Email này đã được đăng ký khóa học tại trung tâm. Vui lòng mở hộp thư Gmail và bấm vào liên kết xác nhận trong vòng 15 phút để hoàn tất tạo tài khoản và vào học ngay.");
+        }
+        UUID id = accounts.register(input, email, passwordHash);
+        var user = sessions.activeUser(id, "CLIENT").orElseThrow(() ->
+                new ApiException(SERVICE_UNAVAILABLE, "Chưa cấu hình vai trò học viên."));
+        return new RegisterResult(refresh.start(user, false, agent), false, "Đăng ký thành công.");
+    }
+
+    @Transactional
+    public Renewal verifyRegistration(VerifyRegistration input, String agent) {
+        var pending = accounts.consumePendingRegistration(TokenSecrets.hash(input.token()), clock.instant())
+                .orElseThrow(() -> new ApiException(BAD_REQUEST, "Liên kết xác nhận email không hợp lệ hoặc đã hết hạn."));
+        String email = identifierKey(pending.email());
+        if (accounts.identifierExists(identifierKey(pending.username()), email)) {
+            throw new ApiException(CONFLICT, "Tên đăng nhập hoặc email đã được sử dụng. Vui lòng đăng nhập.");
+        }
+        UUID id = accounts.registerRaw(pending.username(), email, pending.passwordHash(),
+                pending.fullName(), pending.phone());
+        accounts.linkExistingEnrollmentsByEmail(id, email);
         var user = sessions.activeUser(id, "CLIENT").orElseThrow(() ->
                 new ApiException(SERVICE_UNAVAILABLE, "Chưa cấu hình vai trò học viên."));
         return refresh.start(user, false, agent);

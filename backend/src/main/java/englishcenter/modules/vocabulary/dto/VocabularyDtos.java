@@ -149,5 +149,10 @@ public final class VocabularyDtos {
             @Size(max = 12000)
             String rawText) {}
 
+    public record ScanImageRequest(
+            @NotBlank
+            @Size(max = 3500000)
+            String imageDataUrl) {}
+
     public record ParseTextResponse(List<VocabWordInput> entries) {}
 }

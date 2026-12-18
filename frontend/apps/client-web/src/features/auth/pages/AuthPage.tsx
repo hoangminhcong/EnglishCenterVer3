@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import JustValidate from 'just-validate'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
-import { Loader2 } from 'lucide-react'
+import { CheckCircle2, Loader2 } from 'lucide-react'
 import { usePageTitle } from '@/hooks/usePageTitle'
 import { sanitizeClientInternalPath } from '@/services/portal/portalResolver'
 import AuthFormField from '../components/AuthFormField'
@@ -40,6 +40,7 @@ export function AuthPage({ defaultTab = 'login' }: AuthPageProps) {
   const [regConfirmPassword, setRegConfirmPassword] = useState('')
   const [regPhone, setRegPhone] = useState('')
   const [registerError, setRegisterError] = useState('')
+  const [verificationNotice, setVerificationNotice] = useState('')
   const registerFormRef = useRef<HTMLFormElement>(null)
   const [isRegistering, setIsRegistering] = useState(false)
 
@@ -115,6 +116,12 @@ export function AuthPage({ defaultTab = 'login' }: AuthPageProps) {
             setRegisterError(response.message)
             return
           }
+          if (response.verificationRequired) {
+            setRegPassword('')
+            setRegConfirmPassword('')
+            setVerificationNotice(response.message)
+            return
+          }
           if (authSessionStore.getCurrentUser()) return
           setRegPassword('')
           setRegConfirmPassword('')
@@ -169,13 +176,28 @@ export function AuthPage({ defaultTab = 'login' }: AuthPageProps) {
               </p>
             </div>
 
+            {verificationNotice ? (
+              <div className="mb-4 flex items-start gap-2.5 rounded-[12px] border border-[#A7F3D0] bg-[#ECFDF5] p-4 text-[13.5px] leading-relaxed text-[#065F46]">
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#059669]" />
+                <span>{verificationNotice}</span>
+              </div>
+            ) : null}
+
             {registerError ? (
               <div className="mb-4 rounded-[10px] border border-[#FECACA] bg-[#FEF2F2] p-3 text-[13px] font-medium text-[#DC2626]">
                 {registerError}
               </div>
             ) : null}
 
-            <form id="registerForm" ref={registerFormRef} onChange={() => setRegisterError('')} noValidate>
+            <form
+              id="registerForm"
+              ref={registerFormRef}
+              onChange={() => {
+                setRegisterError('')
+                setVerificationNotice('')
+              }}
+              noValidate
+            >
               <div className="grid grid-cols-1 gap-x-4 gap-y-4 sm:grid-cols-2">
                 <AuthFormField
                   id="reg-fullname"

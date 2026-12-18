@@ -57,7 +57,8 @@ public final class TrainingDtos {
             String teacherName, LocalDate startDate, LocalDate endDate, int capacity, int enrolledCount,
             int completedSessions, int totalSessions, int attendanceCount, double attendanceRatePercent, double homeworkCompletionPercent,
             String status, String approvalStatus, String recruitmentStatus, String teachingStatus,
-            UUID applicationId, String requestStatus, boolean canApply, boolean canApprove, boolean isPublished, int version) {}
+            UUID applicationId, String requestStatus, String conflictClassCode, LocalDate conflictDate,
+            boolean canApply, boolean canApprove, boolean isPublished, int version) {}
 
     public record RegistrationClass(UUID classId, String classCode, UUID courseId, UUID branchId,
             String branch, String schedule, String teacher, int occupancy, int capacity, boolean recruiting) {}

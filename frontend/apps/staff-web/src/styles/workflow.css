@@ -415,6 +415,44 @@
 .account-form .wf-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+.course-editor .wf-tabs {
+  margin-bottom: 16px;
+}
+.course-detail-list {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.course-detail-list > p,
+.course-detail-list .course-form > p {
+  font-size: 13px;
+  color: var(--portal-secondary);
+}
+.course-detail-list > details,
+.course-detail-item {
+  border: 1px solid var(--portal-rule);
+  border-radius: 12px;
+  padding: 14px;
+}
+.course-detail-list > details > summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--portal-blue);
+}
+.course-detail-list > details[open] > summary {
+  margin-bottom: 14px;
+}
+.course-detail-list > button {
+  justify-self: start;
+}
+.course-detail-item strong {
+  margin-right: auto;
+}
+.course-detail-item .wf-buttons button {
+  padding: 5px 10px;
+  min-height: 32px;
+}
 .upload-field,
 .combo-sequence {
   background: var(--portal-inset);

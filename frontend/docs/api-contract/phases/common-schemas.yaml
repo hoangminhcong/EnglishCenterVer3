@@ -55,6 +55,14 @@ components:
         type: string
 
   schemas:
+    EnrollmentKind:
+      type: string
+      enum: [SINGLE, COMBO]
+      description: SINGLE là đăng ký khóa lẻ, COMBO là đăng ký theo combo.
+    EnrollmentComboName:
+      type: [string, "null"]
+      description: Tên combo của lượt ghi danh khi kind là COMBO. Giá trị là null khi kind là SINGLE.
+      examples: ["BE-CA", null]
     Uuid:
       type: string
       format: uuid

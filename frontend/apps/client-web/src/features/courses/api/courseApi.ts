@@ -1,5 +1,5 @@
 import { ApiClientError, publicApiClient } from '@/services/api/httpClient'
-import { courses as seedCourses } from '../mocks.ts'
+import type { CourseDetails } from '@english-center/contracts'
 import type { Course, CourseStatus } from '@/features/courses/types'
 
 interface CourseApiRecord {
@@ -23,17 +23,17 @@ interface CourseApiRecord {
   status: 'DRAFT' | 'ACTIVE' | 'PAUSED' | 'ARCHIVED'
   isFeatured: boolean
   displayOrder: number
+  details?: CourseDetails
   version: number
 }
 
 function mapCourse(row: CourseApiRecord): Course {
-  const seed = seedCourses.find((c) => c.slug === row.slug || c.code === row.code)
   const target =
-    row.targetScoreLabel || (row.passingScore ? `${row.passingScore}+ TOEIC` : seed?.targetScore ?? '')
-  const thumbnail = row.thumbnailUrl || seed?.thumbnail || ''
+    row.targetScoreLabel || (row.passingScore ? `${row.passingScore}+ TOEIC` : '')
+  const thumbnail = row.thumbnailUrl || ''
   const status = row.status.toLowerCase() as CourseStatus
   return {
-    ...seed,
+    ...row.details,
     id: row.id,
     slug: row.slug,
     code: row.code,
@@ -48,14 +48,14 @@ function mapCourse(row: CourseApiRecord): Course {
     thumbnail,
     image: thumbnail,
     tuitionFee: row.listedTuitionVnd,
-    duration: row.durationLabel || seed?.duration,
+    duration: row.durationLabel,
     sessionsCount: row.sessionsCount,
-    level: row.levelLabel || seed?.level,
+    level: row.levelLabel,
     status,
     isFeatured: row.isFeatured,
     displayOrder: row.displayOrder,
-    createdAt: seed?.createdAt ?? '',
-    updatedAt: seed?.updatedAt ?? '',
+    createdAt: '',
+    updatedAt: '',
   }
 }
 

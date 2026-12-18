@@ -1,3 +1,11 @@
+.teacher-page .teacher-schedule-conflict {
+  display: inline-grid;
+  color: var(--action-danger);
+  font-weight: 600;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .teacher-page select[data-truncate-value],
 .teacher-page select[data-truncate-value] selectedcontent {
   overflow: hidden;

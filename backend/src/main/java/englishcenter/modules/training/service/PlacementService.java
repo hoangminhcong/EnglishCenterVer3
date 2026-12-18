@@ -139,9 +139,10 @@ public class PlacementService {
 
         long feeVnd = retakeFee(queue, target);
         UUID newEnrollmentId = UUID.randomUUID();
-        placements.completeSourceEnrollmentIfActive(queue.enrollmentId());
+        LocalDate today = LocalDate.now(clock);
+        placements.closeSourceEnrollmentIfActive(queue.enrollmentId(), today);
         try {
-            placements.insertPlacedEnrollment(newEnrollmentId, queue, target, feeVnd, LocalDate.now(clock));
+            placements.insertPlacedEnrollment(newEnrollmentId, queue, target, feeVnd, today);
         } catch (DuplicateKeyException ex) {
             throw new ApiException(CONFLICT, "Học viên đã có trong lớp này.");
         }
@@ -173,7 +174,9 @@ public class PlacementService {
         validateTransfer(enrollment, target);
 
         try {
-            placements.transferEnrollment(enrollment.enrollmentId(), target.classId(), target.branchId());
+            if (!placements.transferEnrollment(enrollment.enrollmentId(), target.classId(), target.branchId())) {
+                throw new ApiException(CONFLICT, "Không thể xếp lại lớp từ ngày khai giảng.");
+            }
         } catch (DuplicateKeyException ex) {
             throw new ApiException(CONFLICT, "Học viên đã có trong lớp chuyển đến.");
         }
@@ -198,6 +201,9 @@ public class PlacementService {
         if ("HOLD".equals(queue.queueType())) {
             throw new ApiException(BAD_REQUEST, "Yêu cầu bảo lưu không thể thực hiện xếp lớp trực tiếp.");
         }
+        if ("ENROLLED".equals(queue.sourceRegistrationStatus()) && "STUDYING".equals(queue.sourceAcademicStatus())) {
+            throw new ApiException(CONFLICT, "Học viên đang học. Chỉ có thể xếp lớp mới sau khi kết thúc khóa.");
+        }
         if (target.classId().equals(queue.fromClassId()) || !target.courseId().equals(queue.targetCourseId())) {
             throw new ApiException(BAD_REQUEST, "Chọn lớp khác lớp cũ và đúng khóa học mong muốn.");
         }
@@ -209,8 +215,8 @@ public class PlacementService {
     private static void validateTransfer(PlacementRepository.EnrollmentState enrollment,
             PlacementRepository.TargetClass target) {
         if (!"ENROLLED".equals(enrollment.registrationStatus())
-                || !"STUDYING".equals(enrollment.academicStatus())) {
-            throw new ApiException(CONFLICT, "Chỉ có thể chuyển lớp cho học viên đang theo học.");
+                || !"ASSIGNED".equals(enrollment.academicStatus())) {
+            throw new ApiException(CONFLICT, "Chỉ có thể xếp lại lớp cho học viên ở trạng thái Đã xếp, trước ngày khai giảng.");
         }
         if (target.classId().equals(enrollment.classId()) || !target.courseId().equals(enrollment.courseId())) {
             throw new ApiException(BAD_REQUEST, "Chọn lớp khác lớp hiện tại và thuộc cùng khóa học.");

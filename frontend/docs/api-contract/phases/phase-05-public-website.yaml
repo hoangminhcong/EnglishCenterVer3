@@ -57,6 +57,9 @@ paths:
       tags: [PublicWebsite]
       operationId: listPublicCourses
       summary: "#13 Lấy danh sách khóa học đã xuất bản (status=ACTIVE)"
+      description: >
+        Thẻ khóa học dùng thumbnailUrl, shortDescription hoặc description và tối đa
+        ba ý đầu của highlights. Khi khách bấm “Xem chi tiết”, client-web gọi #14 theo slug.
       x-permission: public
       x-scope: PUBLIC
       parameters:
@@ -66,19 +69,29 @@ paths:
             type: boolean
       responses:
         '200':
-          description: Danh sách khóa học công khai.
+          description: Danh sách khóa học công khai, không kèm details.
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: './phase-04-courses-combos.yaml#/components/schemas/CourseRecord'
+                  allOf:
+                    - $ref: './phase-04-courses-combos.yaml#/components/schemas/CourseRecord'
+                  not:
+                    required: [details]
 
   /public/courses/{slug}:
     get:
       tags: [PublicWebsite]
       operationId: getPublicCourseBySlug
       summary: "#14 Xem chi tiết khóa học theo slug"
+      description: >
+        Chỉ trả khóa ACTIVE. Slug không tồn tại hoặc khóa ở trạng thái DRAFT, PAUSED
+        hay ARCHIVED trả 404. Khi mở trang, client-web tải lại nội dung Admin đã lưu
+        qua #69 hoặc #70. Nếu không có details.bannerImage, trang dùng thumbnailUrl.
+        Nếu không có details.introduction, trang dùng description khi có nội dung.
+        Các mục trống được ẩn. Khi không có mục nào để hiển thị, trang thông báo
+        nội dung chi tiết đang được cập nhật.
       x-permission: public
       x-scope: PUBLIC
       parameters:
@@ -89,7 +102,7 @@ paths:
             type: string
       responses:
         '200':
-          description: Chi tiết khóa học.
+          description: Chi tiết khóa học đang hoạt động, bao gồm details nếu đã soạn.
           content:
             application/json:
               schema:

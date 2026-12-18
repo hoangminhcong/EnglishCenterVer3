@@ -109,7 +109,9 @@ public class RegistrationService {
         Integer minimum = offer.minEntryScore();
         var commitment = score == null ? Commitment.UNDETERMINED
                 : minimum == null || score >= minimum ? Commitment.VALID : Commitment.LOST;
-        var warnings = score == null ? List.of("Học viên chưa có điểm test đầu vào.") : List.<String>of();
+        var warnings = score == null
+                ? List.of("Học viên chưa có điểm test đầu vào. Vui lòng cập nhật điểm test trước khi đăng ký.")
+                : List.<String>of();
         var view = new Preview(lead.leadId(), account.clientStudentId(), account.username(), lead.fullName(),
                 lead.email(), input.kind(), classroom.courseId(), offer.comboId(), offer.name(),
                 classroom.classId(), classroom.classCode(), classroom.schedule(), classroom.teacher(),
@@ -142,6 +144,9 @@ public class RegistrationService {
         SalesAccess.require(user, "sales.registrations.update");
         var previous = active(user, id, true);
         SalesAccess.checkVersion(input.version(), previous.version());
+        if (!previous.classId().equals(input.classId()) && !previous.canChangeClass()) {
+            throw new ApiException(CONFLICT, "Chỉ có thể đổi lớp khi học viên đã được xếp lớp và chưa đến ngày khai giảng.");
+        }
         if (!previous.classId().equals(input.classId()) || !previous.leadId().equals(input.leadId())) {
             requireNoGrades(id);
         }
@@ -151,6 +156,10 @@ public class RegistrationService {
     private Registration save(AuthUserSession user, Registration previous, RegistrationRequest input) {
         var prepared = prepare(user, input, true);
         var view = prepared.view();
+        if (view.entryTestScore() == null) {
+            throw new ApiException(BAD_REQUEST,
+                    "Học viên chưa có điểm test đầu vào. Vui lòng cập nhật điểm test trước khi đăng ký.");
+        }
         if (!Objects.equals(input.clientStudentId(), view.clientStudentId())) {
             throw new ApiException(CONFLICT, "Tài khoản học viên vừa thay đổi. Vui lòng kiểm tra lại đăng ký.");
         }
@@ -161,8 +170,10 @@ public class RegistrationService {
         }
         UUID id = previous == null ? UUID.randomUUID() : previous.id();
         try {
-            registrations.save(user.userId(), id, view, classroom.branchId(), prepared.studentId(),
-                    LocalDate.now(clock), previous == null);
+            if (!registrations.save(user.userId(), id, view, classroom.branchId(), prepared.studentId(),
+                    LocalDate.now(clock), previous == null)) {
+                throw new ApiException(CONFLICT, "Không thể đổi lớp. Vui lòng tải lại hồ sơ đăng ký.");
+            }
         } catch (DuplicateKeyException ex) {
             throw new ApiException(CONFLICT, "Học viên đã có trong lớp này.");
         }

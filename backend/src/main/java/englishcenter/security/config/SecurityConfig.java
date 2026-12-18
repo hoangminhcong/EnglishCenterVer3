@@ -60,11 +60,12 @@ class SecurityConfig {
         // CORS preflight protects the two cookie-based operations. Other writes require JSON or a bearer token.
         RequestMatcher cookieAction = request -> (refresh.matches(request) || logout.matches(request))
                 && ("CLIENT".equals(request.getHeader("X-Portal")) || "STAFF".equals(request.getHeader("X-Portal")));
-        var publicJson = List.of("login", "register", "first-login-password", "forgot-password", "reset-password")
+        var publicJson = List.of("login", "register", "verify-registration", "first-login-password",
+                        "forgot-password", "reset-password")
                 .stream().map(name -> paths.matcher(HttpMethod.POST, "/auth/" + name)).toList();
         var consultation = paths.matcher(HttpMethod.POST, "/public/consultations");
         var website = List.of("/center-info", "/branches", "/courses", "/courses/{slug}", "/schedules",
-                        "/schedules/references", "/achievements", "/news", "/news/{id}").stream()
+                        "/schedules/references", "/achievements", "/news", "/news/{id}", "/media/{id}").stream()
                 .map(path -> paths.matcher(HttpMethod.GET, "/public" + path)).toArray(RequestMatcher[]::new);
         RequestMatcher form = request -> request.getContentType() != null
                 && request.getContentType().split(";", 2)[0].trim().equalsIgnoreCase(MediaType.APPLICATION_JSON_VALUE)

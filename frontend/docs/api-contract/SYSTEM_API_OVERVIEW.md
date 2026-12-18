@@ -74,6 +74,7 @@ flowchart LR
 
 ## 3. CHI TIẾT TOÀN BỘ 135 API THEO ĐỐI TƯỢNG & PHÂN HỆ
 
+
 ### Phần 1: Xác thực & Hồ sơ cá nhân — Auth (`11 APIs`)
 
 | STT | Method & Endpoint | Từ đối tượng (Quyền) | Đến đối tượng / Tác động | Chức năng cụ thể |
@@ -100,8 +101,8 @@ flowchart LR
 | :---: | :--- | :--- | :--- | :--- |
 | 11 | `GET /public/center-info` | Khách / Học viên (`public`) | Website công khai (nguồn từ Admin CMS) | Lấy thông tin chung của trung tâm (tên thương hiệu, hotline, email, giờ làm việc, mạng xã hội...). |
 | 12 | `GET /public/branches` | Khách / Học viên / Sale / Giáo vụ (`public`) | Website công khai & dropdown cơ sở liên phân hệ | Lấy danh sách cơ sở/chi nhánh đang hoạt động (hỗ trợ query `scope=all-active\|map\|schedule`). |
-| 13 | `GET /public/courses` | Khách / Học viên (`public`) | Website công khai (nguồn từ Admin Courses) | Lấy danh sách khóa học đã xuất bản (hỗ trợ lọc `featured`, trang khóa học & dropdown form tư vấn). |
-| 14 | `GET /public/courses/:slug` | Khách / Học viên (`public`) | Website công khai | Xem chi tiết một khóa học theo `slug` (`CourseDetailPage`). |
+| 13 | `GET /public/courses` | Khách / Học viên (`public`) | Website công khai (nguồn từ Admin Courses) | Lấy danh sách khóa học `ACTIVE` cho thẻ khóa học và form tư vấn. Hỗ trợ lọc `featured`. Danh sách không kèm `details`. |
+| 14 | `GET /public/courses/:slug` | Khách / Học viên (`public`) | Website công khai | Nút **Xem chi tiết** tải khóa `ACTIVE` theo `slug`, kèm `details` nếu đã lưu. Trả 404 khi khóa không tồn tại hoặc không hoạt động. |
 | 15 | `GET /public/schedules` | Khách / Học viên (`public`) | Website công khai (nguồn từ Giáo vụ mở lớp) | Xem lịch khai giảng công khai theo cơ sở & tháng (`SchedulePage`). |
 | 16 | `GET /public/schedules/references` | Khách / Học viên / Giáo vụ (`public`) | Website công khai & form tạo lớp Giáo vụ | Lấy danh mục ca học / khung lịch chuẩn (VD: `246-18`, `246-20`, `357-18`, `357-20`) phục vụ bảng lịch tham khảo và form mở lớp mới. |
 | 17 | `GET /public/achievements` | Khách / Học viên (`public`) | Website công khai (nguồn từ Admin CMS) | Lấy danh sách học viên điểm cao / vinh danh đã xuất bản (`/hoc-vien`). |
@@ -197,12 +198,23 @@ flowchart LR
 
 | STT | Method & Endpoint | Từ đối tượng (Quyền) | Đến đối tượng / Tác động | Chức năng cụ thể |
 | :---: | :--- | :--- | :--- | :--- |
-| 68 | `GET /staff/courses` | **Admin / Giáo vụ** (`courses.view`, `classes.view`, `course-content.view`, `training.view`, `toeic_config.view`) | Admin & Giáo vụ (`context=CLASS_CREATE\|CURRICULUM`) | Xem danh sách quản trị các khóa học TOEIC (kèm học phí, mục tiêu đầu ra, trạng thái). |
-| 69 | `POST /staff/courses` | **Admin** (`courses.create`) | **Website / Sale / Giáo vụ** | Thêm khóa học TOEIC mới trên tab Khóa học (`CoursesPage`). |
-| 70 | `PUT /staff/courses/:id` | **Admin** (`courses.update`) | **Website / Sale / Giáo vụ** | Cập nhật thông tin, học phí, ảnh bìa, đầu ra và trạng thái khóa học. |
+| 68 | `GET /staff/courses` | **Admin / Giáo vụ** (`courses.view`, `classes.view`, `course-content.view`, `training.view`, `toeic_config.view`) | Admin & Giáo vụ (`context=CLASS_CREATE\|CURRICULUM`) | Admin mở **Sửa chi tiết** từ danh sách không truyền `context` để lấy `version` và `details` đã lưu. Giáo vụ và truy vấn có `context` chỉ nhận thông tin chung. |
+| 69 | `POST /staff/courses` | **Admin** (`courses.create`) | **Website / Sale / Giáo vụ** | Tạo khóa học, có thể soạn `details` ngay trên thẻ **Trang chi tiết**. Không cần gửi `version` khi tạo. |
+| 70 | `PUT /staff/courses/:id` | **Admin** (`courses.update`) | **Website / Sale / Giáo vụ** | Lưu thông tin chung và trang chi tiết. Khi gửi `details`, bắt buộc có `version`. Phản hồi trả bản ghi đã lưu với phiên bản mới. |
 | 71 | `GET /staff/course-combos` | **Admin** (`courses.view`) | Admin (`CoursesPage` — tab Combo khóa học) | Xem danh sách combo khóa học (tên combo, lộ trình khóa theo thứ tự, khóa xếp lớp đầu tiên, giá combo, trạng thái). |
 | 72 | `POST /staff/course-combos` | **Admin** (`courses.create`) | **Sale** (chọn combo khi đăng ký khóa học) | Tạo combo khóa học mới (tối thiểu 2 khóa khác nhau theo thứ tự lộ trình) và thiết lập giá combo. |
 | 73 | `PUT /staff/course-combos/:id` | **Admin** (`courses.update`) | **Sale** | Chỉnh sửa tên, thứ tự các khóa trong combo, giá combo hoặc trạng thái áp dụng. |
+
+**Luồng sửa trang chi tiết khóa học**
+
+1. Tại `/courses`, Admin chọn **Sửa chi tiết** hoặc **Sửa → Trang chi tiết**. Form dùng dữ liệu từ #68. Thẻ **Thông tin chung** chứa ảnh đại diện, mô tả và điểm nổi bật trên thẻ khóa học.
+2. Admin soạn ảnh bìa, giới thiệu, lợi ích, đầu ra và video, phương pháp giảng dạy, chương trình học, thư viện ảnh, cảm nhận và câu hỏi thường gặp. Ảnh chọn từ máy được tải qua #88 với `category=COURSE`. Chương trình công khai độc lập với giáo trình từng buổi của Giáo vụ (#111–113).
+3. Khi chọn **Lưu thay đổi**, form gửi #70 với thông tin chung, toàn bộ `details` và `version` lúc mở form. Backend lưu vào `courses.details` (JSONB, migration 014). Gửi `details: {}` để xóa nội dung riêng. Bỏ hẳn trường `details` để giữ nguyên. Thiếu phiên bản khi gửi `details` trả 400. Phiên bản cũ trả 409.
+4. Với khóa `ACTIVE`, khách bấm **Xem chi tiết** để tải #14. Trang dùng ảnh đại diện khi thiếu ảnh bìa và dùng mô tả chi tiết khi chưa soạn giới thiệu riêng. Trang ẩn các mục trống.
+
+**Khi form không nhận được nội dung đã lưu.** Nếu form thiếu `details` nhưng #68 đã có dữ liệu, giao diện chặn lưu để tránh ghi đè. Nếu gửi `details` mà phản hồi #69 hoặc #70 thiếu trường này, form giữ nguyên và cảnh báo. Sao chép phần vừa nhập trước khi đóng form. Kiểm tra hai portal đang trỏ tới backend hỗ trợ `details`, rồi mở lại **Sửa chi tiết** để lấy phiên bản mới nhất.
+
+Xem [schema CourseDetails và ví dụ cập nhật ở Phase 04](phases/phase-04-courses-combos.yaml) và [quy tắc hiển thị ở Phase 05](phases/phase-05-public-website.yaml).
 
 #### 4.4. Cấu hình Bảng quy đổi điểm TOEIC (`5 APIs`)
 
@@ -254,10 +266,10 @@ flowchart LR
 | 100 | `POST /staff/sales/leads/:id/claim` | **Sale** (`sales.leads.update`) | Khách hàng từ website (`WEB_UNASSIGNED` → `MINE`) | Nút "Tư vấn" nhận phụ trách một khách hàng vừa gửi form tư vấn từ website về danh sách của mình. |
 | 101 | `GET /registration-options` | **Sale** (`sales.courses.view`, `sales.registrations.create`) | Danh mục Khóa lẻ & Combo (`SalesNewRegistrationPage`) | Lấy danh sách sản phẩm đăng ký theo loại `kind=SINGLE\|COMBO` và chi tiết theo `courseId`/`comboId`. |
 | 102 | `GET /staff/sales/registrations` | **Sale** (`sales.registrations.view`, `OWN`) | Danh sách hồ sơ đăng ký (`SalesRegistrationsListPage`) | Xem danh sách hồ sơ đăng ký khóa học do mình lập (lọc theo `month`, `year`). |
-| 103 | `GET /staff/sales/registrations/:id` | **Sale** (`sales.registrations.view`, `OWN`) | Chi tiết 1 hồ sơ đăng ký | Tải chi tiết hồ sơ đăng ký khi bấm nút "Sửa" (`?edit=:id`). |
+| 103 | `GET /staff/sales/registrations/:id` | **Sale** (`sales.registrations.view`, `OWN`) | Chi tiết 1 hồ sơ đăng ký | Tải chi tiết hồ sơ đăng ký khi bấm nút "Sửa" (`?edit=:id`). Giữ lớp hiện tại khi `canChangeClass=false`. |
 | 104 | `POST /staff/sales/registrations/preview` | **Sale** (`sales.registrations.create`) | Sale (`SalesNewRegistrationPage` — bước "Tiếp tục") | Xem trước tổng hợp đăng ký: đánh giá cam kết đầu ra (`VALID`/`LOST`/`UNDETERMINED`), học phí và thông tin tài khoản học viên tự liên kết. |
 | 105 | `POST /staff/sales/registrations` | **Sale** (`sales.registrations.create`) | **Giáo vụ** (tạo ghi danh / đưa vào hàng đợi xếp lớp) | Xác nhận đăng ký khóa lẻ hoặc combo khóa học (hỗ trợ header `Idempotency-Key`). |
-| 106 | `PUT /staff/sales/registrations/:id` | **Sale** (`sales.registrations.update`, `OWN`) | Hồ sơ đăng ký | Cập nhật thông tin hồ sơ đăng ký đã lập (có kiểm tra `version`). |
+| 106 | `PUT /staff/sales/registrations/:id` | **Sale** (`sales.registrations.update`, `OWN`) | Hồ sơ đăng ký | Cập nhật hồ sơ có kiểm tra `version`. Trả 409 nếu đổi `classId` từ ngày khai giảng của lớp hiện tại hoặc khi đã có điểm. |
 | 107 | `POST /staff/sales/registrations/:id/status` | **Sale** (`sales.registrations.update`, `OWN`) | Hồ sơ đăng ký | Hủy hồ sơ đăng ký (`toStatus: 'CANCELLED'`) từ nút "Xóa" trên danh sách đăng ký. |
 
 ---
@@ -284,13 +296,28 @@ flowchart LR
 
 | STT | Method & Endpoint | Từ đối tượng (Quyền) | Đến đối tượng / Tác động | Chức năng cụ thể |
 | :---: | :--- | :--- | :--- | :--- |
-| 114 | `GET /staff/academic/students` | **Giáo vụ** (`students.view`) | Danh sách Học viên (`AcademicStudentsPage` — tab Học viên) | Xem danh sách học viên theo trạng thái (`STUDYING`, `ON_HOLD`, `STOPPED`), cơ sở, từ khóa & phân trang. |
-| 115 | `GET /staff/academic/placement-queue` | **Giáo vụ** (`class-placement.view`) | Hàng đợi xếp lớp & bảo lưu (`AcademicStudentsPage` & `StaffHeader`) | Xem danh sách học viên chờ xếp lớp (học tiếp, học lại, bảo lưu quay lại, mới đăng ký) và yêu cầu bảo lưu chờ duyệt. |
+| 114 | `GET /staff/academic/students` | **Giáo vụ** (`students.view`) | Danh sách Học viên (`AcademicStudentsPage` — tab Học viên) | Lọc theo trạng thái (`ASSIGNED`, `STUDYING`, `ON_HOLD`, `STOPPED`), cơ sở, từ khóa và phân trang. Mỗi lượt ghi danh trả mã lớp (`classCode`), hình thức đăng ký (`kind`) và tên combo (`comboName`). |
+| 115 | `GET /staff/academic/placement-queue` | **Giáo vụ** (`class-placement.view`) | Hàng đợi xếp lớp & bảo lưu (`AcademicStudentsPage` & `StaffHeader`) | Xem học viên chờ xếp lớp và yêu cầu bảo lưu chờ duyệt. Mỗi hồ sơ trả khóa học mong muốn (`targetCourseName`) cùng `kind` và `comboName` của lượt ghi danh nguồn. |
 | 116 | `PATCH /staff/academic/placement-queue/:queueId/commitment` | **Giáo vụ** (`class-placement.assign`) | Hồ sơ hàng đợi của **Học viên** | Nút "Sửa cam kết" cập nhật trạng thái cam kết đầu ra (`VALID` / `LOST`, có kiểm tra `version`). |
 | 117 | `POST /staff/academic/student-requests/:id/status` | **Giáo vụ** (`student-status.manage`) | **Học viên** + **Giảng viên** | Nút "Duyệt bảo lưu" (`decision: 'APPROVE_HOLD'`) xử lý yêu cầu bảo lưu của học viên và đồng bộ trạng thái lớp. |
-| 118 | `POST /staff/academic/placement-preview` | **Giáo vụ** (`class-placement.assign`, `classes.transfer_students`) | Giáo vụ (xem trước trước khi chốt) | Xem trước thông tin xếp lớp / chuyển lớp (`queueId` hoặc `enrollmentId` + `targetClassId`), kèm tính phí học lại nếu cam kết `LOST`. |
-| 119 | `POST /staff/academic/placement-confirm` | **Giáo vụ** (`class-placement.assign`) | **Học viên** (xếp vào lớp) + **Giảng viên** (có HV mới) | Xác nhận xếp lớp từ hàng đợi (`Idempotency-Key`), tạo ghi danh lớp mới và cập nhật sĩ số lớp. |
-| 120 | `POST /staff/academic/class-transfers` | **Giáo vụ** (`classes.transfer_students`) | **Học viên** + **2 Giảng viên (lớp cũ/mới)** | Nút "Xếp lại lớp" điều chuyển học viên từ lớp cũ sang lớp mới và đồng bộ lại sĩ số 2 lớp. |
+| 118 | `POST /staff/academic/placement-preview` | **Giáo vụ** (`class-placement.assign`, `classes.transfer_students`) | Giáo vụ (xem trước khi chốt) | Xem trước thông tin xếp lớp / chuyển lớp (`queueId` hoặc `enrollmentId` + `targetClassId`), kèm tính phí học lại nếu cam kết `LOST`. Từ chối chuyển lớp khi đang học. |
+| 119 | `POST /staff/academic/placement-confirm` | **Giáo vụ** (`class-placement.assign`) | **Học viên** (xếp vào lớp) + **Giảng viên** (có HV mới) | Xác nhận xếp lớp từ hàng đợi (`Idempotency-Key`), tạo ghi danh và trả trạng thái theo ngày khai giảng của lớp mới. Không thay lớp của học viên đang học. |
+| 120 | `POST /staff/academic/class-transfers` | **Giáo vụ** (`classes.transfer_students`) | **Học viên** + **2 Giảng viên (lớp cũ/mới)** | Chỉ cho **Xếp lại lớp** khi `canReassign=true`. Kiểm tra lại ngày khai giảng, lớp hiện tại, phiên bản và chỗ trống trước khi chuyển sang lớp khác cùng khóa và ghi lịch sử. |
+
+**Trạng thái học và quyền xếp lại lớp**
+
+| Trạng thái trên tab Học viên | Quy tắc theo ngày tại Việt Nam | Xếp lại lớp |
+| --- | --- | --- |
+| Đã xếp (`ASSIGNED`) | Đã ghi danh và chưa đến ngày khai giảng của lớp hiện tại. | Có nếu Giáo vụ có quyền `classes.transfer_students`. |
+| Đang học (`STUDYING`) | Từ ngày khai giảng đến hết ngày kết thúc. | Không. |
+| Bảo lưu (`ON_HOLD`) | Ghi danh đang bảo lưu. | Không. Dùng luồng quay lại học sau bảo lưu. |
+| Ngừng học (`STOPPED`) | Ghi danh đã ngừng học. | Không. |
+
+API #114 tính trạng thái từ từng lượt ghi danh `ENROLLED` trước khi lọc và phân trang. Ghi danh `STUDYING` trong DB tự hiển thị **Đã xếp** trước ngày khai giảng. Khi chưa có ngày kết thúc, học viên tiếp tục ở trạng thái **Đang học** cho tới khi khóa hoàn thành hoặc trạng thái ghi danh thay đổi. Bộ lọc **Tất cả** không gồm khóa đã hoàn thành, đã qua ngày kết thúc hoặc ghi danh đã chuyển lớp.
+
+Từ 00:00 ngày khai giảng (`Asia/Ho_Chi_Minh`), #118 và #120 từ chối xếp lại lớp với HTTP 409, kể cả khi đã xem trước hôm trước. Hàng đợi #115 cũng khóa `canPlace` khi học viên đang học ở lớp nguồn. Sale dùng `canChangeClass` từ hồ sơ đăng ký để khóa lựa chọn lớp, backend kiểm tra lại khi lưu qua #106.
+
+Với khóa lẻ (`kind = SINGLE`), cột **Hình thức đăng ký** hiển thị tên khóa học (`courseName`) ở tab Học viên và tên khóa học mong muốn (`targetCourseName`) ở tab Học viên cần xếp lớp. Với combo (`kind = COMBO`), cả hai tab hiển thị tên combo (`comboName`).
 
 ---
 
@@ -355,9 +382,9 @@ flowchart LR
 ### Điểm cần lưu ý khi nối Backend thật
 
 1. **Hiện trạng tích hợp của hai portal**
-   - Phase 01 dùng HTTP cho cả 11 API xác thực và hồ sơ. Xem [cấu hình backend](../../../backend/docs/SECURITY.md). Các chức năng dưới đây vẫn dùng dữ liệu mẫu cục bộ.
+   - Phase 01 dùng HTTP cho cả 11 API xác thực và hồ sơ. Xem [cấu hình backend](../../../backend/docs/SECURITY.md).
    - Các trang `Sales`, `Academic`, `Teacher` đã định nghĩa sẵn đúng verb + path qua `localWorkflow` (`roleWorkflows/*.mjs`); khi nối backend thật chỉ cần trỏ adapter sang HTTP client gọi đúng các endpoint trên.
-   - Các trang `Admin`, `client-web` (bao gồm `Vocabulary` ở `gardenRepository.ts`) và `Combo khóa học` (`CoursesPage.tsx`) đang đọc/ghi trực tiếp `localStorage` và cần nối vào các endpoint tương ứng trong tài liệu này (bao gồm `POST /staff/media/upload` thay cho base64 dataURL).
+   - Quản lý khóa học và combo trên `staff-web` dùng HTTP (#68–73). Danh sách và trang chi tiết trên `client-web` đọc từ #13–14. Nội dung khóa học được lưu ở backend và dùng chung giữa hai portal.
 2. **Các màn hình / code cũ chưa mount (đã loại khỏi danh sách API):**
    - `client-web`: `/student/tuition`, `/student/learning-plan`, `/student/schedule`, `/student/profile` chưa gắn vào thanh điều hướng; `CareersPage`, `articles`, `learning-materials` chưa mount trong router.
    - `staff-web`: `accounting`, `tuition`, `JobsPage`, `MaterialsPage` và các trang chi tiết cũ của `Sales`/`Academic`/`Teacher` đã bị gỡ khỏi router/sidebar.

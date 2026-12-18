@@ -19,6 +19,13 @@ import {
   translated,
 } from '@/shared/workflow'
 
+const academicStatuses = [
+  ['ASSIGNED', 'Đã xếp'],
+  ['STUDYING', 'Đang học'],
+  ['ON_HOLD', 'Bảo lưu'],
+  ['STOPPED', 'Ngừng học'],
+] as const
+
 const commitments = [
   ['VALID', 'Còn'],
   ['LOST', 'Mất'],
@@ -203,13 +210,7 @@ export function AcademicStudentsPage() {
               setFilter(v)
               setPage(1)
             },
-            queue
-              ? commitments
-              : [
-                  ['STUDYING', 'Đang học'],
-                  ['ON_HOLD', 'Bảo lưu'],
-                  ['STOPPED', 'Ngừng học'],
-                ],
+            queue ? commitments : academicStatuses,
             'Tất cả',
           )}
           {queue && (
@@ -225,6 +226,7 @@ export function AcademicStudentsPage() {
                 { label: 'Họ tên', tone: 'emphasis' },
                 'Số điện thoại',
                 { label: 'Khóa học mong muốn', tone: 'support' },
+                'Hình thức đăng ký',
                 'Cơ sở cũ',
                 'Cơ sở mong muốn',
                 'Ca học',
@@ -237,13 +239,17 @@ export function AcademicStudentsPage() {
             : [
                 { label: 'Họ tên', tone: 'emphasis' },
                 'Số điện thoại',
-                { label: 'Khóa học', tone: 'support' },
+                { label: 'Mã lớp', tone: 'support' },
+                'Hình thức đăng ký',
                 { label: 'Trạng thái', tone: 'status' },
                 { label: 'Cam kết', tone: 'status' },
                 'Hành động',
               ],
           data.map((r) => {
             const queueKind = text(r, 'queueType')
+            const registration = r.kind === 'SINGLE'
+              ? text(r, queue ? 'targetCourseName' : 'courseName')
+              : text(r, 'comboName')
             const hold = queueKind === 'HOLD'
             return {
               key: keyOf(r, queue ? 'queueId' : 'enrollmentId'),
@@ -253,6 +259,7 @@ export function AcademicStudentsPage() {
                 ...(queue
                   ? [
                       text(r, 'targetCourseName'),
+                      registration,
                       text(r, 'previousBranch'),
                       text(r, 'desiredBranchName') || '—',
                       text(r, 'scheduleLabel') || '—',
@@ -266,13 +273,9 @@ export function AcademicStudentsPage() {
                       ]),
                     ]
                   : [
-                      text(r, 'courseName'),
-                      translated(text(r, 'academicStatus'), [
-                        ['STUDYING', 'Đang học'],
-                        ['COMPLETED', 'Hoàn thành'],
-                        ['ON_HOLD', 'Bảo lưu'],
-                        ['STOPPED', 'Ngừng học'],
-                      ]),
+                      text(r, 'classCode'),
+                      registration,
+                      translated(text(r, 'academicStatus'), academicStatuses),
                       translated(text(r, 'commitment'), commitmentLabels),
                     ]),
                 ...(queue
@@ -314,7 +317,8 @@ export function AcademicStudentsPage() {
                         key="place"
                         type="button"
                         className="section-row-action"
-                        disabled={!r.canReassign}
+                        disabled={r.academicStatus !== 'ASSIGNED' || !r.canReassign}
+                        title={r.academicStatus === 'STUDYING' ? 'Không thể xếp lại lớp từ ngày khai giảng' : undefined}
                         onClick={() => open(r, 'place')}
                       >
                         Xếp lại lớp
@@ -447,7 +451,7 @@ export function AcademicStudentsPage() {
                       { label: 'Sĩ số', tone: 'support' },
                       'Giảng viên',
                     ],
-                    rows(available.data).map((r) => {
+                    rows(available.data).filter((r) => queue || r.classId !== row.classId).map((r) => {
                       const id = keyOf(r, 'classId')
                       return {
                         key: id,

@@ -127,4 +127,10 @@ public class VocabularyController {
             @Valid @RequestBody ParseTextRequest request) {
         return service.parseRawText(caller.user(), request);
     }
+
+    @PostMapping("/scan-image")
+    ParseTextResponse scanVocabularyImage(@AuthenticationPrincipal SessionPrincipal caller,
+            @Valid @RequestBody ScanImageRequest request) {
+        return service.scanVocabularyImage(caller.user(), request);
+    }
 }

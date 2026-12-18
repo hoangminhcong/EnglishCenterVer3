@@ -80,6 +80,12 @@ public class TrainingRepository {
 
     private List<CenterClass> list(ClassFilter filter, View view) {
         var supervision = view.supervision();
+        String applicationFields = view.applicant() == null
+                ? "NULL AS conflict_class_code, NULL AS conflict_date, FALSE AS can_apply,"
+                : """
+                  clash.class_code AS conflict_class_code, clash.session_date AS conflict_date,
+                  (:apply AND app.id IS NULL AND clash.class_code IS NULL) AS can_apply,
+                  """;
         String sql = """
                 SELECT c.id, c.id AS class_id, c.class_code, c.course_id, k.name AS course_name,
                        c.branch_id, b.name AS branch_name, c.study_mode, c.schedule_slot_id AS schedule_id,
@@ -94,7 +100,7 @@ public class TrainingRepository {
                                  WHERE a.class_id=c.id),0) AS homework_completion_percent,
                        effective.status, c.approval_status, c.recruitment_status, c.teaching_status,
                        app.id AS application_id, app.status AS request_status,
-                       (:apply AND app.id IS NULL AND c.teacher_id IS NULL) AS can_apply,
+                """ + applicationFields + """
                        (:approve AND (c.approval_status='PENDING' OR app.id IS NOT NULL)) AS can_approve,
                        c.is_published_on_web AS is_published, c.version
                 """ + CLASS_ROWS + """
@@ -111,10 +117,11 @@ public class TrainingRepository {
                 ) attendance
                 """ + " LEFT JOIN teacher_class_applications app ON app.class_id=c.id AND ";
         var args = new HashMap<String, Object>();
-        args.put("apply", view.applicant() != null && view.canAct());
         args.put("approve", view.approvals() && view.canAct());
         if (view.applicant() != null) {
-            sql += "app.teacher_id=:teacher " + TEACHER + " WHERE " + UNASSIGNED;
+            sql += "app.teacher_id=:teacher " + TEACHER
+                    + " LEFT JOIN LATERAL (" + TeachingScheduleSql.FIRST_CONFLICT + ") clash ON TRUE WHERE " + UNASSIGNED;
+            args.put("apply", view.canAct());
             args.put("teacher", view.applicant());
         } else if (view.approvals()) {
             sql += "app.status='PENDING' " + TEACHER + " WHERE " + UNASSIGNED

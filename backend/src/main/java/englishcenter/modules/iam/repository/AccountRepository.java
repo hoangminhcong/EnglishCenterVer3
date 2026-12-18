@@ -64,20 +64,113 @@ public class AccountRepository {
     }
 
     public UUID register(RegisterStudentRequest input, String email, String hash) {
+        return registerRaw(input.username(), email, hash, input.fullName(), input.phone());
+    }
+
+    public UUID registerRaw(String username, String email, String hash, String fullName, String phone) {
         UUID id = UUID.randomUUID();
         jdbc.sql("""
                 INSERT INTO user_accounts(id, username, email, password_hash, full_name, phone, account_type, portal_type)
                 VALUES (?, ?, ?, ?, ?, ?, 'STUDENT', 'CLIENT')
-                """).params(id, input.username(), email, hash, input.fullName(), input.phone()).update();
+                """).params(id, username, email, hash, fullName, phone).update();
         jdbc.sql("""
                 INSERT INTO student_profiles(id, user_id, student_code, full_name, phone, email, created_by_user_id)
                 VALUES (?, ?, ?, ?, ?, ?, ?)
-                """).params(UUID.randomUUID(), id, "HV-" + id, input.fullName(), input.phone(), email, id).update();
+                """).params(UUID.randomUUID(), id, "HV-" + id, fullName, phone, email, id).update();
         jdbc.sql("""
                 INSERT INTO user_role_assignments(user_id, role_id) SELECT ?, id FROM roles WHERE code = 'STUDENT'
                 """).param(id).update();
         audit(id, "CREATED");
         return id;
+    }
+
+    public record PendingRegistration(UUID id, String username, String email, String passwordHash,
+                                      String fullName, String phone) {
+        @Override public String toString() { return "PendingRegistration[redacted]"; }
+    }
+
+    public boolean hasUnlinkedEnrolledLeadByEmail(String email) {
+        return jdbc.sql("""
+                SELECT EXISTS (
+                    SELECT 1
+                    FROM leads l
+                    JOIN enrollments e ON e.lead_id = l.id
+                    WHERE LOWER(l.email) = LOWER(?)
+                      AND l.linked_student_id IS NULL
+                      AND e.registration_status = 'ENROLLED'
+                )
+                """).param(email).query(Boolean.class).single();
+    }
+
+    public void createPendingRegistration(RegisterStudentRequest input, String email, String passwordHash,
+                                          String tokenHash, Instant expiresAt) {
+        jdbc.sql("UPDATE pending_student_registrations SET used_at = CURRENT_TIMESTAMP WHERE LOWER(email) = LOWER(?) AND used_at IS NULL")
+                .param(email).update();
+        jdbc.sql("""
+                INSERT INTO pending_student_registrations(username, email, password_hash, full_name, phone, token_hash, expires_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """).params(input.username(), email, passwordHash, input.fullName(), input.phone(),
+                        tokenHash, expiresAt.atOffset(ZoneOffset.UTC)).update();
+    }
+
+    public Optional<PendingRegistration> consumePendingRegistration(String tokenHash, Instant now) {
+        var found = jdbc.sql("""
+                SELECT id, username, email, password_hash, full_name, phone
+                FROM pending_student_registrations
+                WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?
+                FOR UPDATE
+                """).params(tokenHash, now.atOffset(ZoneOffset.UTC))
+                .query((rs, i) -> new PendingRegistration(
+                        rs.getObject("id", UUID.class),
+                        rs.getString("username"),
+                        rs.getString("email"),
+                        rs.getString("password_hash"),
+                        rs.getString("full_name"),
+                        rs.getString("phone")))
+                .optional();
+        if (found.isEmpty()) return Optional.empty();
+        int updated = jdbc.sql("""
+                UPDATE pending_student_registrations SET used_at = CURRENT_TIMESTAMP
+                WHERE id = ? AND used_at IS NULL
+                """).param(found.get().id()).update();
+        return updated == 1 ? found : Optional.empty();
+    }
+
+    public void linkExistingEnrollmentsByEmail(UUID userId, String email) {
+        UUID studentId = jdbc.sql("SELECT id FROM student_profiles WHERE user_id = ?")
+                .param(userId).query(UUID.class).single();
+        jdbc.sql("""
+                UPDATE leads
+                SET linked_student_id = ?
+                WHERE LOWER(email) = LOWER(?) AND linked_student_id IS NULL
+                """).params(studentId, email).update();
+        jdbc.sql("""
+                UPDATE enrollments e
+                SET student_id = ?
+                FROM leads l
+                WHERE e.lead_id = l.id
+                  AND LOWER(l.email) = LOWER(?)
+                  AND e.student_id IS NULL
+                """).params(studentId, email).update();
+        jdbc.sql("""
+                UPDATE placement_queue pq
+                SET student_id = ?
+                FROM enrollments e
+                WHERE pq.enrollment_id = e.id
+                  AND e.student_id = ?
+                  AND pq.student_id IS NULL
+                """).params(studentId, studentId).update();
+        var latestStatus = jdbc.sql("""
+                SELECT academic_status
+                FROM enrollments
+                WHERE student_id = ? AND registration_status = 'ENROLLED'
+                  AND academic_status <> 'TRANSFERRED'
+                ORDER BY CASE WHEN academic_status = 'STUDYING' THEN 0 ELSE 1 END,
+                         registered_at DESC, created_at DESC
+                LIMIT 1
+                """).param(studentId).query(String.class).optional();
+        latestStatus.ifPresent(status -> jdbc.sql("UPDATE student_profiles SET learning_status = ? WHERE id = ?")
+                .params(status, studentId).update());
     }
 
     public StaffProfileDto profile(AuthUserSession user) {

@@ -44,4 +44,30 @@ public class SyllabusRepository {
         if (id != null) query.param("id", id).param("version", input.version());
         return query.query(Lesson.class).single();
     }
+
+    public void syncClassSessions(UUID courseId, Lesson saved) {
+        jdbc.sql("""
+                UPDATE class_sessions cs
+                SET syllabus_session_id=NULL, topic_title='', content='', activity_type='class'
+                FROM classes c
+                WHERE cs.class_id=c.id AND c.course_id=:course
+                  AND c.status NOT IN ('completed', 'cancelled')
+                  AND cs.syllabus_session_id=:syllabusId
+                  AND cs.session_number<>:number
+                """).param("course", courseId).param("syllabusId", saved.id())
+                .param("number", saved.sessionNumber()).update();
+        jdbc.sql("""
+                UPDATE class_sessions cs
+                SET syllabus_session_id=:syllabusId,
+                    topic_title=:title,
+                    content=:content,
+                    activity_type=:activity
+                FROM classes c
+                WHERE cs.class_id=c.id AND c.course_id=:course
+                  AND c.status NOT IN ('completed', 'cancelled')
+                  AND cs.session_number=:number
+                """).param("course", courseId).param("syllabusId", saved.id())
+                .param("title", saved.title()).param("content", saved.content())
+                .param("activity", saved.activityType()).param("number", saved.sessionNumber()).update();
+    }
 }

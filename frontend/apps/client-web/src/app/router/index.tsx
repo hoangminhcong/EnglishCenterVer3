@@ -32,6 +32,7 @@ import {
 import { AuthPage } from '@/features/auth/pages/AuthPage'
 import { ForgotPasswordPage } from '@/features/auth/pages/ForgotPasswordPage'
 import { ResetPasswordPage } from '@/features/auth/pages/ResetPasswordPage'
+import { VerifyEmailPage } from '@/features/auth/pages/VerifyEmailPage'
 import { ChangePasswordPage } from '@/features/auth/pages/ChangePasswordPage'
 import {
   StudentAssignmentsPage,
@@ -110,6 +111,7 @@ export const router = createBrowserRouter([
       { path: '/register', element: <AuthPage defaultTab="register" /> },
       { path: '/forgot-password', element: <ForgotPasswordPage /> },
       { path: '/reset-password', element: <ResetPasswordPage /> },
+      { path: '/verify-email', element: <VerifyEmailPage /> },
       { path: '/change-password', element: <ChangePasswordPage /> },
 
       { path: '/contact', element: <ContactPage /> },

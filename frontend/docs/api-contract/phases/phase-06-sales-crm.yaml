@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Phase 06 — Sales CRM (Leads & Course/Combo Registrations)
-  version: 1.0.0
+  version: 1.1.0
   description: >
     14 APIs nghiệp vụ Tư vấn tuyển sinh (#94–107 trong SYSTEM_API_OVERVIEW.md).
     Bảng DB chính: leads, enrollments, courses, course_combos, course_combo_items, classes, idempotency_keys.
@@ -371,6 +371,10 @@ paths:
       tags: [SalesRegistrations]
       operationId: updateSalesRegistration
       summary: "#106 Cập nhật hồ sơ đăng ký đã lập"
+      description: >
+        Khi đổi classId, chỉ chấp nhận hồ sơ còn được đổi lớp và chưa phát sinh điểm.
+        Từ ngày khai giảng của lớp hiện tại theo giờ Việt Nam, trả 409 nếu classId thay đổi.
+        Giữ nguyên classId khi sửa thông tin khác.
       security:
         - bearerAuth: []
       x-permission: sales.registrations.update
@@ -697,7 +701,7 @@ components:
 
     SalesRegistrationDto:
       type: object
-      required: [id, registrationId, enrollmentCode, leadId, fullName, phone, email, classId, classCode, courseId, courseName, productName, branchId, branch, schedule, occupancy, capacity, kind, commitment, tuitionVnd, offerVersion, registrationStatus, academicStatus, registeredAt, version]
+      required: [id, registrationId, enrollmentCode, leadId, fullName, phone, email, classId, classCode, courseId, courseName, productName, branchId, branch, schedule, occupancy, capacity, kind, commitment, tuitionVnd, offerVersion, registrationStatus, academicStatus, registeredAt, version, canChangeClass]
       properties:
         id:
           $ref: './common-schemas.yaml#/components/schemas/Uuid'
@@ -765,8 +769,14 @@ components:
         registrationStatus:
           type: string
           enum: [ENROLLED, CANCELLED]
+        canChangeClass:
+          type: boolean
+          description: >
+            Cho phép chọn lớp khác khi sửa ghi danh ENROLLED có academic_status STUDYING,
+            lớp chưa hoàn thành và chưa tới ngày khai giảng. Khi lưu vẫn kiểm tra điểm và version.
         academicStatus:
           type: string
+          description: Trạng thái gốc của ghi danh. Sale dùng canChangeClass để khóa lựa chọn lớp.
           enum: [STUDYING, ON_HOLD, COMPLETED, STOPPED, TRANSFERRED]
         registeredAt:
           $ref: './common-schemas.yaml#/components/schemas/IsoDate'

@@ -53,7 +53,11 @@ export function TeacherPlansPage() {
         ],
         rows(plans.data).map((r) => ({
           key: keyOf(r, 'sessionId'),
-          cells: [text(r, 'sessionNumber'), text(r, 'topic'), text(r, 'content')],
+          cells: [
+            text(r, 'sessionNumber'),
+            text(r, 'topic'),
+            <div key="content" style={{ whiteSpace: 'pre-line' }}>{text(r, 'content')}</div>,
+          ],
         })),
         classId ? 'Không có buổi phù hợp.' : 'Chọn lớp để xem kế hoạch.',
       )}

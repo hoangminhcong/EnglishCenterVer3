@@ -63,7 +63,7 @@ export function AcademicCourseContentPage() {
           cells: [
             text(r, 'sessionNumber'),
             text(r, 'title'),
-            text(r, 'content'),
+            <div key="content" style={{ whiteSpace: 'pre-line' }}>{text(r, 'content')}</div>,
             <button
               key="edit"
               type="button"

@@ -420,8 +420,16 @@ components:
           type: [string, "null"]
           enum: [PENDING, APPROVED, REJECTED, null]
           description: Trạng thái đơn nhận dạy của giảng viên hiện tại (dùng trên tab OPEN của TeacherSchedulePage).
+        conflictClassCode:
+          type: [string, "null"]
+          description: Mã lớp đã phân công trùng lịch sớm nhất với lớp đang mở của giảng viên hiện tại (tab OPEN).
+        conflictDate:
+          type: [string, "null"]
+          format: date
+          description: Ngày đầu tiên trùng lịch, kể cả ngoài tháng khai giảng.
         canApply:
           type: boolean
+          description: Chỉ cho phép nộp đơn khi có quyền, chưa nộp và không trùng lịch đã phân công.
         canApprove:
           type: boolean
         isPublished:

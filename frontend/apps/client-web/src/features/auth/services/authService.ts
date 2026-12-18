@@ -105,10 +105,26 @@ export const authService = {
   },
 
   async register({ fullName, username, email, phone, password, confirmPassword }: RegisterPayload) {
-    if (password !== confirmPassword) return failure(new Error('Mật khẩu xác nhận chưa khớp.'))
-    const user = await api.register({ fullName, username, email, phone, password })
-    publish(student(user))
-    return { success: true, message: 'Đăng ký thành công.' }
+    if (password !== confirmPassword) {
+      return { success: false, verificationRequired: false, message: 'Mật khẩu xác nhận chưa khớp.' }
+    }
+    const result = await api.register({ fullName, username, email, phone, password })
+    if (result.verificationRequired) {
+      return { success: true, verificationRequired: true, message: result.message }
+    }
+    publish(student(result.user))
+    return { success: true, verificationRequired: false, message: 'Đăng ký thành công.' }
+  },
+
+  async verifyRegistration(token: string) {
+    if (!token.trim()) return failure(new Error('Liên kết xác nhận email không hợp lệ.'))
+    try {
+      const user = await api.verifyRegistration(token.trim())
+      publish(student(user))
+      return { success: true, message: 'Xác nhận email thành công! Đang chuyển vào khóa học của bạn...' }
+    } catch (error) {
+      return failure(error)
+    }
   },
 
   async requestPasswordReset({ email }: ForgotPasswordPayload) {

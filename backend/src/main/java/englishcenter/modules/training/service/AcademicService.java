@@ -65,7 +65,7 @@ public class AcademicService {
             if (!days.matches("[2-7]+") || days.chars().distinct().count() != days.length()) {
                 throw new ApiException(CONFLICT, "Không xác định được các ngày học từ mã ca.");
             }
-            if (academic.generateSessions(id, state.sessionsCount(), days) != state.sessionsCount()) {
+            if (academic.generateSessions(id) != state.sessionsCount()) {
                 throw new ApiException(CONFLICT, "Lịch học đã thay đổi, không thể tạo trùng buổi.");
             }
         }
@@ -127,6 +127,10 @@ public class AcademicService {
     public Application apply(AuthUserSession user, TeachingRequest request) {
         UUID teacher = requireTeacher(user, "teacher.schedule.request");
         availableClass(request.classId());
+        academic.lockTeacherSchedule(teacher);
+        if (academic.conflictingSchedule(request.classId(), teacher)) {
+            throw new ApiException(CONFLICT, "Lớp này trùng với lịch dạy của bạn. Vui lòng chọn lớp khác.");
+        }
         return academic.submit(teacher, request)
                 .orElseThrow(() -> new ApiException(CONFLICT, "Bạn đã nộp đơn nhận dạy lớp này."));
     }
@@ -156,7 +160,9 @@ public class AcademicService {
         if (lessons.stream().anyMatch(l -> l.sessionNumber() == input.sessionNumber() && !l.id().equals(id))) {
             throw new ApiException(CONFLICT, "Số buổi này đã tồn tại trong khóa học.");
         }
-        return syllabus.save(courseId, id, input);
+        Lesson saved = syllabus.save(courseId, id, input);
+        syllabus.syncClassSessions(courseId, saved);
+        return saved;
     }
 
     private int sessionLimit(UUID courseId, boolean lock) {

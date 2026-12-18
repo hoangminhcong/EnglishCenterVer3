@@ -9,6 +9,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -24,16 +25,17 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * OpenAI-compatible client for Cerebras Inference with round-robin key rotation,
- * per-key cooldown on 429/401/403/5xx/network errors, and automatic model fallback.
+ * OpenAI-compatible client for Cerebras Inference (text + vision) with round-robin
+ * multi-key rotation, per-key cooldown on 429/401/403/5xx/network errors,
+ * reasoning disabled for low latency/token savings, and automatic model fallback.
  * API keys are never written to logs.
  */
 @Component
 public class CerebrasClient {
     private static final Logger log = LoggerFactory.getLogger(CerebrasClient.class);
     private static final List<String> PREFERRED_MODELS = List.of(
-            "llama3.1-8b", "llama-3.3-70b", "qwen-3-32b", "gpt-oss-120b");
-    private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(18);
+            "qwen-3.8-27b", "gpt-oss-120b", "inkling-2-small", "llama-3.3-70b", "llama3.1-8b");
+    private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(25);
     private static final Duration MODEL_CACHE_TTL = Duration.ofHours(1);
 
     private final HttpClient http = HttpClient.newBuilder()
@@ -54,7 +56,7 @@ public class CerebrasClient {
             ObjectMapper mapper,
             Clock clock,
             @Value("${app.cerebras.base-url:https://api.cerebras.ai/v1}") String baseUrl,
-            @Value("${app.cerebras.model:llama3.1-8b}") String model,
+            @Value("${app.cerebras.model:qwen-3.8-27b}") String model,
             @Value("${app.cerebras.key-1:}") String key1,
             @Value("${app.cerebras.key-2:}") String key2,
             @Value("${app.cerebras.key-3:}") String key3,
@@ -62,7 +64,7 @@ public class CerebrasClient {
         this.mapper = mapper;
         this.clock = clock;
         this.baseUrl = baseUrl == null ? "" : baseUrl.strip().replaceAll("/+$", "");
-        this.configuredModel = model == null || model.isBlank() ? "llama3.1-8b" : model.strip();
+        this.configuredModel = model == null || model.isBlank() ? "qwen-3.8-27b" : model.strip();
 
         var unique = new LinkedHashSet<String>();
         addKey(unique, key1);
@@ -88,7 +90,29 @@ public class CerebrasClient {
         return apiKeys.size();
     }
 
+    public Optional<String> completeText(String systemPrompt, String userPrompt, int maxTokens) {
+        return executeMessages(List.of(
+                Map.of("role", "system", "content", systemPrompt),
+                Map.of("role", "user", "content", userPrompt)), maxTokens);
+    }
+
     public Optional<String> completeJson(String systemPrompt, String userPrompt, int maxTokens) {
+        return completeText(systemPrompt, userPrompt, maxTokens);
+    }
+
+    public Optional<String> completeVision(String systemPrompt, String userPrompt, String dataUrl, int maxTokens) {
+        if (dataUrl == null || !dataUrl.startsWith("data:image/")) {
+            return Optional.empty();
+        }
+        List<Map<String, Object>> userContent = List.of(
+                Map.of("type", "text", "text", userPrompt),
+                Map.of("type", "image_url", "image_url", Map.of("url", dataUrl)));
+        return executeMessages(List.of(
+                Map.of("role", "system", "content", systemPrompt),
+                Map.of("role", "user", "content", userContent)), maxTokens);
+    }
+
+    private Optional<String> executeMessages(List<Map<String, Object>> messages, int maxTokens) {
         if (!isConfigured()) {
             return Optional.empty();
         }
@@ -100,16 +124,23 @@ public class CerebrasClient {
         List<Integer> order = buildAttemptOrder(start, total);
         for (int slot : order) {
             String key = apiKeys.get(slot);
-            var outcome = invokeChat(slot, key, activeModel, systemPrompt, userPrompt, maxTokens);
+            var outcome = invokeChat(slot, key, activeModel, messages, maxTokens, true);
             if (outcome.content() != null) {
                 return Optional.of(stripCodeFence(outcome.content()));
+            }
+            // Retry once without disable_reasoning if a model rejects that parameter with HTTP 400
+            if (outcome.statusCode() == 400) {
+                var retryPlain = invokeChat(slot, key, activeModel, messages, maxTokens, false);
+                if (retryPlain.content() != null) {
+                    return Optional.of(stripCodeFence(retryPlain.content()));
+                }
             }
             if (outcome.statusCode() == 404 && !retriedModelDiscovery) {
                 retriedModelDiscovery = true;
                 String fallback = discoverAvailableModel(key);
                 if (fallback != null && !fallback.equals(activeModel)) {
                     activeModel = fallback;
-                    var retry = invokeChat(slot, key, activeModel, systemPrompt, userPrompt, maxTokens);
+                    var retry = invokeChat(slot, key, activeModel, messages, maxTokens, true);
                     if (retry.content() != null) {
                         return Optional.of(stripCodeFence(retry.content()));
                     }
@@ -122,15 +153,18 @@ public class CerebrasClient {
     private record CallOutcome(int statusCode, String content) {}
 
     private CallOutcome invokeChat(int slot, String key, String model,
-            String systemPrompt, String userPrompt, int maxTokens) {
+            List<Map<String, Object>> messages, int maxTokens, boolean disableReasoning) {
         try {
-            String body = mapper.writeValueAsString(Map.of(
-                    "model", model,
-                    "temperature", 0.1,
-                    "max_tokens", Math.max(128, Math.min(maxTokens, 4096)),
-                    "messages", List.of(
-                            Map.of("role", "system", "content", systemPrompt),
-                            Map.of("role", "user", "content", userPrompt))));
+            Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put("model", model);
+            payload.put("temperature", 0.0);
+            payload.put("max_tokens", Math.max(128, Math.min(maxTokens, 4096)));
+            if (disableReasoning) {
+                payload.put("disable_reasoning", true);
+            }
+            payload.put("messages", messages);
+
+            String body = mapper.writeValueAsString(payload);
             HttpRequest request = HttpRequest.newBuilder(URI.create(baseUrl + "/chat/completions"))
                     .timeout(REQUEST_TIMEOUT)
                     .header("Authorization", "Bearer " + key)

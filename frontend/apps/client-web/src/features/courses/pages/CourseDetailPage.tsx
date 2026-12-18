@@ -66,10 +66,14 @@ export default function CourseDetailPage() {
     )
   }
 
+  const introduction: typeof course.introduction = course.introduction ?? (course.description.trim()
+    ? { paragraphs: course.description.split(/\r?\n/).filter((line) => line.trim()) }
+    : undefined)
+
   const hasAnyDetailSection = Boolean(
-    (course.introduction &&
-      (course.introduction.paragraphs.length > 0 ||
-        (course.introduction.bullets?.length ?? 0) > 0)) ||
+    (introduction &&
+      (introduction.paragraphs.length > 0 ||
+        (introduction.bullets?.length ?? 0) > 0)) ||
       (course.benefits && course.benefits.items.length > 0) ||
       (course.expectedOutcomes && course.expectedOutcomes.items.length > 0) ||
       (course.teachingMethod && course.teachingMethod.paragraphs.length > 0) ||
@@ -80,13 +84,13 @@ export default function CourseDetailPage() {
   )
 
   return (
-    <main className="ec-font bg-white">
+    <main className="ec-font bg-white [overflow-wrap:anywhere]">
       <CourseHero course={course} onConsultClick={scrollToConsultation} />
 
       <CourseIntroduction
         courseName={course.name}
         fallbackImage={course.thumbnail || course.image}
-        introduction={course.introduction}
+        introduction={introduction}
       />
 
       <CourseBenefits courseName={course.name} benefits={course.benefits} />

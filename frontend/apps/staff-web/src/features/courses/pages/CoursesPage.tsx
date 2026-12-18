@@ -1,4 +1,6 @@
-import { uploadMedia } from '@/features/content/api/mediaApi'
+import type { CourseDetails } from '@english-center/contracts'
+import { CourseDetailsEditor } from './CourseDetailsEditor'
+import { readCourseDetails } from './courseDetailsForm'
 import { coursesApi, type CourseStatus } from '../api/coursesApi'
 import { matchText, slugifyVi } from '@english-center/utils'
 import '@/styles/workflow.css'
@@ -39,13 +41,14 @@ export function CoursesPage() {
     [status, setStatus] = useState(''),
     [page, setPage] = useState(1),
     [item, setItem] = useState<Row | null>(null),
+    [showDetails, setShowDetails] = useState(false),
     [order, setOrder] = useState<string[]>([]),
     [pick, setPick] = useState(''),
     [error, setError] = useState('')
   const combo = tab === 'combo',
     states = combo ? comboStates : courseStates
   const catalog = useQuery({
-    queryKey: ['staff', 'courses', 'catalog'],
+    queryKey: ['staff', 'courses', 'catalog', 'details'],
     queryFn: () => coursesApi.listCourses(),
   })
   const combos = useQuery({
@@ -66,7 +69,8 @@ export function CoursesPage() {
     },
   })
   const close = () => setItem(null)
-  const open = (r: Row = {}) => {
+  const open = (r: Row = {}, detail = false) => {
+    setShowDetails(detail)
     setError('')
     setPick('')
     save.reset()
@@ -77,6 +81,13 @@ export function CoursesPage() {
   const submit = (e: React.FormEvent<HTMLFormElement>) => {
     const form = e.currentTarget
     const f = values(e)
+    const invalid = form.querySelector<HTMLElement>(':invalid')
+    if (invalid) {
+      setShowDetails(Boolean(invalid.closest('[data-course-details]')))
+      invalid.closest('details')?.setAttribute('open', '')
+      requestAnimationFrame(() => form.reportValidity())
+      return
+    }
     if (combo && order.length < 2) {
       setError('Chọn ít nhất hai khóa khác nhau.')
       return
@@ -84,6 +95,7 @@ export function CoursesPage() {
     const minEntryScore = f.minEntryScore ? Number(f.minEntryScore) : null
     const passingScore = f.passingScore ? Number(f.passingScore) : null
     if (minEntryScore != null && passingScore != null && passingScore < minEntryScore) {
+      setShowDetails(false)
       setError('Điểm đầu ra không được thấp hơn điểm đầu vào.')
       return
     }
@@ -92,6 +104,7 @@ export function CoursesPage() {
     const identity = edit ? { id: String(item?.id), version: Number(item?.version) } : {}
     const name = f.name.trim()
     if (!name) {
+      setShowDetails(false)
       setError(combo ? 'Nhập tên combo.' : 'Nhập tên khóa học.')
       return
     }
@@ -104,19 +117,18 @@ export function CoursesPage() {
             priceVnd: Number(f.priceVnd), courseIds: [...order],
           })
         }
-        const suffix = crypto.randomUUID().slice(0, 8)
-        const image = form.elements.namedItem('image')
-        const file = image instanceof HTMLInputElement && image.files?.[0]
-        let thumbnailUrl = f.thumbnailUrl.trim()
-        if (file) {
-          thumbnailUrl = (await uploadMedia(file, 'COURSE')).url
-          // Giữ URL để có thể sửa và gửi lại form mà không tải trùng tệp.
-          const url = form.elements.namedItem('thumbnailUrl')
-          if (url instanceof HTMLInputElement) url.value = thumbnailUrl
-          image.value = ''
+        // Form mở từ phiên bản API cũ có thể thiếu nội dung đã lưu dù version vẫn khớp.
+        if (edit && !item?.details) {
+          const current = (await coursesApi.listCourses()).find((course) => course.id === item?.id)
+          if (current?.details) {
+            throw new Error('Khóa học đã có nội dung chưa tải vào form. Hãy sao chép phần vừa nhập và mở lại Sửa chi tiết để tránh ghi đè.')
+          }
         }
-        return coursesApi.upsertCourse({
-          ...identity, name, status, thumbnailUrl, minEntryScore, passingScore,
+        const suffix = crypto.randomUUID().slice(0, 8)
+        const details = await readCourseDetails(form)
+        const thumbnailUrl = (form.elements.namedItem('thumbnailUrl') as HTMLInputElement).value.trim()
+        const saved = await coursesApi.upsertCourse({
+          ...identity, name, status, thumbnailUrl, details, minEntryScore, passingScore,
           slug: f.slug.trim() || (slugifyVi(name).slice(0, 150).replace(/-+$/, '') || 'toeic') + '-' + suffix,
           code: f.code.trim() || 'KH-' + suffix,
           scheduleTitle: f.scheduleTitle.trim() || (edit ? '' : name),
@@ -132,6 +144,10 @@ export function CoursesPage() {
           isFeatured: f.isFeatured === 'on',
           displayOrder: Number(f.displayOrder),
         })
+        if (!saved.details) {
+          throw new Error('Máy chủ chưa xác nhận lưu trang chi tiết. Hãy sao chép nội dung trước khi đóng form và kiểm tra phiên bản backend.')
+        }
+        return saved
       },
       {
         onSuccess: close,
@@ -236,12 +252,16 @@ export function CoursesPage() {
                       <strong key="price" className="course-price">{asMoney(r.listedTuitionVnd)}</strong>,
                     ]),
                 translated(text(r, 'status'), states),
-                <button key="edit"
-                  disabled={!can('courses.update') || (combo && !catalog.data)}
-                  onClick={() => open(r)}
-                >
-                  Sửa
-                </button>,
+                <div key="edit" className="wf-buttons">
+                  <button disabled={!can('courses.update') || (combo && !catalog.data)} onClick={() => open(r)}>
+                    Sửa
+                  </button>
+                  {!combo && (
+                    <button disabled={!can('courses.update')} onClick={() => open(r, true)}>
+                      Sửa chi tiết
+                    </button>
+                  )}
+                </div>,
               ],
             }
           }),
@@ -258,145 +278,156 @@ export function CoursesPage() {
       </div>
       {item &&
         dialog(
-          (edit ? 'Sửa ' : 'Thêm ') + (combo ? 'combo khóa học' : 'khóa học TOEIC'),
+          edit && !combo ? 'Sửa khóa học · ' + text(item, 'name') : (edit ? 'Sửa ' : 'Thêm ') + (combo ? 'combo khóa học' : 'khóa học TOEIC'),
           close,
-          <form onSubmit={submit}>
-            <div className="wf-grid course-form">
-              {field(combo ? 'Tên combo' : 'Tên khóa học', 'name', item.name, 'text', true, {
-                maxLength: combo ? 200 : 180,
-              })}
-              {field(combo ? 'Mã combo' : 'Mã khóa học', 'code', item.code, 'text', edit, {
-                maxLength: combo ? 60 : 40,
-                placeholder: 'Tự tạo nếu bỏ trống',
-              })}
-              {combo ? (
-                <>
-                  {field('Học phí combo (VNĐ)', 'priceVnd', item.priceVnd, 'number', true, {
-                    min: 0,
-                  })}
-                  {formSelect('Trạng thái', 'status', states, text(item, 'status') || 'ACTIVE', true)}
-                  <div className="wf-wide combo-sequence">
-                    {select(
-                      'Chọn khóa',
-                      pick,
-                      setPick,
-                      choices(
-                        options.filter((c) => !order.includes(String(c.id))),
-                        'id',
-                        'name',
-                      ),
-                    )}
-                    <button
-                      type="button"
-                      disabled={!pick}
-                      onClick={() => {
-                        setOrder([...order, pick])
-                        setPick('')
-                      }}
-                    >
-                      Thêm khóa vào combo
-                    </button>
-                    <ol>
-                      {order.map((id, i) => (
-                        <li key={id} className="wf-buttons">
-                          {i + 1}. {text(options.find((c) => c.id === id) ?? {}, 'name') || id}{' '}
-                          {i === 0 && '(Xếp lớp đầu tiên)'}{' '}
-                          <button
-                            type="button"
-                            aria-label="Đưa lên"
-                            disabled={i === 0}
-                            onClick={() => move(i, -1)}
-                          >
-                            ↑
-                          </button>
-                          <button
-                            type="button"
-                            aria-label="Đưa xuống"
-                            disabled={i === order.length - 1}
-                            onClick={() => move(i, 1)}
-                          >
-                            ↓
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setOrder(order.filter((x) => x !== id))}
-                          >
-                            Gỡ
-                          </button>
-                        </li>
-                      ))}
-                    </ol>
-                  </div>
-                </>
-              ) : (
-                <>
-                  {field(
-                    'Điểm đầu vào tối thiểu',
-                    'minEntryScore',
-                    item.minEntryScore,
-                    'number',
-                    false,
-                    { min: 0, max: 990 },
-                  )}
-                  {field('Điểm đầu ra', 'passingScore', item.passingScore, 'number', false, {
-                    min: 10,
-                    max: 990,
-                  })}
-                  {field('Tổng số buổi', 'sessionsCount', item.sessionsCount, 'number', true, {
-                    min: 1,
-                  })}
-                  {field(
-                    'Học phí niêm yết (VNĐ)',
-                    'listedTuitionVnd',
-                    item.listedTuitionVnd,
-                    'number',
-                    true,
-                    { min: 0 },
-                  )}
-                  {formSelect('Trạng thái', 'status', states, text(item, 'status') || 'DRAFT', true)}
-                  {field('Đường dẫn (slug)', 'slug', item.slug, 'text', edit, {
-                    maxLength: 160,
-                    pattern: '[a-z0-9]+(-[a-z0-9]+)*',
-                    title: 'Dùng chữ thường, số và dấu gạch ngang giữa các từ',
-                    placeholder: 'Tự tạo theo tên khóa học',
-                  })}
-                  <label className="wf-field wf-wide">
-                    Mô tả tóm tắt
-                    <textarea
-                      name="shortDescription"
-                      defaultValue={text(item, 'shortDescription')}
-                    />
-                  </label>
-                  <label className="wf-field wf-wide upload-field">
-                    Ảnh đại diện khóa học (chọn tệp để thay ảnh hiện tại)
-                    <input name="image" type="file" accept="image/png,image/jpeg,image/webp,image/gif" />
-                  </label>
-                  {field('Đường dẫn ảnh', 'thumbnailUrl', item.thumbnailUrl)}
-                  {field('Thứ tự hiển thị', 'displayOrder', item.displayOrder ?? 1, 'number', true, { min: 0 })}
-                  <label className="wf-wide">
-                    <input type="checkbox" name="isFeatured" defaultChecked={Boolean(item.isFeatured)} /> Khóa học nổi bật
-                  </label>
-                  <details className="wf-wide">
-                    <summary>Thông tin lịch học và giới thiệu khóa học</summary>
-                    <div className="wf-grid course-form">
-                      {field('Tiêu đề lịch học', 'scheduleTitle', item.scheduleTitle, 'text', false, { maxLength: 180 })}
-                      {field('Phụ đề lịch học', 'scheduleSubtitle', item.scheduleSubtitle, 'text', false, { maxLength: 240 })}
-                      {field('Mục tiêu điểm', 'targetScoreLabel', item.targetScoreLabel, 'text', false, { maxLength: 120 })}
-                      {field('Trình độ', 'levelLabel', item.levelLabel, 'text', false, { maxLength: 120 })}
-                      {field('Thời lượng', 'durationLabel', item.durationLabel, 'text', false, { maxLength: 80 })}
-                      <label className="wf-field wf-wide">
-                        Mô tả chi tiết
-                        <textarea name="description" defaultValue={text(item, 'description')} />
-                      </label>
-                      <label className="wf-field wf-wide">
-                        Điểm nổi bật (mỗi dòng một ý)
-                        <textarea name="highlights" defaultValue={Array.isArray(item.highlights) ? item.highlights.join('\n') : ''} />
-                      </label>
+          <form onSubmit={submit} className="course-editor" noValidate>
+            {!combo && tabs([
+              ['general', 'Thông tin chung'],
+              ['details', 'Trang chi tiết'],
+            ], showDetails ? 'details' : 'general', (value) => setShowDetails(value === 'details'), 'Nội dung khóa học')}
+            <div hidden={showDetails} inert={save.isPending}>
+              <div className="wf-grid course-form">
+                {field(combo ? 'Tên combo' : 'Tên khóa học', 'name', item.name, 'text', true, {
+                  maxLength: combo ? 200 : 180,
+                })}
+                {field(combo ? 'Mã combo' : 'Mã khóa học', 'code', item.code, 'text', edit, {
+                  maxLength: combo ? 60 : 40,
+                  placeholder: 'Tự tạo nếu bỏ trống',
+                })}
+                {combo ? (
+                  <>
+                    {field('Học phí combo (VNĐ)', 'priceVnd', item.priceVnd, 'number', true, {
+                      min: 0,
+                    })}
+                    {formSelect('Trạng thái', 'status', states, text(item, 'status') || 'ACTIVE', true)}
+                    <div className="wf-wide combo-sequence">
+                      {select(
+                        'Chọn khóa',
+                        pick,
+                        setPick,
+                        choices(
+                          options.filter((c) => !order.includes(String(c.id))),
+                          'id',
+                          'name',
+                        ),
+                      )}
+                      <button
+                        type="button"
+                        disabled={!pick}
+                        onClick={() => {
+                          setOrder([...order, pick])
+                          setPick('')
+                        }}
+                      >
+                        Thêm khóa vào combo
+                      </button>
+                      <ol>
+                        {order.map((id, i) => (
+                          <li key={id} className="wf-buttons">
+                            {i + 1}. {text(options.find((c) => c.id === id) ?? {}, 'name') || id}{' '}
+                            {i === 0 && '(Xếp lớp đầu tiên)'}{' '}
+                            <button
+                              type="button"
+                              aria-label="Đưa lên"
+                              disabled={i === 0}
+                              onClick={() => move(i, -1)}
+                            >
+                              ↑
+                            </button>
+                            <button
+                              type="button"
+                              aria-label="Đưa xuống"
+                              disabled={i === order.length - 1}
+                              onClick={() => move(i, 1)}
+                            >
+                              ↓
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setOrder(order.filter((x) => x !== id))}
+                            >
+                              Gỡ
+                            </button>
+                          </li>
+                        ))}
+                      </ol>
                     </div>
-                  </details>
-                </>
-              )}
+                  </>
+                ) : (
+                  <>
+                    {field(
+                      'Điểm đầu vào tối thiểu',
+                      'minEntryScore',
+                      item.minEntryScore,
+                      'number',
+                      false,
+                      { min: 0, max: 990 },
+                    )}
+                    {field('Điểm đầu ra', 'passingScore', item.passingScore, 'number', false, {
+                      min: 10,
+                      max: 990,
+                    })}
+                    {field('Tổng số buổi', 'sessionsCount', item.sessionsCount, 'number', true, {
+                      min: 1,
+                    })}
+                    {field(
+                      'Học phí niêm yết (VNĐ)',
+                      'listedTuitionVnd',
+                      item.listedTuitionVnd,
+                      'number',
+                      true,
+                      { min: 0 },
+                    )}
+                    {formSelect('Trạng thái', 'status', states, text(item, 'status') || 'DRAFT', true)}
+                    {field('Đường dẫn (slug)', 'slug', item.slug, 'text', edit, {
+                      maxLength: 160,
+                      pattern: '[a-z0-9]+(-[a-z0-9]+)*',
+                      title: 'Dùng chữ thường, số và dấu gạch ngang giữa các từ',
+                      placeholder: 'Tự tạo theo tên khóa học',
+                    })}
+                    <label className="wf-field wf-wide">
+                      Mô tả tóm tắt
+                      <textarea
+                        name="shortDescription"
+                        defaultValue={text(item, 'shortDescription')}
+                      />
+                    </label>
+                    <label className="wf-field wf-wide upload-field">
+                      Ảnh đại diện khóa học (chọn tệp để thay ảnh hiện tại)
+                      <input name="image" data-image-for="thumbnailUrl" type="file" accept="image/png,image/jpeg,image/webp,image/gif" />
+                    </label>
+                    {field('Đường dẫn ảnh', 'thumbnailUrl', item.thumbnailUrl)}
+                    {field('Thứ tự hiển thị', 'displayOrder', item.displayOrder ?? 1, 'number', true, { min: 0 })}
+                    <label className="wf-wide">
+                      <input type="checkbox" name="isFeatured" defaultChecked={Boolean(item.isFeatured)} /> Khóa học nổi bật
+                    </label>
+                    <details className="wf-wide">
+                      <summary>Thông tin lịch học và giới thiệu khóa học</summary>
+                      <div className="wf-grid course-form">
+                        {field('Tiêu đề lịch học', 'scheduleTitle', item.scheduleTitle, 'text', false, { maxLength: 180 })}
+                        {field('Phụ đề lịch học', 'scheduleSubtitle', item.scheduleSubtitle, 'text', false, { maxLength: 240 })}
+                        {field('Mục tiêu điểm', 'targetScoreLabel', item.targetScoreLabel, 'text', false, { maxLength: 120 })}
+                        {field('Trình độ', 'levelLabel', item.levelLabel, 'text', false, { maxLength: 120 })}
+                        {field('Thời lượng', 'durationLabel', item.durationLabel, 'text', false, { maxLength: 80 })}
+                        <label className="wf-field wf-wide">
+                          Mô tả chi tiết
+                          <textarea name="description" defaultValue={text(item, 'description')} />
+                        </label>
+                        <label className="wf-field wf-wide">
+                          Điểm nổi bật (mỗi dòng một ý)
+                          <textarea name="highlights" defaultValue={Array.isArray(item.highlights) ? item.highlights.join('\n') : ''} />
+                        </label>
+                      </div>
+                    </details>
+                  </>
+                )}
+              </div>
             </div>
+            {!combo && (
+              <div hidden={!showDetails} data-course-details inert={save.isPending}>
+                <CourseDetailsEditor details={item.details as CourseDetails | undefined} />
+              </div>
+            )}
             {error && <p role="alert">{error}</p>}
             {feedback(save, catalog)}
             {formActions(

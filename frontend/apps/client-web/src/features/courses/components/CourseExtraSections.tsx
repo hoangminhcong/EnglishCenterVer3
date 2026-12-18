@@ -115,7 +115,7 @@ export default function CourseExtraSections({ course }: { course: Course }) {
                 >
                   <ImageBox
                     src={item.src}
-                    alt={item.caption || course.name}
+                    alt={item.alt || item.caption || course.name}
                     label={course.code}
                     className="aspect-[4/3] w-full"
                   />

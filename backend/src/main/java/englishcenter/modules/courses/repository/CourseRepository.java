@@ -4,6 +4,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.*;
 
+import englishcenter.modules.courses.dto.CourseDetails;
 import englishcenter.modules.courses.dto.CourseDtos.*;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -21,15 +22,19 @@ public class CourseRepository {
     }
 
     public List<CourseRecord> list(CourseStatus status) {
+        return list(status, false);
+    }
+
+    public List<CourseRecord> list(CourseStatus status, boolean withDetails) {
         String filter = status == null ? "" : " WHERE status = :status";
         var query = jdbc.sql("SELECT * FROM courses" + filter + " ORDER BY display_order, name, id");
         if (status != null) query.param("status", status.name());
-        return query.query(this::course).list();
+        return query.query((rs, row) -> course(rs, withDetails)).list();
     }
 
     public Optional<CourseRecord> activeCourse(String slug) {
         return jdbc.sql("SELECT * FROM courses WHERE status='ACTIVE' AND slug=?")
-                .param(slug).query(this::course).optional();
+                .param(slug).query((rs, row) -> course(rs, true)).optional();
     }
 
     public List<CourseRecord> offerCourses(UUID id, boolean combo, boolean lock) {
@@ -39,7 +44,7 @@ public class CourseRepository {
         } else {
             sql += " WHERE c.id=?";
         }
-        return jdbc.sql(sql + (lock ? " FOR SHARE OF c" : "")).param(id).query(this::course).list();
+        return jdbc.sql(sql + (lock ? " FOR SHARE OF c" : "")).param(id).query((rs, row) -> course(rs, false)).list();
     }
 
     public Optional<ComboHeader> offerCombo(UUID id, boolean lock) {
@@ -56,16 +61,17 @@ public class CourseRepository {
         String sql = create ? """
                 INSERT INTO courses (id, code, slug, name, schedule_title, schedule_subtitle, target_score_label,
                     min_entry_score, passing_score, level_label, duration_label, sessions_count, listed_tuition_vnd,
-                    short_description, description, highlights, thumbnail_url, status, is_featured, display_order)
+                    short_description, description, highlights, thumbnail_url, status, is_featured, display_order, details)
                 VALUES (:id, :code, :slug, :name, :title, :subtitle, :target, :entry, :passing, :level, :duration,
                     :sessions, :tuition, :shortDesc, :description, CAST(:highlights AS jsonb), :thumbnail,
-                    :status, :featured, :displayOrder)
+                    :status, :featured, :displayOrder, CAST(:details AS jsonb))
                 """ : """
                 UPDATE courses SET code = :code, slug = :slug, name = :name, schedule_title = :title,
                     schedule_subtitle = :subtitle, target_score_label = :target, min_entry_score = :entry,
                     passing_score = :passing, level_label = :level, duration_label = :duration,
                     sessions_count = :sessions, listed_tuition_vnd = :tuition, short_description = :shortDesc,
                     description = :description, highlights = CAST(:highlights AS jsonb), thumbnail_url = :thumbnail,
+                    details = COALESCE(CAST(:details AS jsonb), details),
                     status = :status, is_featured = :featured, display_order = :displayOrder, version = version + 1
                 WHERE id = :id
                 """;
@@ -76,12 +82,14 @@ public class CourseRepository {
                 .param("duration", input.durationLabel()).param("sessions", input.sessionsCount())
                 .param("tuition", input.listedTuitionVnd()).param("shortDesc", input.shortDescription())
                 .param("description", input.description()).param("highlights", json.writeValueAsString(input.highlights()))
+                .param("details", input.details() == null ? null : json.writeValueAsString(input.details()))
                 .param("thumbnail", thumbnail).param("status", input.status().name())
                 .param("featured", input.isFeatured()).param("displayOrder", input.displayOrder()).update();
-        return jdbc.sql("SELECT * FROM courses WHERE id = ?").param(id).query(this::course).single();
+        return jdbc.sql("SELECT * FROM courses WHERE id = ?").param(id).query((rs, row) -> course(rs, true)).single();
     }
 
-    private CourseRecord course(ResultSet rs, int row) throws SQLException {
+    private CourseRecord course(ResultSet rs, boolean withDetails) throws SQLException {
+        String details = withDetails ? rs.getString("details") : null;
         return new CourseRecord(rs.getObject("id", UUID.class), rs.getString("code"), rs.getString("slug"),
                 rs.getString("name"), rs.getString("schedule_title"), rs.getString("schedule_subtitle"),
                 rs.getString("target_score_label"), rs.getObject("min_entry_score", Integer.class),
@@ -89,7 +97,8 @@ public class CourseRepository {
                 rs.getInt("sessions_count"), rs.getLong("listed_tuition_vnd"), rs.getString("short_description"),
                 rs.getString("description"), json.readValue(rs.getString("highlights"), new TypeReference<List<String>>() {}),
                 rs.getString("thumbnail_url"), CourseStatus.valueOf(rs.getString("status")), rs.getBoolean("is_featured"),
-                rs.getInt("display_order"), rs.getInt("version"));
+                rs.getInt("display_order"), rs.getInt("version"),
+                details == null ? null : json.readValue(details, CourseDetails.class));
     }
 
     public int countCourses(List<UUID> ids) {

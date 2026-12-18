@@ -84,6 +84,54 @@ class CourseTests {
     }
 
     @Test
+    void detailsAreVersionedAndOnlyPublishedOnActiveCoursePages() throws Exception {
+        var input = course("detail");
+        var details = Map.of(
+                "introduction", Map.of("paragraphs", List.of("Giới thiệu"), "images", List.of(Map.of("src", "/intro.jpg"))),
+                "benefits", Map.of("items", List.of(Map.of("id", "b", "title", "Nghe", "description", "Luyện nghe"))),
+                "expectedOutcomes", Map.of("items", List.of("Hiểu bài"), "media", Map.of("videoUrl", "/lesson.mp4")),
+                "faqs", List.of(Map.of("id", "f", "question", "Khi nào?", "answer", "Thứ tư")));
+        input.put("details", details);
+        var created = body(request(post(COURSES), input).andExpect(status().isCreated()));
+        var path = COURSES + "/" + created.get("id").asString();
+        var page = "/public/courses/detail";
+        request(get(COURSES), null).andExpect(jsonPath("$[0].details.faqs[0].answer").value("Thứ tư"));
+        mvc.perform(get("/public/courses")).andExpect(jsonPath("$[0].details").doesNotExist());
+        mvc.perform(get(page)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.details.introduction.paragraphs[0]").value("Giới thiệu"));
+        request(put(path), input).andExpect(status().isBadRequest());
+        input.put("version", 1);
+        input.remove("details");
+        request(put(path), input).andExpect(jsonPath("$.details.benefits.items[0].title").value("Nghe"));
+        input.put("details", Map.of());
+        request(put(path), input).andExpect(status().isConflict());
+        input.put("version", 2);
+        request(put(path), input).andExpect(status().isOk());
+        mvc.perform(get(page)).andExpect(jsonPath("$.details").isEmpty());
+        input.put("version", 3);
+        input.put("status", "DRAFT");
+        input.put("details", details);
+        request(put(path), input).andExpect(status().isOk());
+        mvc.perform(get(page)).andExpect(status().isNotFound());
+        db.update("DELETE FROM role_permissions WHERE permission_id IN (SELECT id FROM permissions WHERE code = 'courses.update')");
+        input.put("version", 4);
+        request(put(path), input).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void rejectsIncompleteSectionsAndUnsafeMedia() throws Exception {
+        var input = course("invalid");
+        for (var details : List.of(Map.of("benefits", Map.of("heading", "Thiếu danh sách")),
+                Map.of("gallery", List.of(Map.of("src", "javascript:alert(1)"))),
+                Map.of("faqs", List.of(Map.of("id", "f", "question", "?", "answer", " "))),
+                Map.of("expectedOutcomes", Map.of("items", List.of("OK"),
+                        "media", Map.of("videoUrl", "https://example.org/embed/abc"))))) {
+            input.put("details", details);
+            request(post(COURSES), input).andExpect(status().isBadRequest());
+        }
+    }
+
+    @Test
     void rejectsInvalidValuesAndConflicts() throws Exception {
         for (var field : Map.of("name", " ", "slug", "ABC", "listedTuitionVnd", -1, "sessionsCount", 0,
                 "status", "INVALID", "minEntryScore", 991, "passingScore", 9, "displayOrder", -2,

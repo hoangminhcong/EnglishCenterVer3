@@ -1,17 +1,18 @@
 package englishcenter.modules.cms.service;
 
 import java.io.IOException;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
+import java.util.HexFormat;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.UUID;
 
 import englishcenter.common.exception.ApiException;
-import englishcenter.infrastructure.storage.SupabaseStorage;
 import englishcenter.modules.cms.dto.MediaAssetDto;
 import englishcenter.modules.cms.repository.MediaRepository;
 import englishcenter.modules.iam.dto.AuthUserSession;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -21,13 +22,10 @@ import static org.springframework.http.HttpStatus.BAD_REQUEST;
 
 @Service
 public class MediaService {
-    private static final Logger LOG = LoggerFactory.getLogger(MediaService.class);
-    private final SupabaseStorage storage;
     private final MediaRepository media;
     private final Clock clock;
 
-    public MediaService(SupabaseStorage storage, MediaRepository media, Clock clock) {
-        this.storage = storage;
+    public MediaService(MediaRepository media, Clock clock) {
         this.media = media;
         this.clock = clock;
     }
@@ -67,21 +65,24 @@ public class MediaService {
                 && !(declared.equals("audio/x-m4a") && format.extension().equals("m4a"))) throw invalid();
 
         UUID id = UUID.randomUUID();
-        String key = category.toLowerCase(Locale.ROOT) + "/" + id + "." + format.extension();
-        String url = storage.upload(key, format.mime(), bytes);
-        var asset = new MediaAssetDto(id, category, name, format.mime(), file.getSize(), url, clock.instant());
-        // Never hold a database connection while waiting for storage. Only compensate our own new object.
-        try {
-            media.insert(user.userId(), key, asset);
-        } catch (RuntimeException failure) {
-            try {
-                storage.remove(key);
-            } catch (RuntimeException cleanupFailure) {
-                LOG.warn("Could not remove orphan media asset {}", id);
-            }
-            throw failure;
-        }
+        String sha256 = sha256Hex(bytes);
+        String key = "db/" + category.toLowerCase(Locale.ROOT) + "/" + id + "." + format.extension();
+        String url = "/api/v1/public/media/" + id;
+        var asset = new MediaAssetDto(id, category, name, format.mime(), bytes.length, url, clock.instant());
+        media.insert(user.userId(), key, asset, bytes, sha256);
         return asset;
+    }
+
+    public Optional<MediaRepository.BinaryAsset> findBinary(UUID id) {
+        return media.findBinaryById(id);
+    }
+
+    private static String sha256Hex(byte[] bytes) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+        } catch (NoSuchAlgorithmException ex) {
+            throw new IllegalStateException(ex);
+        }
     }
 
     private record Format(String mime, String extension) {}

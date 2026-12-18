@@ -36,7 +36,7 @@ export default function CourseVideo({ courseName, media }: CourseVideoProps) {
             className="group relative block w-full text-left focus:outline-none focus-visible:ring-4 focus-visible:ring-cyan-300"
           >
             <ImageBox
-              src={media.thumbnailUrl}
+              src={media.thumbnailUrl || ''}
               alt={media.title || `Video giới thiệu ${courseName}`}
               label={courseName}
               className="aspect-[16/9] w-full transition-transform duration-300 group-hover:scale-[1.03]"
@@ -59,7 +59,7 @@ export default function CourseVideo({ courseName, media }: CourseVideoProps) {
           </button>
         ) : (
           <ImageBox
-            src={media.thumbnailUrl}
+            src={media.thumbnailUrl || ''}
             alt={media.title || `Minh họa đầu ra ${courseName}`}
             label={courseName}
             className="aspect-[16/9] w-full"

@@ -29,6 +29,18 @@ function normalize(term: string) {
   return term.trim().toLowerCase().replaceAll('’', "'")
 }
 
+export function primeWordMetaCache(entries: ParsedVocabEntry[]) {
+  for (const item of entries) {
+    const en = item.en?.trim()
+    if (!en) continue
+    const ipa = item.ipa?.trim() || ''
+    const pos = item.pos?.trim() || ''
+    if (ipa || pos) {
+      metaCache.set(normalize(en), { en, ipa, pos })
+    }
+  }
+}
+
 export async function lookupWordMeta(terms: string[]): Promise<Record<string, LookupWordMeta>> {
   const uniqueTerms = [...new Set(terms.map(t => t.trim()).filter(Boolean))]
   const result: Record<string, LookupWordMeta> = {}
@@ -79,5 +91,17 @@ export async function parseVocabularyTextWithAi(rawText: string): Promise<Parsed
   const response = await clientRequest<ParseTextResponse>('POST', '/students/me/vocabulary/parse-text', {
     rawText: trimmed.slice(0, 12000),
   })
-  return response?.entries ?? []
+  const entries = response?.entries ?? []
+  primeWordMetaCache(entries)
+  return entries
+}
+
+export async function scanVocabularyImageWithAi(imageDataUrl: string): Promise<ParsedVocabEntry[]> {
+  if (!imageDataUrl) return []
+  const response = await clientRequest<ParseTextResponse>('POST', '/students/me/vocabulary/scan-image', {
+    imageDataUrl,
+  })
+  const entries = response?.entries ?? []
+  primeWordMetaCache(entries)
+  return entries
 }

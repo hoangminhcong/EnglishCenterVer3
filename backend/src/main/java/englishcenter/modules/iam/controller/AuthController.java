@@ -42,10 +42,24 @@ public class AuthController {
         return respond(accounts.login(input, agent(request)), HttpStatus.OK, request);
     }
 
+    public record PendingVerificationResponse(boolean verificationRequired, String message) {}
+
     @PostMapping("/register")
-    ResponseEntity<AuthSessionResponse> register(@Valid @RequestBody RegisterStudentRequest input,
-                                                  HttpServletRequest request) {
-        return respond(accounts.register(input, agent(request)), HttpStatus.CREATED, request);
+    ResponseEntity<?> register(@Valid @RequestBody RegisterStudentRequest input,
+                               HttpServletRequest request) {
+        var result = accounts.register(input, agent(request));
+        if (result.verificationRequired()) {
+            return ResponseEntity.status(HttpStatus.ACCEPTED)
+                    .cacheControl(CacheControl.noStore())
+                    .body(new PendingVerificationResponse(true, result.message()));
+        }
+        return respond(result.session(), HttpStatus.CREATED, request);
+    }
+
+    @PostMapping("/verify-registration")
+    ResponseEntity<AuthSessionResponse> verifyRegistration(@Valid @RequestBody VerifyRegistration input,
+                                                           HttpServletRequest request) {
+        return respond(accounts.verifyRegistration(input, agent(request)), HttpStatus.OK, request);
     }
 
     @PostMapping("/first-login-password")

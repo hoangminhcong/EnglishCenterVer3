@@ -25,9 +25,13 @@ public class StudentLinkService {
             return accounts.linkedStudent(linkedId, lock)
                     .map(StudentLinkService::link).orElse(new StudentLink(linkedId, null, null));
         }
-        if (!phone.isBlank()) {
+        if (email != null && !email.isBlank()) {
+            var emailMatches = accounts.studentCandidates(email.strip(), "", lock);
+            if (emailMatches.size() == 1) return link(emailMatches.getFirst());
+        }
+        if (phone != null && !phone.isBlank()) {
             String number = ContactNormalizer.vietnamesePhone(phone);
-            var matches = accounts.studentCandidates(email, fullName, lock).stream()
+            var matches = accounts.studentCandidates("", fullName == null ? "" : fullName, lock).stream()
                     .filter(a -> number.equals(ContactNormalizer.vietnamesePhone(a.phone()))).limit(2).toList();
             if (matches.size() == 1) return link(matches.getFirst());
         }

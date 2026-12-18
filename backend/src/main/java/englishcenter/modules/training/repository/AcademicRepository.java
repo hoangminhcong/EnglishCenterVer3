@@ -1,9 +1,13 @@
 package englishcenter.modules.training.repository;
 
+import java.text.Normalizer;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import englishcenter.modules.training.dto.TrainingDtos.*;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -19,18 +23,98 @@ public class AcademicRepository {
 
     public record ClassState(int version, boolean approved, boolean available, String scheduleId, int sessionsCount) {}
 
+    private record ClassSeedMeta(String courseCode, String courseName, String branchCode,
+            String branchShortLabel, String branchName, String studyMode) {}
+
     public Optional<UUID> createClass(CreateClass input, UUID userId) {
+        var metaOpt = jdbc.sql("""
+                SELECT k.code AS course_code, k.name AS course_name,
+                       b.code AS branch_code, b.short_label AS branch_short_label, b.name AS branch_name,
+                       b.study_mode
+                FROM courses k, branches b, schedule_slots s
+                WHERE k.id=? AND k.status='ACTIVE' AND b.id=? AND b.is_active AND s.id=? AND s.is_active
+                """).params(input.courseId(), input.branchId(), input.scheduleId().strip())
+                .query(ClassSeedMeta.class).optional();
+        if (metaOpt.isEmpty()) {
+            return Optional.empty();
+        }
+        var meta = metaOpt.get();
+        String prefix = resolveCoursePrefix(meta.courseCode(), meta.courseName());
+        String suffix = resolveBranchSuffix(meta.branchCode(), meta.branchShortLabel(), meta.branchName());
+
+        // Serialize sequence allocation for the same (coursePrefix, branchSuffix) inside this transaction
+        jdbc.sql("SELECT pg_advisory_xact_lock(hashtext(?))")
+                .param("class_code:" + prefix + ":" + suffix).query(Object.class).single();
+
+        List<String> existingCodes = jdbc.sql("SELECT class_code FROM classes WHERE class_code LIKE ?")
+                .param(prefix + "%" + suffix).query(String.class).list();
+        Pattern seqPattern = Pattern.compile("^" + Pattern.quote(prefix) + "(\\d+)" + Pattern.quote(suffix) + "$");
+        int maxSeq = 0;
+        for (String code : existingCodes) {
+            Matcher m = seqPattern.matcher(code == null ? "" : code.strip().toUpperCase(Locale.ROOT));
+            if (m.matches()) {
+                int num = Integer.parseInt(m.group(1));
+                if (num > maxSeq) maxSeq = num;
+            }
+        }
+        String classCode = prefix + (maxSeq + 1) + suffix;
+
         return jdbc.sql("""
                 INSERT INTO classes (class_code, course_id, branch_id, schedule_slot_id, study_mode, room_label,
                                      start_date, capacity, created_by_user_id)
-                SELECT 'EC-' || upper(left(replace(gen_random_uuid()::text,'-',''),12)), k.id, b.id, s.id,
-                       b.study_mode, ?, ?, ?, ?
-                FROM courses k, branches b, schedule_slots s
-                WHERE k.id=? AND k.status='ACTIVE' AND b.id=? AND b.is_active AND s.id=? AND s.is_active
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 RETURNING id
-                """).params(input.roomLabel() == null ? "" : input.roomLabel().strip(), input.startDate(),
-                        input.capacity() == null ? 18 : input.capacity(), userId, input.courseId(), input.branchId(),
-                        input.scheduleId().strip()).query(UUID.class).optional();
+                """).params(classCode, input.courseId(), input.branchId(), input.scheduleId().strip(),
+                        meta.studyMode(), input.roomLabel() == null ? "" : input.roomLabel().strip(),
+                        input.startDate(), input.capacity() == null ? 18 : input.capacity(), userId)
+                .query(UUID.class).optional();
+    }
+
+    private static String resolveCoursePrefix(String courseCode, String courseName) {
+        String combined = stripAccents((courseCode == null ? "" : courseCode) + " " + (courseName == null ? "" : courseName));
+        if (combined.contains("FOUND") || combined.startsWith("FD")) return "F";
+        if (combined.contains("BEGIN") || combined.startsWith("BG")) return "B";
+        if (combined.contains("CAMP") || combined.startsWith("CB")) return "C";
+        if (combined.contains("SUB")) return "S";
+        String nameClean = stripAccents(courseName == null ? "" : courseName).replaceAll("[^A-Z]", "");
+        if (!nameClean.isEmpty()) return nameClean.substring(0, 1);
+        String codeClean = stripAccents(courseCode == null ? "" : courseCode).replaceAll("[^A-Z]", "");
+        return codeClean.isEmpty() ? "K" : codeClean.substring(0, 1);
+    }
+
+    private static String resolveBranchSuffix(String branchCode, String shortLabel, String branchName) {
+        String label = stripAccents(
+                (shortLabel != null && !shortLabel.isBlank()) ? shortLabel : (branchName == null ? "" : branchName));
+        if (label.contains("HA DONG")) return "HD";
+        if (label.contains("HAI BA TRUNG")) return "HBT";
+        if (label.contains("NAM TU LIEM")) return "NTL";
+        if (label.contains("TAY SON")) return "TS";
+        if (label.contains("ONLINE")) return "ONL";
+
+        String code = stripAccents(branchCode == null ? "" : branchCode);
+        int dash = code.lastIndexOf('-');
+        if (dash >= 0 && dash < code.length() - 1) {
+            String tail = code.substring(dash + 1).replaceAll("[^A-Z0-9]", "");
+            if (!tail.isEmpty()) return tail;
+        }
+        StringBuilder initials = new StringBuilder();
+        for (String word : label.split("[^A-Z0-9]+")) {
+            if (!word.isEmpty() && !word.equals("CO") && !word.equals("SO") && !word.matches("\\d+")) {
+                initials.append(word.charAt(0));
+            }
+        }
+        if (!initials.isEmpty()) return initials.toString();
+        String fallback = code.replaceAll("[^A-Z0-9]", "");
+        return fallback.isEmpty() ? "CS" : fallback;
+    }
+
+    private static String stripAccents(String input) {
+        if (input == null) return "";
+        String normalized = Normalizer.normalize(input, Normalizer.Form.NFD)
+                .replaceAll("\\p{InCombiningDiacriticalMarks}+", "")
+                .replace('đ', 'd')
+                .replace('Đ', 'D');
+        return normalized.toUpperCase(Locale.ROOT).trim();
     }
 
     // Mọi thao tác nộp và duyệt đơn đều khóa lớp trước khi đọc các đơn của lớp đó.
@@ -80,36 +164,37 @@ public class AcademicRepository {
                 """).params(applicationId, reviewer, classId).update();
     }
 
-    public int generateSessions(UUID classId, int count, String days) {
-        // Mã ca dùng thứ Việt Nam (2..7). Chỉ lấy ngày học từ ngày khai giảng trở đi.
+    public int generateSessions(UUID classId) {
         return jdbc.sql("""
-                WITH dates AS (
-                    SELECT c.id, c.course_id, c.start_date + d AS lesson_date, row_number() OVER (ORDER BY d) AS n
-                    FROM classes c CROSS JOIN generate_series(0, :weeks * 7 - 1) AS offsets(d)
-                    WHERE c.id=:id AND strpos(:days, (extract(isodow FROM c.start_date + d)::int + 1)::text)>0
-                    ORDER BY d LIMIT :count
-                )
                 INSERT INTO class_sessions(class_id, syllabus_session_id, session_number, session_date,
                                            topic_title, content, activity_type)
-                SELECT d.id, l.id, d.n, d.lesson_date, COALESCE(l.title,''), COALESCE(l.content,''),
+                SELECT c.id, l.id, d.n, d.session_date, COALESCE(l.title,''), COALESCE(l.content,''),
                        COALESCE(l.activity_type,'class')
-                FROM dates d LEFT JOIN course_syllabus_sessions l ON l.course_id=d.course_id AND l.session_number=d.n
+                FROM classes c JOIN courses k ON k.id=c.course_id JOIN schedule_slots s ON s.id=c.schedule_slot_id
+                CROSS JOIN LATERAL (
+                """ + TeachingScheduleSql.PLANNED_DATES + """
+                ) d
+                LEFT JOIN course_syllabus_sessions l ON l.course_id=c.course_id AND l.session_number=d.n
+                WHERE c.id=:id
                 ON CONFLICT (class_id, session_number) DO NOTHING
-                """).param("id", classId).param("count", count).param("days", days)
-                .param("weeks", Math.ceilDiv(count, days.length())).update();
+                """).param("id", classId).update();
+    }
+
+    public void lockTeacherSchedule(UUID teacherId) {
+        // Chờ giao dịch duyệt phân công (lockApplicant) trước khi đọc lại lịch.
+        jdbc.sql("SELECT id FROM employee_profiles WHERE id=? FOR SHARE")
+                .param(teacherId).query(UUID.class).single();
     }
 
     public boolean conflictingSchedule(UUID classId, UUID teacherId) {
         return jdbc.sql("""
                 SELECT EXISTS (
-                    SELECT 1 FROM class_sessions x JOIN classes c ON c.id=x.class_id
+                    SELECT 1 FROM classes c JOIN courses k ON k.id=c.course_id
                     JOIN schedule_slots s ON s.id=c.schedule_slot_id
-                    JOIN class_sessions y ON y.session_date=x.session_date AND y.class_id<>x.class_id
-                    JOIN classes other ON other.id=y.class_id AND other.teacher_id=?
-                    JOIN schedule_slots t ON t.id=other.schedule_slot_id
-                    WHERE c.id=? AND other.status<>'cancelled' AND x.session_status<>'cancelled'
-                    AND y.session_status<>'cancelled' AND s.start_time<t.end_time AND t.start_time<s.end_time)
-                """).params(teacherId, classId).query(Boolean.class).single();
+                    CROSS JOIN LATERAL (
+                """ + TeachingScheduleSql.FIRST_CONFLICT + """
+                    ) clash WHERE c.id=:id)
+                """).param("teacher", teacherId).param("id", classId).query(Boolean.class).single();
     }
 
     public int approve(UUID classId, UUID teacherId, int version) {

@@ -34,6 +34,10 @@ public final class AuthRequests {
         @Override public String toString() { return "ResetPassword[redacted]"; }
     }
 
+    public record VerifyRegistration(@NotBlank @Size(min = 16, message = "Liên kết xác nhận không hợp lệ.") String token) {
+        @Override public String toString() { return "VerifyRegistration[redacted]"; }
+    }
+
     public record UpdateProfile(@NotNull @Min(value = 1, message = "Phiên bản không hợp lệ.") Integer version,
                                 @CodePointLength(min = 2, max = 160) String fullName,
                                 @CodePointLength(max = 32, message = "Số điện thoại tối đa 32 ký tự.") String phone) {}

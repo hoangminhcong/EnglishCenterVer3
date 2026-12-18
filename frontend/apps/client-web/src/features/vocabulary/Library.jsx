@@ -16,7 +16,13 @@ import "./style.css";
 
 function usePronunciations(rows) {
   const [known, setKnown] = useState(() => new Map());
-  const missing = new Set(rows.map(w => w.en.trim()).filter(en => en && !known.has(en)));
+  // Skip words that already have IPA populated (e.g. from Vision AI scan) to avoid redundant /lookup calls
+  const missing = new Set(
+    rows
+      .filter(w => !(w.ipa && w.ipa.trim()))
+      .map(w => w.en.trim())
+      .filter(en => en && !known.has(en)),
+  );
   const batch = JSON.stringify([...missing].slice(0, 100));
   useEffect(() => {
     const words = JSON.parse(batch);

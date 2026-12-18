@@ -16,6 +16,8 @@ export interface ActualTrainingClassRecord {
   scheduleLabel: string
   applicationId: string | null
   requestStatus: 'PENDING' | 'APPROVED' | 'REJECTED' | null
+  conflictClassCode: string | null
+  conflictDate: string | null
   canApply: boolean
   canApprove: boolean
   approvalStatus: 'PENDING' | 'APPROVED' | 'REJECTED'

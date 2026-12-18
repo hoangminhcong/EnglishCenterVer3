@@ -9,6 +9,7 @@ import java.util.stream.Collectors;
 
 import englishcenter.common.exception.ApiException;
 import englishcenter.common.validation.WebUrls;
+import englishcenter.modules.courses.dto.CourseDetails;
 import englishcenter.modules.courses.dto.CourseDtos.*;
 import englishcenter.modules.courses.repository.CourseRepository;
 import englishcenter.modules.courses.repository.CourseRepository.ComboHeader;
@@ -74,7 +75,7 @@ public class CourseService {
             if (status != null && status != CourseStatus.ACTIVE) return List.of();
             return courses.list(CourseStatus.ACTIVE);
         }
-        return courses.list(status);
+        return courses.list(status, context == null && "ADMIN".equals(user.role()));
     }
 
     @Transactional
@@ -86,11 +87,35 @@ public class CourseService {
             throw new ApiException(BAD_REQUEST, "Điểm đầu ra không được thấp hơn điểm đầu vào.");
         }
         String thumbnail = WebUrls.url(input.thumbnailUrl(), true);
+        if (input.details() != null) {
+            validateDetails(input.details());
+            if (!create && input.version() == null) {
+                throw new ApiException(BAD_REQUEST, "Cần phiên bản khóa học để lưu nội dung chi tiết.");
+            }
+        }
         if (!create) {
             int current = courses.lockVersion(id).orElseThrow(() -> new ApiException(NOT_FOUND, "Không tìm thấy khóa học."));
             checkVersion(input.version(), current);
         }
         return courses.save(create ? UUID.randomUUID() : id, input, thumbnail, create);
+    }
+
+    private static void validateDetails(CourseDetails details) {
+        WebUrls.url(details.bannerImage(), true);
+        if (details.introduction() != null && details.introduction().images() != null) {
+            details.introduction().images().forEach(image -> WebUrls.url(image.src(), true));
+        }
+        if (details.benefits() != null) WebUrls.url(details.benefits().image(), true);
+        if (details.gallery() != null) details.gallery().forEach(image -> WebUrls.url(image.src(), true));
+        if (details.expectedOutcomes() != null && details.expectedOutcomes().media() != null) {
+            var media = details.expectedOutcomes().media();
+            WebUrls.url(media.thumbnailUrl(), true);
+            String video = WebUrls.url(media.videoUrl(), true);
+            if (!video.isEmpty() && !video.matches("(?i).+[.](mp4|webm)([?].*)?")
+                    && !video.matches("(?i)https://((www[.])?youtube[.]com|www[.]youtube-nocookie[.]com|youtu[.]be|player[.]vimeo[.]com)/.+")) {
+                throw new ApiException(BAD_REQUEST, "Dùng liên kết YouTube, Vimeo hoặc tệp MP4, WebM.");
+            }
+        }
     }
 
     public List<CourseComboRecord> combos(AuthUserSession user) {

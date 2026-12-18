@@ -101,6 +101,7 @@ const stateTones: Record<string, string> = {
   'Có mặt': 'green',
   'Đã duyệt': 'green',
   Còn: 'green',
+  'Đã xếp': 'amber',
   'Đang học': 'green',
   'Bản nháp': 'slate',
   'Lưu trữ': 'slate',

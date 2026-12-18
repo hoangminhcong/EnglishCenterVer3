@@ -36,12 +36,13 @@ public class AdminReportRepository {
 
     public StaffCounts staffCounts() {
         return jdbc.sql("""
-                SELECT count(*)::int AS total_staff,
-                       count(*) FILTER (WHERE u.account_status='ACTIVE')::int AS active_staff,
-                       count(*) FILTER (WHERE r.code='TEACHER')::int AS total_teachers,
-                       count(*) FILTER (WHERE r.code='TEACHER' AND u.account_status='ACTIVE')::int AS active_teachers
+                SELECT count(DISTINCT u.id)::int AS total_staff,
+                       count(DISTINCT u.id) FILTER (WHERE u.status='ACTIVE')::int AS active_staff,
+                       count(DISTINCT u.id) FILTER (WHERE r.code='TEACHER')::int AS total_teachers,
+                       count(DISTINCT u.id) FILTER (WHERE r.code='TEACHER' AND u.status='ACTIVE')::int AS active_teachers
                 FROM user_accounts u
-                JOIN roles r ON r.id=u.role_id
+                JOIN user_role_assignments ura ON ura.user_id=u.id
+                JOIN roles r ON r.id=ura.role_id
                 WHERE u.portal_type='STAFF'
                 """).query(StaffCounts.class).single();
     }

@@ -10,7 +10,7 @@ import jakarta.validation.constraints.NotNull;
 public final class PlacementDtos {
     private PlacementDtos() {}
 
-    public enum AcademicStatus { STUDYING, ON_HOLD, STOPPED }
+    public enum AcademicStatus { ASSIGNED, STUDYING, ON_HOLD, STOPPED }
     public enum QueueCommitment { VALID, LOST }
     public enum HoldDecision { APPROVE_HOLD }
 
@@ -18,14 +18,16 @@ public final class PlacementDtos {
     public record QueueFilter(UUID branchId, QueueCommitment commitment, String q) {}
 
     public record StudentEnrollment(UUID enrollmentId, UUID studentId, String studentCode, String fullName,
-            String phone, String email, UUID classId, String classCode, UUID courseId, String courseName,
+            String phone, String email, String kind, String comboName,
+            UUID classId, String classCode, UUID courseId, String courseName,
             UUID branchId, String branchName, String academicStatus, String commitment, boolean canReassign,
             int version) {}
 
     public record StudentPage(List<StudentEnrollment> items, long total, PaginationMeta pagination) {}
 
     public record QueueItem(UUID queueId, UUID enrollmentId, UUID requestId, Integer requestVersion, UUID studentId,
-            String fullName, String phone, String email, String queueType, String resumeMode, UUID targetCourseId,
+            String fullName, String phone, String email, String kind, String comboName,
+            String queueType, String resumeMode, UUID targetCourseId,
             String targetCourseName, String previousBranch, UUID desiredBranchId, String desiredBranchName,
             String scheduleId, String scheduleLabel, String commitment, boolean canApprove, boolean canPlace,
             int version) {}

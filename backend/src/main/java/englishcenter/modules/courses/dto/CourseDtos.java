@@ -7,6 +7,7 @@ import java.util.UUID;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import englishcenter.common.validation.Slug;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import org.hibernate.validator.constraints.CodePointLength;
 
@@ -34,6 +35,7 @@ public final class CourseDtos {
             @CodePointLength(max = 120) String levelLabel, @CodePointLength(max = 80) String durationLabel,
             @NotNull @Min(1) Integer sessionsCount, @NotNull @Min(0) Long listedTuitionVnd,
             String shortDescription, String description, List<@NotNull String> highlights, String thumbnailUrl,
+            @Valid CourseDetails details,
             @NotNull CourseStatus status, Boolean isFeatured, @Min(0) Integer displayOrder, @Min(1) Integer version) {
         public UpsertCourseRequest {
             code = clean(code).toUpperCase(Locale.ROOT);
@@ -57,7 +59,7 @@ public final class CourseDtos {
             String scheduleSubtitle, String targetScoreLabel, Integer minEntryScore, Integer passingScore,
             String levelLabel, String durationLabel, int sessionsCount, long listedTuitionVnd, String shortDescription,
             String description, List<String> highlights, String thumbnailUrl, CourseStatus status,
-            boolean isFeatured, int displayOrder, int version) {}
+            boolean isFeatured, int displayOrder, int version, @JsonInclude(JsonInclude.Include.NON_NULL) CourseDetails details) {}
 
     public record UpsertCourseComboRequest(
             @CodePointLength(max = 60) String code, @NotBlank @CodePointLength(max = 200) String name,

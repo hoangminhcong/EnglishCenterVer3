@@ -109,7 +109,7 @@ paths:
             type: integer
       responses:
         '200':
-          description: Danh sách buổi dạy theo tháng hoặc danh sách lớp đang mở (kèm requestStatus).
+          description: Danh sách buổi dạy theo tháng hoặc lớp đang mở kèm requestStatus, canApply, conflictClassCode và conflictDate. Kiểm tra toàn khóa theo lịch thực tế hoặc lịch dự kiến nếu lớp chưa tạo buổi.
           content:
             application/json:
               schema:
@@ -129,6 +129,7 @@ paths:
       tags: [TeacherSchedule]
       operationId: submitTeachingRequest
       summary: "#124 Nộp đơn nhận dạy một lớp đang mở chưa có giảng viên"
+      description: Kiểm tra lại lịch đã phân công trước khi lưu đơn. Trả 409 nếu có buổi cùng ngày và giao nhau về thời gian. Bỏ qua lớp và buổi đã hủy.
       security:
         - bearerAuth: []
       x-permission: teacher.schedule.request

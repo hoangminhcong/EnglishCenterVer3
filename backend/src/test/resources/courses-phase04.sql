@@ -20,6 +20,7 @@ CREATE TABLE courses (
     listed_tuition_vnd  BIGINT NOT NULL CHECK (listed_tuition_vnd >= 0),
     short_description   TEXT DEFAULT '' NOT NULL,
     description         TEXT DEFAULT '' NOT NULL,
+    details             JSONB,
     highlights          JSONB DEFAULT '[]' NOT NULL,
     thumbnail_url       TEXT DEFAULT '' NOT NULL,
     status              VARCHAR(16) DEFAULT 'DRAFT' NOT NULL

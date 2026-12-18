@@ -7,7 +7,7 @@ import { keyOf, text } from '@/services/api/workflowData'
 import { trainingApi } from '@/features/training/api/trainingApi'
 import { useTrainingQuery, useTrainingSave } from '@/features/training/hooks/useTraining'
 import { feedback, tabs, table } from '@/shared/workflow'
-import { getTodayIsoInVietnam } from '@english-center/utils'
+import { formatDate, getTodayIsoInVietnam } from '@english-center/utils'
 import { TeacherMonthPicker } from './TeacherMonthPicker'
 import './TeacherPortal.css'
 export function TeacherSchedulePage() {
@@ -106,12 +106,21 @@ export function TeacherSchedulePage() {
                     'Đã duyệt'
                   ) : status === 'REJECTED' ? (
                     'Từ chối'
+                  ) : r.conflictClassCode ? (
+                    <span className="teacher-schedule-conflict">
+                      Trùng lịch với lớp {r.conflictClassCode}
+                      {r.conflictDate && <time dateTime={r.conflictDate}>Ngày {formatDate(r.conflictDate)}</time>}
+                    </span>
                   ) : (
                     <button
                       type="button"
                       className="section-row-action"
                       disabled={
-                        !can('teacher.schedule.request') || save.isPending || !r.canApply
+                        !can('teacher.schedule.request') ||
+                        !r.canApply ||
+                        save.isPending ||
+                        schedule.isFetching ||
+                        schedule.isError
                       }
                       onClick={() => save.mutate(() => trainingApi.apply(id))}
                     >
