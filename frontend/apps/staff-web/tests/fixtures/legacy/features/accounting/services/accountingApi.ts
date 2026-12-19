@@ -30,7 +30,7 @@ import type {
   ReceivableDetailBundle,
   RecordPaymentInput,
   UnbilledEnrollmentOption,
-} from '@/features/accounting/types/accounting.types'
+} from '../types/accounting.types.ts'
 
 export interface AccountingActor {
   userId: string

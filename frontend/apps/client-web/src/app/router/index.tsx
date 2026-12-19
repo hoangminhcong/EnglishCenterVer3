@@ -45,9 +45,6 @@ import {
 } from '@/features/student-portal'
 
 export const router = createBrowserRouter([
-  { path: '/demo/student/assignments', element: <Navigate to="/student/assignments" replace /> },
-  { path: '/demo/student/exam-results', element: <Navigate to="/student/exam-results" replace /> },
-  { path: '/demo/student/*', element: <Navigate to="/student/dashboard" replace /> },
   // Các trang làm bài & thiết lập đề thi độc lập toàn màn hình (không chứa Header và Footer của website)
   {
     element: <RequireStudent />,

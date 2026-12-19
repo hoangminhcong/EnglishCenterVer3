@@ -15,7 +15,6 @@ import englishcenter.modules.iam.repository.AuthSessionRepository;
 import englishcenter.modules.iam.service.RefreshSessionService.Renewal;
 import englishcenter.security.authentication.SessionPrincipal;
 import englishcenter.security.authentication.TokenSecrets;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,24 +30,23 @@ public class AccountService {
     private final PasswordEncoder encoder;
     private final Clock clock;
     private final ResetMail mail;
-    private final ApplicationEventPublisher events;
+    private static final Duration LINK_LIFETIME = Duration.ofMinutes(15);
     private final String dummyHash;
 
     public AccountService(AccountRepository accounts, AuthSessionRepository sessions, RefreshSessionService refresh,
-                          PasswordEncoder encoder, Clock clock, ResetMail mail, ApplicationEventPublisher events) {
+                          PasswordEncoder encoder, Clock clock, ResetMail mail) {
         this.accounts = accounts;
         this.sessions = sessions;
         this.refresh = refresh;
         this.encoder = encoder;
         this.clock = clock;
         this.mail = mail;
-        this.events = events;
         this.dummyHash = encoder.encode(TokenSecrets.generate());
     }
 
     @Transactional
     public Renewal login(Login input, String agent) {
-        var account = verify(input.identifier(), input.password());
+        var account = verify(input.identifier(), input.password(), "CLIENT".equals(input.portal()));
         if (input.portal() != null && !input.portal().equals(account.portal())) {
             throw new ApiException(FORBIDDEN, "PORTAL_MISMATCH", "STAFF".equals(account.portal())
                     ? "Vui lòng đăng nhập tại Cổng Nhân sự." : "Vui lòng đăng nhập tại Cổng Học viên.");
@@ -70,10 +68,10 @@ public class AccountService {
             mail.requireConfigured();
             String token = TokenSecrets.generate();
             accounts.createPendingRegistration(input, email, passwordHash, TokenSecrets.hash(token),
-                    clock.instant().plus(Duration.ofMinutes(15)));
-            events.publishEvent(new ResetMail.VerificationRequested(email, input.fullName(), token));
+                    clock.instant().plus(LINK_LIFETIME));
+            mail.verifyAfterCommit(email, token);
             return new RegisterResult(null, true,
-                    "Email này đã được đăng ký khóa học tại trung tâm. Vui lòng mở hộp thư Gmail và bấm vào liên kết xác nhận trong vòng 15 phút để hoàn tất tạo tài khoản và vào học ngay.");
+                    "Vui lòng kiểm tra hộp thư và mục Thư rác.");
         }
         UUID id = accounts.register(input, email, passwordHash);
         var user = sessions.activeUser(id, "CLIENT").orElseThrow(() ->
@@ -84,22 +82,26 @@ public class AccountService {
     @Transactional
     public Renewal verifyRegistration(VerifyRegistration input, String agent) {
         var pending = accounts.consumePendingRegistration(TokenSecrets.hash(input.token()), clock.instant())
-                .orElseThrow(() -> new ApiException(BAD_REQUEST, "Liên kết xác nhận email không hợp lệ hoặc đã hết hạn."));
+                .orElseThrow(AccountService::invalidVerification);
         String email = identifierKey(pending.email());
         if (accounts.identifierExists(identifierKey(pending.username()), email)) {
-            throw new ApiException(CONFLICT, "Tên đăng nhập hoặc email đã được sử dụng. Vui lòng đăng nhập.");
+            throw new ApiException(CONFLICT, "Tên đăng nhập hoặc email đã được sử dụng. Vui lòng đăng ký lại hoặc đăng nhập.");
         }
+        if (!accounts.hasUnlinkedEnrolledLeadByEmail(email)) throw invalidVerification();
         UUID id = accounts.registerRaw(pending.username(), email, pending.passwordHash(),
                 pending.fullName(), pending.phone());
         accounts.linkExistingEnrollmentsByEmail(id, email);
-        var user = sessions.activeUser(id, "CLIENT").orElseThrow(() ->
-                new ApiException(SERVICE_UNAVAILABLE, "Chưa cấu hình vai trò học viên."));
+        var user = sessions.activeUser(id, "CLIENT").orElseThrow(AccountService::unavailable);
         return refresh.start(user, false, agent);
+    }
+
+    private static ApiException invalidVerification() {
+        return new ApiException(BAD_REQUEST, "Liên kết không hợp lệ hoặc đã hết hạn. Vui lòng đăng ký lại.");
     }
 
     @Transactional
     public Renewal firstPassword(FirstPassword input, String agent) {
-        var account = verify(input.identifier(), input.temporaryPassword());
+        var account = verify(input.identifier(), input.temporaryPassword(), false);
         if (!account.firstLogin() || !"STAFF".equals(account.portal())) {
             throw new ApiException(BAD_REQUEST, "Tài khoản không cần đổi mật khẩu lần đầu.");
         }
@@ -120,13 +122,14 @@ public class AccountService {
 
     @Transactional
     public void forgot(ForgotPassword input) {
-        mail.requireConfigured();
         String email = identifierKey(input.email());
-        accounts.resetAccount(email).ifPresent(id -> {
-            String token = TokenSecrets.generate();
-            accounts.createReset(id, TokenSecrets.hash(token), clock.instant().plus(Duration.ofMinutes(15)));
-            events.publishEvent(new ResetMail.Requested(email, token));
-        });
+        var account = accounts.resetAccount(email)
+                .orElseThrow(() -> new ApiException(NOT_FOUND, "ACCOUNT_NOT_FOUND", "Tài khoản chưa tồn tại."));
+        if (!account.eligible()) throw unavailable();
+        mail.requireConfigured();
+        String token = TokenSecrets.generate();
+        accounts.createReset(account.id(), TokenSecrets.hash(token), clock.instant().plus(LINK_LIFETIME));
+        mail.resetAfterCommit(email, token);
     }
 
     @Transactional
@@ -154,10 +157,14 @@ public class AccountService {
         return accounts.profile(user);
     }
 
-    private AccountRepository.Account verify(String identifier, String password) {
+    private AccountRepository.Account verify(String identifier, String password, boolean clientLogin) {
         var account = accounts.login(identifierKey(identifier));
-        if (!encoder.matches(password, account.map(AccountRepository.Account::hash).orElse(dummyHash))
-                || account.isEmpty()) {
+        boolean validPassword = encoder.matches(password, account.map(AccountRepository.Account::hash).orElse(dummyHash));
+        if (clientLogin && account.isEmpty() && identifier.contains("@")) {
+            throw new ApiException(UNAUTHORIZED, "ACCOUNT_NOT_FOUND",
+                    "Tài khoản chưa tồn tại. Vui lòng đăng ký bằng email đã cung cấp cho trung tâm. Nếu đã đăng ký, hãy mở thư xác nhận.");
+        }
+        if (!validPassword || account.isEmpty()) {
             throw new ApiException(UNAUTHORIZED, "Tên đăng nhập hoặc mật khẩu chưa đúng.");
         }
         if (!"ACTIVE".equals(account.get().status())) throw unavailable();

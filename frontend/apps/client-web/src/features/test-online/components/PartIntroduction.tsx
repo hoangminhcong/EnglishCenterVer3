@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import ImageViewer from './ImageViewer'
+import { useSiteMedia } from '@/hooks/useSiteMedia'
 import type { TestPart } from '@/features/test-online/types/test.types'
 
 interface PartIntroductionProps {
@@ -28,12 +29,14 @@ export default function PartIntroduction({
   const isPartOne = part.partNumber === 1
   const directionsAudio = useRef<HTMLAudioElement>(null)
   const [needsAudioClick, setNeedsAudioClick] = useState(false)
-  const sampleImageBlock = isPartOne ? undefined : part.introductionBlocks?.find((b) => b.type === 'image')
-  const sampleImageUrl = isPartOne ? '/images/tests/listening-part-1-intro.png' : sampleImageBlock?.url
+  const { data: media } = useSiteMedia(isPartOne)
+  const sampleImageBlock = part.introductionBlocks?.find((b) => b.type === 'image')
+  const sampleImageUrl = isPartOne ? media?.assets['part1-image'] : sampleImageBlock?.url
+  const directionsUrl = isPartOne ? media?.assets['part1-audio'] : undefined
 
   useEffect(() => {
     const audio = directionsAudio.current
-    if (!isPartOne || !audio) return
+    if (!directionsUrl || !audio) return
 
     let active = true
     void audio.play().catch((error: unknown) => {
@@ -44,7 +47,7 @@ export default function PartIntroduction({
       active = false
       audio.pause()
     }
-  }, [isPartOne])
+  }, [directionsUrl])
 
   return (
     <div className="ec-reading-font rounded-lg border border-[#DCEAF3] bg-white p-5 shadow-2xs sm:p-7">
@@ -70,7 +73,7 @@ export default function PartIntroduction({
 
       <div className="mx-auto max-w-3xl">
         <div className="max-h-[62vh] overflow-y-auto rounded-sm border border-[#CBD5E0] bg-white p-5 text-[14.5px] leading-[1.72] text-[#243B53] [scrollbar-color:#75BDEB_#EDF2F7] [scrollbar-width:thin] sm:p-6">
-          {!isPartOne && (
+          {(!isPartOne || !sampleImageUrl) && (
             <>
               <p className="mb-5 text-center text-base font-medium uppercase tracking-wide text-[#4A5568]">
                 {isListening ? 'HƯỚNG DẪN PHẦN NGHE (LISTENING)' : 'HƯỚNG DẪN PHẦN ĐỌC (READING)'}
@@ -112,12 +115,12 @@ export default function PartIntroduction({
           )}
         </div>
 
-        {isPartOne && (
+        {directionsUrl && (
           <audio
             ref={directionsAudio}
             hidden
             preload="metadata"
-            src="/audio/tests/listening-part-1-directions.mp3"
+            src={directionsUrl}
             onPlaying={() => setNeedsAudioClick(false)}
           />
         )}

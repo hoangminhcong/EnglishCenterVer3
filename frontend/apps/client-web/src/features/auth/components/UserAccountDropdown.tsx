@@ -8,12 +8,22 @@ import { USER_ROLE_LABELS } from '@/features/auth/types/auth.types'
 
 export default function UserAccountDropdown() {
   const { isAuthenticated, logout } = useAuth()
-  const { user, hasEnrollment } = useStudentCourseAccess()
+  const { user, hasEnrollment, retry: refreshCourses } = useStudentCourseAccess()
   const navigate = useNavigate()
   const [menuOpen, setMenuOpen] = useState(false)
   const [loggingOut, setLoggingOut] = useState(false)
   const [logoutError, setLogoutError] = useState('')
   const containerRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    if (!menuOpen || !user) return
+    const refresh = () => {
+      if (!document.hidden) void refreshCourses({ cancelRefetch: false })
+    }
+    refresh()
+    const interval = window.setInterval(refresh, 15_000)
+    return () => window.clearInterval(interval)
+  }, [menuOpen, user, refreshCourses])
 
   useEffect(() => {
     if (!menuOpen) return

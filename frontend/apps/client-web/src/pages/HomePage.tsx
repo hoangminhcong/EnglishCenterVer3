@@ -3,6 +3,7 @@ import { Award, ChevronRight, Compass, Users } from 'lucide-react'
 import { EmptyBlock, ErrorBlock, LoadingBlock } from '@/components/ui/StateViews'
 import { CONSULTATION_SECTION_ID } from '@/config/center-info'
 import { useCenterInfo } from '@/hooks/useCenterInfo'
+import { useSiteMedia } from '@/hooks/useSiteMedia'
 import { useCourses } from '@/features/courses/hooks/useCourses'
 
 const features = [
@@ -28,6 +29,7 @@ const features = [
 
 export default function HomePage() {
   const { data: centerInfo } = useCenterInfo()
+  const { data: media } = useSiteMedia()
   const { data, loading, error, retry } = useCourses({ featured: true })
   const featuredCourses = (data ?? []).slice(0, 3)
 
@@ -67,20 +69,20 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="lg:col-span-6">
+          {media?.assets['home-test'] && media.testSlug && <div className="lg:col-span-6">
             <Link
-              to="/test-online/ets2026-test1-demo"
+              to={`/test-online/${encodeURIComponent(media.testSlug)}`}
               className="block overflow-hidden rounded-3xl border-4 border-white shadow-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2878B8]"
             >
               <img
-                src="/images/home/ets-2026.png"
-                alt="Làm thử đề mô phỏng ETS 2026 Test 1"
+                src={media.assets['home-test']}
+                alt={media.testTitle || 'Làm bài thi TOEIC'}
                 width={1774}
                 height={887}
                 className="block h-auto w-full"
               />
             </Link>
-          </div>
+          </div>}
         </div>
       </section>
 

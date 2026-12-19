@@ -28,6 +28,7 @@ CREATE TABLE student_achievements(id UUID PRIMARY KEY, slug VARCHAR UNIQUE, stud
     published_date DATE, created_by_user_id UUID, updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE media_assets(id UUID PRIMARY KEY, uploaded_by_user_id UUID, category VARCHAR, original_filename VARCHAR,
     mime_type VARCHAR, file_size_bytes BIGINT, storage_key VARCHAR UNIQUE, public_url VARCHAR,
+    content_bytes VARBINARY, content_sha256 CHAR(64),
     created_at TIMESTAMP WITH TIME ZONE);
 INSERT INTO permissions(id,code) VALUES
     (RANDOM_UUID(),'branches.view'),(RANDOM_UUID(),'branches.create'),(RANDOM_UUID(),'branches.update'),

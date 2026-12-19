@@ -13,7 +13,7 @@ interface Result {
   shareQuote?: string
 }
 
-export default function AchievementCard({ item, reference = false }: { item: Result; reference?: boolean }) {
+export default function AchievementCard({ item }: { item: Result }) {
   const {
     displayStudentName, totalScore, certificateImageUrl, examYear,
     courseName, listeningScore, readingScore, shareQuote,
@@ -21,7 +21,7 @@ export default function AchievementCard({ item, reference = false }: { item: Res
   const dialog = useRef<HTMLDialogElement>(null)
   const [failedSrc, setFailedSrc] = useState<string>()
   const alt = `Phiếu điểm TOEIC của ${displayStudentName}, ${totalScore} điểm`
-  const source = reference ? 'Phiếu điểm tham khảo' : examYear ? `Năm ${examYear}` : undefined
+  const source = examYear ? `Năm ${examYear}` : undefined
 
   return (
     <li className={`ec-reading-font ${styles.card}`}>

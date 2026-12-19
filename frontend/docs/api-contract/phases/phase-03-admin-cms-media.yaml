@@ -286,7 +286,8 @@ paths:
       tags: [StaffMedia]
       operationId: uploadStaffMedia
       description: >
-        Tệp được tải ngay lên bucket công khai. Ảnh PNG, JPEG, WebP, GIF tối đa 5 MiB.
+        Nội dung nhị phân và SHA-256 nằm trong media_assets. publicUrl có dạng /api/v1/public/media/{id}.
+        Ảnh PNG, JPEG, WebP, GIF tối đa 5 MiB.
         Âm thanh MP3, WAV, OGG, M4A tối đa 25 MiB cho TEST_AUDIO hoặc GENERAL.
         Quyền phải tương ứng với nhóm nội dung, GENERAL chấp nhận một trong các quyền bên dưới.
       summary: "#88 Tải lên tệp hình ảnh / âm thanh tĩnh cho CMS, Khóa học và Đề thi TOEIC"

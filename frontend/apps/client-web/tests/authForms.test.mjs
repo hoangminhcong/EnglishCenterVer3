@@ -23,8 +23,10 @@ queryClient.setDefaultOptions({ queries: { gcTime: Infinity, staleTime: 60_000, 
 const { RequireStudent } = await import('../src/app/router/RequireStudent.tsx')
 const { default: UserAccountDropdown } = await import('../src/features/auth/components/UserAccountDropdown.tsx')
 const { AuthPage } = await import('../src/features/auth/pages/AuthPage.tsx')
+const { VerifyEmailPage } = await import('../src/features/auth/pages/VerifyEmailPage.tsx')
+const { ResetPasswordPage } = await import('../src/features/auth/pages/ResetPasswordPage.tsx')
+const { ForgotPasswordPage } = await import('../src/features/auth/pages/ForgotPasswordPage.tsx')
 const { authService, authSessionStore } = await import('../src/features/auth/services/authService.ts')
-const { demoStudentIdentity } = await import('@english-center/contracts')
 const { consultationApi } = await import('../src/features/consultation/api/consultationApi.ts')
 
 let root
@@ -55,6 +57,9 @@ after(() => browser.happyDOM.close())
 async function openForm(path) {
   router = createMemoryRouter([
     { path: '/login', element: createElement(AuthPage) },
+    { path: '/forgot-password', element: createElement(ForgotPasswordPage) },
+    { path: '/reset-password', element: createElement(ResetPasswordPage) },
+    { path: '/verify-email', element: createElement(VerifyEmailPage) },
     { path: '/register', element: createElement(AuthPage, { defaultTab: 'register' }) },
     { element: createElement(RequireStudent), children: [
       { path: '/test-online/*', element: createElement(UserAccountDropdown) },
@@ -62,7 +67,6 @@ async function openForm(path) {
     ] },
     { element: createElement(RequireStudent, { course: true }), children: [
       { path: '/student/*', element: createElement(UserAccountDropdown) },
-      { path: '/demo/student/*', element: createElement(UserAccountDropdown) },
     ] },
   ], { initialEntries: [path] })
   await act(async () => {
@@ -157,7 +161,8 @@ test('login sends current values and rememberMe once while a request is pending'
     identifier: 'latest', password: 'Latest123', rememberMe: false,
   })
   await act(async () => {
-    api.signIn(demoStudentIdentity.id)
+    api.setEnrolled(true)
+    api.signIn()
     await authService.restoreSession()
     finishLogin({ outcome: 'SUCCESS' })
   })
@@ -237,7 +242,7 @@ test('consultation, account, confirmed registration and cancellation grant disti
   const user = authSessionStore.getCurrentUser()
   await act(async () => { await router.navigate('/test-history') })
   assert.equal(router.state.location.pathname, '/test-history')
-  for (const path of ['/student/dashboard', '/student/vocabulary/lesson', '/demo/student/assignments']) {
+  for (const path of ['/student/dashboard', '/student/vocabulary/lesson', '/student/assignments']) {
     await act(async () => { await router.navigate(path) })
     await waitFor(() => router.state.location.pathname === '/test-online')
   }
@@ -245,17 +250,117 @@ test('consultation, account, confirmed registration and cancellation grant disti
   assert.match(document.body.textContent, /Lịch sử bài làm/)
   assert.doesNotMatch(document.body.textContent, /Khóa học của tôi/)
 
-  const sync = async (enrolled) => {
-    api.setEnrolled(enrolled)
-    await act(async () => { await queryClient.resetQueries({ queryKey: ['student-portal'] }) })
-  }
-  await sync(true)
+  await act(async () => document.querySelector('[aria-haspopup="menu"]').click())
+  api.setEnrolled(true)
+  await act(async () => document.querySelector('[aria-haspopup="menu"]').click())
   await waitFor(() => document.body.textContent.includes('Khóa học của tôi'))
   assert.equal(queryClient.getQueryData(['student-portal', 'dataset', user.id]).classInfo.classCode, 'FD-01')
   await act(async () => { await router.navigate('/student/dashboard') })
   assert.equal(router.state.location.pathname, '/student/dashboard')
-  await sync(false)
+  api.setEnrolled(false)
+  await act(async () => { await queryClient.resetQueries({ queryKey: ['student-portal'] }) })
   await waitFor(() => router.state.location.pathname === '/test-online')
   await act(async () => { await authService.logout() })
   assert.equal(router.state.location.pathname, '/login')
+})
+
+test('pending registration only shows the inbox hint and never offers password recovery', async (t) => {
+  const address = registration['reg-email']
+  const network = t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(new URL(url).pathname, '/api/v1/auth/register')
+    assert.equal(options.method, 'POST')
+    assert.equal(JSON.parse(options.body).email, address)
+    return Response.json({ verificationRequired: true, message: 'Server confirmation message' }, { status: 202 })
+  })
+  await openForm('/register')
+  await fill(registration)
+  await submit('registerForm')
+  await waitFor(() => document.querySelector('[role="status"]'))
+  const notice = document.querySelector('[role="status"]')
+  assert.equal(notice.textContent, 'Kiểm tra hộp thư ' + address + ' và mục Thư rác.')
+  assert.equal(notice.querySelector('a,button'), null)
+  assert.equal(authSessionStore.getCurrentUser(), null)
+  assert.equal(document.getElementById('reg-password').value, '')
+  assert.equal(network.mock.callCount(), 1)
+})
+
+test('forgot password displays missing account and SMTP errors before a successful retry', async (t) => {
+  const address = registration['reg-email']
+  const replies = [
+    Response.json({ code: 'ACCOUNT_NOT_FOUND', message: 'Tài khoản chưa tồn tại.' }, { status: 404 }),
+    Response.json({ code: 'MAIL_UNAVAILABLE', message: 'Chưa gửi được email.' }, { status: 503 }),
+    Response.json({ message: 'Đã gửi liên kết đặt lại mật khẩu.' }),
+  ]
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(new URL(url).pathname, '/api/v1/auth/forgot-password')
+    assert.equal(options.method, 'POST')
+    assert.deepEqual(JSON.parse(options.body), { email: address })
+    return replies.shift()
+  })
+  await openForm('/forgot-password')
+  await fill({ 'forgot-email': address })
+  for (const error of ['Tài khoản chưa tồn tại.', 'Chưa gửi được email.']) {
+    await submit('forgotForm')
+    await waitFor(() => document.body.textContent.includes(error))
+    assert.equal(document.querySelector('[role="status"]'), null)
+    assert.equal(document.getElementById('forgot-email').disabled, false)
+  }
+  await submit('forgotForm')
+  await waitFor(() => document.querySelector('[role="status"]'))
+  assert.ok(document.body.textContent.includes(address))
+  assert.match(document.body.textContent, /Đã gửi liên kết đặt lại mật khẩu/)
+  assert.equal(authSessionStore.getCurrentUser(), null)
+})
+
+test('reset link submits the token and confirmed password and returns to login', async (t) => {
+  const token = 'one-time-reset-link'
+  const newPassword = 'MyNewPassword!321'
+  const resetRequests = []
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    if (new URL(url).pathname !== '/api/v1/auth/reset-password') return api.fetch(url, options)
+    assert.equal(options.method, 'POST')
+    resetRequests.push(JSON.parse(options.body))
+    return Response.json({ message: 'Mật khẩu đã được đặt lại.' })
+  })
+  await openForm('/reset-password?token=' + token)
+  await fill({ 'reset-new-password': newPassword, 'reset-confirm-password': newPassword })
+  await act(async () => {
+    document.querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+  })
+  await waitFor(() => document.body.textContent.includes('Mật khẩu đã được đặt lại.'))
+  assert.deepEqual(resetRequests, [{ token, newPassword }])
+  assert.ok(document.querySelector('a[href="/login"]'))
+  assert.equal(authSessionStore.getCurrentUser(), null)
+})
+
+test('login by unknown email shows the registration instruction from the client API', async (t) => {
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(new URL(url).pathname, '/api/v1/auth/login')
+    assert.equal(JSON.parse(options.body).portal, 'CLIENT')
+    return Response.json({ code: 'ACCOUNT_NOT_FOUND', message: 'Tài khoản chưa tồn tại. Vui lòng đăng ký.' }, { status: 401 })
+  })
+  await openForm('/login')
+  await fill({ 'login-identifier': registration['reg-email'], 'login-password': 'Password123' })
+  await submit('loginForm')
+  await waitFor(() => document.body.textContent.includes('Tài khoản chưa tồn tại'))
+  assert.equal(authSessionStore.getCurrentUser(), null)
+})
+
+test('opening the activation link once signs the student in and shows the linked courses', async (t) => {
+  let verifications = 0
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    if (new URL(url).pathname !== '/api/v1/auth/verify-registration') return api.fetch(url, options)
+    assert.equal(options.method, 'POST')
+    assert.deepEqual(JSON.parse(options.body), { token: 'activation-test-token' })
+    verifications++
+    api.signIn()
+    api.setEnrolled(true)
+    return api.fetch(new URL('/api/v1/auth/refresh', url), { headers: {} })
+  })
+  await openForm('/verify-email?token=activation-test-token')
+  await waitFor(() => router.state.location.pathname === '/student/dashboard')
+  await waitFor(() => document.querySelector('[aria-haspopup="menu"]'))
+  await act(async () => document.querySelector('[aria-haspopup="menu"]').click())
+  assert.match(document.body.textContent, /Khóa học của tôi/)
+  assert.equal(verifications, 1)
 })

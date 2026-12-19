@@ -1,14 +1,17 @@
 import { useState } from 'react'
 import { Camera, MessageCircle, Share2 } from 'lucide-react'
 import { useCenterInfo } from '@/hooks/useCenterInfo'
+import { useNews } from '@/features/about/hooks/useAboutData'
 import { FacebookIcon, InstagramIcon, ZaloIcon } from '@/components/ui/SocialIcons'
 
 export default function FooterSocial() {
   const { data: centerInfo, error } = useCenterInfo()
+  const { data: news } = useNews()
   const [failedSrc, setFailedSrc] = useState<string | null>(null)
   if (!centerInfo) return <p role={error ? "alert" : "status"}>{error?.message ?? "Đang tải thông tin trung tâm…"}</p>
   const { fanpage, social, name } = centerInfo
-  const activityFailed = !fanpage.activityImage || failedSrc === fanpage.activityImage
+  const activity = news?.find(post => post.category === 'Hoạt động trung tâm' && post.image)
+  const activityFailed = !activity?.image || failedSrc === activity.image
 
   const links = [
     { label: 'Facebook', href: social.facebook, icon: <FacebookIcon className="h-5 w-5" /> },
@@ -72,10 +75,10 @@ export default function FooterSocial() {
       <div className="flex h-24 items-center justify-center overflow-hidden rounded-lg bg-white/25">
         {!activityFailed ? (
           <img
-            src={fanpage.activityImage}
-            alt="Hoạt động trung tâm"
+            src={activity?.image}
+            alt={activity?.title}
             className="h-full w-full object-cover"
-            onError={() => setFailedSrc(fanpage.activityImage ?? null)}
+            onError={() => setFailedSrc(activity?.image ?? null)}
           />
         ) : (
           <div className="flex flex-col items-center gap-1 text-[#111827]">

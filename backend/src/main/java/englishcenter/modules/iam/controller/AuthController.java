@@ -91,7 +91,7 @@ public class AuthController {
     @PostMapping("/forgot-password")
     MessageResponse forgot(@Valid @RequestBody ForgotPassword input) {
         accounts.forgot(input);
-        return new MessageResponse("Nếu tài khoản hợp lệ, bạn sẽ nhận được email hướng dẫn đặt lại mật khẩu.");
+        return new MessageResponse("Đã gửi liên kết đặt lại mật khẩu.");
     }
 
     @PostMapping("/reset-password")

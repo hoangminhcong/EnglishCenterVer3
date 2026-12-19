@@ -315,9 +315,11 @@ function RegistrationForm({ edit, initial }: { edit: string; initial: Row }) {
                     </div>
                   ))}
                 </dl>
-                {!view.clientStudentId && (
-                  <p>Để mở “Khóa học của tôi”, hãy kiểm tra số điện thoại và email của học viên.
-                    Nếu form chưa có email, hệ thống đối chiếu thêm họ tên. Bạn có thể sửa đăng ký sau khi học viên tạo tài khoản.</p>
+                {view.clientStudentId ? (
+                  <p>Sau khi xác nhận ghi danh, lớp sẽ hiện trong “Khóa học của tôi” của tài khoản trên.</p>
+                ) : (
+                  <p>Hãy kiểm tra Gmail trước khi ghi danh. Học viên cần đăng ký bằng đúng email này
+                    và mở liên kết kích hoạt trong thư để thấy “Khóa học của tôi”.</p>
                 )}
                 {Array.isArray(view.warnings) &&
                   view.warnings.map((v, i) => (

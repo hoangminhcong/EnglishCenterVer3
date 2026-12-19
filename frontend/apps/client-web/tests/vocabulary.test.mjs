@@ -1,111 +1,136 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import test, { afterEach, beforeEach } from 'node:test'
+import { authFixture, testStudent } from './auth-api-fixture.mjs'
+import { authService } from '../src/features/auth/services/authService.ts'
 import { createGardenRepository, currentStreak } from '../src/features/vocabulary/gardenRepository.ts'
 import { flowerStage } from '../src/features/vocabulary/flowers.js'
 
-test('garden covers alternate by position for new and saved gardens', async () => {
-  const studentId = 'garden-cover-learner'
-  const garden = createGardenRepository(studentId)
-  localStorage.setItem('ec:vocabulary:garden:v1:' + studentId, JSON.stringify({
-    nextId: 31,
-    courses: [
-      { id: 1, title: 'Từ vựng TOEIC', image: 'flower-bed', pots: [] },
-      { id: 14, title: 'Từ vựng Giao tiếp', image: 'flower-shelf', pots: [] },
-      { id: 26, title: 'HTHT', image: 'flower-shelf', pots: [] },
-      { id: 30, title: 'Hello', pots: [] },
-    ],
-  }))
-  const fifth = await garden.createCourse('Từ vựng công sở')
-  const pot = await garden.createPot(fifth, 'Lịch hẹn', [{ en: 'appointment', vi: 'cuộc hẹn', pos: 'n', ipa: '/əˈpɔɪntmənt/' }])
-  const sixth = await garden.createCourse('Từ vựng du lịch')
-  await garden.rename('course', fifth, 'Vườn mới')
-  const { courses } = await createGardenRepository(studentId).getLibrary()
-  assert.deepEqual(courses.map(c => [c.id, c.image]), [
-    [1, 'flower-bed'], [14, 'flower-shelf'], [26, 'flower-bed'],
-    [30, 'flower-shelf'], [fifth, 'flower-bed'], [sixth, 'flower-shelf'],
-  ])
-  assert.equal(courses[4].title, 'Vườn mới')
-  assert.equal(courses[4].pots[0].id, pot)
-  await garden.remove('course', 14)
-  assert.deepEqual((await garden.listCourses()).map(c => c.image), [
-    'flower-bed', 'flower-shelf', 'flower-bed', 'flower-shelf', 'flower-bed',
-  ])
+const originalFetch = globalThis.fetch
+const base = '/api/v1/students/me/vocabulary'
+const garden = createGardenRepository()
+let api
+let requests
+
+beforeEach(async () => {
+  api = authFixture()
+  requests = []
+  globalThis.fetch = async (url, options) => {
+    const { pathname } = new URL(url)
+    if (!pathname.startsWith(base)) return api.fetch(url, options)
+    assert.equal(options.headers.Authorization, 'Bearer test-access')
+    const expected = requests.shift()
+    assert.ok(expected, 'Unexpected ' + pathname)
+    assert.equal(options.method + ' ' + pathname.slice(base.length), expected.route)
+    assert.deepEqual(options.body && JSON.parse(options.body), expected.body)
+    return expected.result === undefined
+      ? new Response(null, { status: 204 })
+      : Response.json(expected.result)
+  }
+  api.signIn()
+  await authService.restoreSession()
 })
 
-test('new pots save a randomly drawn design while older pots keep their tulips', async (t) => {
-  const studentId = 'garden-plant-design'
-  const garden = createGardenRepository(studentId)
-  const [starter] = await garden.listCourses()
-  assert.deepEqual(starter.pots.map(pot => pot.plantDesign), ['tulip-amber', 'tulip-coral'])
-
-  const draws = [0.45, 0.6, 0.99]
-  t.mock.method(Math, 'random', () => draws.shift())
-  const courseId = await garden.createCourse('Vườn hoa')
-  const words = [{ en: 'flower', vi: 'hoa', pos: 'n', ipa: '/ˈflaʊər/' }]
-  const bluebell = await garden.createPot(courseId, 'Hoa chuông', words)
-  const lavender = await garden.createPot(courseId, 'Oải hương', words)
-  const cactus = await garden.createPot(courseId, 'Xương rồng', words)
-  assert.deepEqual((await garden.listCourses())[1].pots.map(pot => pot.plantDesign), ['bluebell', 'lavender', 'cactus'])
-
-  await garden.remove('pot', bluebell)
-  await garden.rename('pot', lavender, 'Nhánh oải hương')
-  const courses = await createGardenRepository(studentId).listCourses()
-  assert.deepEqual(courses[0].pots.map(pot => pot.plantDesign), ['tulip-amber', 'tulip-coral'])
-  assert.deepEqual(courses[1].pots.map(pot => [pot.id, pot.plantDesign]), [
-    [lavender, 'lavender'], [cactus, 'cactus'],
-  ])
-  assert.deepEqual(draws, [])
+afterEach(async () => {
+  try {
+    await authService.logout()
+    assert.deepEqual(requests, [])
+  } finally {
+    globalThis.fetch = originalFetch
+    localStorage.clear()
+  }
 })
 
-test('rounds persist per student and deleting the sample library does not reseed it', async () => {
-  const first = createGardenRepository('garden-learner-a')
-  const second = createGardenRepository('garden-learner-b')
-  const [course] = await first.listCourses()
-  const { id } = course.pots[0]
-  const ids = (await first.listWords(id)).map(w => w.id)
-  await assert.rejects(first.saveRound(id, 2, ids))
-  await first.saveRound(id, 1, ids)
-  await first.saveRound(id, 2, ids)
-  await first.saveRound(id, 1, ids)
-  assert.ok((await createGardenRepository('garden-learner-a').listWords(id)).every(w => w.level === 6))
-  assert.ok((await second.listWords(id)).every(w => w.level === 0))
-  await first.remove('course', course.id)
-  assert.deepEqual(await first.listCourses(), [])
-  assert.equal((await second.listCourses())[0].pots.length, 2)
+test('garden covers follow the title or explicit choice and changes use server IDs', async () => {
+  localStorage.setItem('ec:vocabulary:garden:v1:' + testStudent.id, JSON.stringify({ courses: [{ id: 'stale' }] }))
+  for (const [title, image, choice] of [
+    ['TOEIC', 'flower-bed'], ['Giao tiếp', 'flower-shelf'], ['IELTS', 'seedling'], ['IELTS', 'flower-bed', 'flower-bed'],
+  ]) {
+    requests.push({ route: 'POST /courses', body: { title, image }, result: { id: 'course-1' } })
+    assert.equal(await garden.createCourse(' ' + title + ' ', choice), 'course-1')
+  }
+  const course = { id: 'course-1', title: 'Tiếng Anh', image: 'seedling', pots: [] }
+  requests.push(
+    { route: 'PATCH /courses/course-1', body: { title: course.title } },
+    { route: 'GET /library', result: { courses: [course], activity: null } },
+    { route: 'DELETE /courses/course-1' },
+    { route: 'GET /library', result: { courses: [], activity: null } },
+  )
+  await garden.rename('course', course.id, ' Tiếng Anh ')
+  assert.deepEqual(await garden.listCourses(), [course])
+  await garden.remove('course', course.id)
+  assert.deepEqual(await createGardenRepository().listCourses(), [])
 })
 
-test('a retried speed win blooms once and a new win revives a wilted pot', async () => {
-  const garden = createGardenRepository('garden-reviewer')
-  const { id } = (await garden.listCourses())[0].pots[1]
-  const status = async () => (await garden.listCourses())[0].pots.find(p => p.id === id)
-  await Promise.all([garden.saveSpeed(id, 1000, 5, 'win-1'), garden.saveSpeed(id, 1000, 5, 'win-1')])
-  assert.equal((await status()).reviewWins, 2)
-  assert.equal(flowerStage(await status(), Date.now()), 6)
-  await garden.reschedule(id, new Date(Date.now() - 60000).toISOString())
-  assert.equal(flowerStage(await status(), Date.now()), 7)
-  await garden.saveSpeed(id, 800, 5, 'win-2')
-  const pot = await status()
-  assert.equal(pot.best, 1000)
-  assert.equal(pot.reviewWins, 3)
-  assert.equal(flowerStage(pot, Date.now()), 6)
+test('new pots submit clean words and display the design assigned by the backend', async () => {
+  const entries = [{ en: 'flower', vi: 'hoa', pos: 'n', ipa: '', synonyms: '', clue: '' }]
+  const pot = { id: 'p1', title: 'Hoa', plantDesign: 'lavender' }
+  requests.push(
+    { route: 'POST /courses/c1/pots', body: { title: 'Hoa', entries }, result: pot },
+    { route: 'GET /library', result: { courses: [{ id: 'c1', pots: [pot] }] } },
+    { route: 'PATCH /pots/p1', body: { title: 'Hoa mới' } },
+    { route: 'DELETE /pots/p1' },
+  )
+  await assert.rejects(garden.createPot('c1', 'Hoa', [{ en: 'flower', vi: ' ' }]), /nghĩa tiếng Việt/)
+  const id = await garden.createPot('c1', ' Hoa ', [{ en: ' flower ', vi: 'hoa', pos: ' n ' }])
+  assert.equal(id, 'p1')
+  assert.deepEqual((await garden.listCourses())[0].pots, [pot])
+  await garden.rename('pot', id, 'Hoa mới')
+  await garden.remove('pot', id)
 })
 
-test('library progress follows completed rounds and streaks use Vietnam calendar days', async () => {
-  const garden = createGardenRepository('garden-library-stats')
-  const initial = await garden.getLibrary()
-  assert.equal(currentStreak(initial.activity, '2026-12-11'), 0)
-  const [first, second] = initial.courses[0].pots
-  assert.equal(first.learnedSteps + second.learnedSteps, 30)
-  const ids = (await garden.listWords(first.id)).map(word => word.id)
-  await garden.saveRound(first.id, 1, ids, Date.parse('2026-12-11T16:55:00Z'))
-  await garden.recordPractice(Date.parse('2026-12-11T16:58:00Z'))
-  assert.equal((await garden.getLibrary()).activity.streak, 1)
-  await garden.saveSpeed(second.id, 1000, 5, 'evening', Date.parse('2026-12-11T17:05:00Z'))
+test('library follows the active session even when a previous student ID is supplied', async () => {
+  const first = { courses: [{ id: 'c1', pots: [] }], activity: null }
+  const second = { courses: [], activity: null }
+  requests.push({ route: 'GET /library', result: first }, { route: 'GET /library', result: second })
+  assert.deepEqual(await garden.getLibrary(), first)
+  await authService.logout()
+  await assert.rejects(garden.getLibrary(), { status: 401 })
+  api.signIn('student-2')
+  await authService.restoreSession()
+  assert.deepEqual(await createGardenRepository(testStudent.id).getLibrary(), second)
+})
+
+test('speed retries keep the attempt ID and flowering follows server progress and schedule', async () => {
+  const completedAt = '2026-12-11T17:05:00.000Z'
+  const now = Date.parse(completedAt)
+  const pot = { id: 'p1', total: 5, bloomed: 5, best: 1000, reviewWins: 2, nextWitherAt: null }
+  const win = { route: 'POST /pots/p1/speed-reviews',
+    body: { attemptId: 'win-1', score: 1000, answeredCount: 5, completedAt }, result: { pot } }
+  requests.push(win, win,
+    { route: 'PATCH /pots/p1/schedule', body: { nextWitherAt: completedAt }, result: { ...pot, nextWitherAt: completedAt } },
+    { route: win.route, body: { ...win.body, score: 800, attemptId: 'win-2' }, result: { pot: { ...pot, reviewWins: 3 } } },
+  )
+  await garden.saveSpeed('p1', 0, 0, 'empty', now)
+  const retry = () => garden.saveSpeed('p1', 1000, 5, 'win-1', now)
+  const [first, repeated] = await Promise.all([retry(), retry()])
+  assert.deepEqual(first, repeated)
+  assert.equal(flowerStage(first.pot, now), 6)
+  assert.equal(flowerStage(await garden.reschedule('p1', completedAt), now), 7)
+  const revived = await garden.saveSpeed('p1', 800, 5, 'win-2', now)
+  assert.equal(revived.pot.best, 1000)
+  assert.equal(revived.pot.reviewWins, 3)
+  assert.equal(flowerStage(revived.pot, now), 6)
+})
+
+test('rounds send word IDs and UTC timestamps and use the returned Vietnam calendar day for streaks', async () => {
+  const completedAt = '2026-12-11T16:55:00.000Z'
+  const afterMidnight = '2026-12-11T17:05:00.000Z'
+  const activity = { day: '2026-12-12', streak: 2 }
+  requests.push(
+    { route: 'GET /pots/p1/words', result: [{ id: 'w1' }, { id: 'w2' }] },
+    { route: 'POST /pots/p1/study-rounds', body: { round: 1, wordIds: ['w1', 'w2'], completedAt },
+      result: { pot: { learnedSteps: 15 }, activity: { day: '2026-12-11', streak: 1 } } },
+    { route: 'POST /activity', body: { completedAt: afterMidnight }, result: activity },
+    { route: 'GET /library', result: { courses: [], activity } },
+  )
+  const ids = (await garden.listWords('p1')).map(word => word.id)
+  const result = await garden.saveRound('p1', 1, ids, Date.parse(completedAt))
+  assert.equal(result.pot.learnedSteps, 15)
+  assert.equal(result.activity.streak, 1)
+  assert.deepEqual(await garden.recordPractice(Date.parse(afterMidnight)), activity)
   const updated = await garden.getLibrary()
-  assert.equal(updated.courses[0].pots[0].learnedSteps, 15)
-  assert.deepEqual(updated.activity, { day: '2026-12-12', streak: 2 })
+  assert.equal(currentStreak(null, '2026-12-11'), 0)
+  assert.equal(currentStreak(updated.activity, '2026-12-12'), 2)
   assert.equal(currentStreak(updated.activity, '2026-12-13'), 2)
   assert.equal(currentStreak(updated.activity, '2026-12-14'), 0)
-  await garden.recordPractice(Date.parse('2026-12-14T02:00:00Z'))
-  assert.equal((await garden.getLibrary()).activity.streak, 1)
 })

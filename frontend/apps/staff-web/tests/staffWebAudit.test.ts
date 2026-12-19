@@ -4,15 +4,10 @@ import {
   deriveAccountingReceivableStatus,
   type SalesLeadDto,
 } from '@english-center/contracts'
-import {
-  evaluatePasswordPolicy,
-  generateStrongTemporaryPassword,
-  hashMockCredential,
-} from './fixtures/legacy/config/passwordPolicy.ts'
+import { evaluatePasswordPolicy } from '../src/config/passwordPolicy.ts'
+import { staffProfiles } from './fixtures/staffProfiles.ts'
 import { academicApi } from './fixtures/legacy/features/academic/services/academicApi.ts'
 import { accountingApi } from './fixtures/legacy/features/accounting/services/accountingApi.ts'
-import { accountsApi } from './fixtures/legacy/features/accounts/api/accountsApi.ts'
-import { authService } from './fixtures/legacy/features/auth/services/authService.ts'
 import { cmsApi } from './fixtures/legacy/features/content/api/cmsApi.ts'
 import { coursesApi } from './fixtures/legacy/features/courses/api/coursesApi.ts'
 import {
@@ -75,27 +70,11 @@ function buildSubjectForRole(role: StaffRole) {
   }
 }
 
-describe('Suite 0: Synchronized Review Seed & Zero Demo Accounts', () => {
-  it('populates synchronized review datasets across Staff modules and rejects legacy .demo logins', async () => {
-    const accounts = await accountsApi.listAccounts()
-    assert.equal(accounts.length >= 5, true)
-    assert.equal(accounts.some((acc) => acc.category !== 'STUDENT' && acc.username.endsWith('.demo')), false)
-    assert.equal(accounts.some((acc) => acc.username === 'ketoan'), false)
-
-    await assert.rejects(() =>
-      authService.login({
-        identifier: 'admin.demo',
-        password: 'Admin@Demo1!',
-        rememberMe: false,
-      }),
-    )
-
-    const validAdmin = await authService.login({
-      identifier: 'admin',
-      password: 'Staff@2026',
-      rememberMe: false,
-    })
-    assert.equal(validAdmin.outcome, 'AUTHENTICATED')
+describe('Staff test workspace', () => {
+  it('keeps the staff profiles and training datasets in sync', async () => {
+    assert.ok(staffProfiles.length >= 5)
+    assert.ok(staffProfiles.every(a => !a.username.endsWith('.demo') && a.username !== 'ketoan'))
+    assert.equal(new Set(staffProfiles.map(a => a.userId)).size, staffProfiles.length)
 
     const [courses, branches, centerClasses, tests] = await Promise.all([
       coursesApi.listCourses(),
@@ -232,24 +211,20 @@ describe('Portal Access, Route Guards & Redirect Sanitization', () => {
   })
 })
 
-describe('Password Policy, Hashing & Domain Helpers', () => {
-  it('enforces password complexity and generates compliant temporary passwords', async () => {
-    assert.equal(evaluatePasswordPolicy('weak123').isValid, false)
-    assert.equal(evaluatePasswordPolicy('NoSpecialChar123').isValid, false)
-    assert.equal(evaluatePasswordPolicy('Strong#Pass2026').isValid, true)
-
-    for (let i = 0; i < 10; i++) {
-      const generated = generateStrongTemporaryPassword(12)
-      const evalResult = evaluatePasswordPolicy(generated)
-      assert.equal(evalResult.isValid, true)
-      assert.equal(evalResult.score, 5)
+describe('Password policy and domain helpers', () => {
+  it('checks each staff password rule and reports the strength score', () => {
+    const valid = evaluatePasswordPolicy('Strong#Pass2026')
+    assert.equal(valid.isValid, true)
+    assert.equal(valid.score, 5)
+    for (const [input, missing] of [
+      ['Aa1!', 'minLength'], ['lowercase1!', 'uppercase'], ['UPPERCASE1!', 'lowercase'],
+      ['MissingNumber!', 'digit'], ['NoSpecialChar123', 'special'],
+    ] as const) {
+      const result = evaluatePasswordPolicy(input)
+      assert.equal(result.isValid, false)
+      assert.equal(result.checks[missing], false)
+      assert.equal(result.score, 4)
     }
-
-    const h1 = await hashMockCredential('staff-01', 'Strong#Pass2026')
-    const h2 = await hashMockCredential('staff-02', 'Strong#Pass2026')
-    assert.equal(h1.length, 64)
-    assert.notEqual(h1, h2)
-    assert.equal(h1.includes('Strong#Pass2026'), false)
   })
 
   it('normalizes VN phone numbers, formats Vietnam UTC+7 dates, computes net tuition, and enforces Sales data scopes', () => {

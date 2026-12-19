@@ -28,6 +28,11 @@ public class PublicWebsiteController {
         this.website = website;
     }
 
+    @GetMapping("/site-media")
+    SiteMedia siteMedia() {
+        return website.siteMedia();
+    }
+
     @GetMapping("/center-info")
     CenterInfoSettings center() {
         return cms.publicCenter();

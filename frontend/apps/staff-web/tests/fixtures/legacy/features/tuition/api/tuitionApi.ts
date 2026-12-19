@@ -7,7 +7,7 @@ import type {
   TuitionPolicyRecord,
   TuitionPolicyStatus,
   UpsertTuitionPolicyInput,
-} from '@/features/tuition/types/tuition.types'
+} from '../types/tuition.types.ts'
 
 export const TUITION_POLICIES_MOCK_KEY = 'ec_staff_mock_tuition_policies_v6'
 

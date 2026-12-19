@@ -2,7 +2,11 @@
 
 ## Luồng đăng nhập
 
-[Phase 01](../../frontend/docs/api-contract/phases/phase-01-auth.yaml) phục vụ cả hai portal. Đăng nhập bằng username hoặc email, phân biệt portal bằng trường `portal`. Khi mật khẩu đúng nhưng sai cổng, API trả 403 với mã `PORTAL_MISMATCH`. Đăng ký học viên tạo tài khoản, gán role STUDENT, tạo hồ sơ và cấp phiên trong cùng transaction.
+[Phase 01](../../frontend/docs/api-contract/phases/phase-01-auth.yaml) phục vụ cả hai portal. Đăng nhập bằng username hoặc email, phân biệt portal bằng trường `portal`. Khi mật khẩu đúng nhưng sai cổng, API trả 403 với mã `PORTAL_MISMATCH`. Đăng ký thông thường tạo tài khoản, gán role STUDENT, tạo hồ sơ và cấp phiên trong cùng transaction. Nếu email trùng khách hàng đã ghi danh và chưa liên kết, API #2 lưu đăng ký tạm rồi trả 202 khi SMTP đã nhận thư. API #138 kiểm tra liên kết một lần và ghi danh trước khi tạo tài khoản, gắn lớp và cấp phiên. SMTP từ chối gửi thư xác nhận thì API #2 trả 503 để người dùng có thể đăng ký lại.
+
+API #9 chỉ gửi liên kết đặt lại mật khẩu cho tài khoản ACTIVE không bắt buộc đổi mật khẩu lần đầu. Trả 404 `ACCOUNT_NOT_FOUND` nếu chưa có tài khoản, kể cả đã ghi danh hoặc đang chờ kích hoạt. Người gọi có thể phân biệt email đã đăng ký từ phản hồi này. Tài khoản không đủ điều kiện trả 403. API #9 không thay đổi mã xác nhận đăng ký. API #10 chỉ thay mật khẩu tài khoản hiện có. Chỉ API #138 xác nhận đăng ký tạm.
+
+Khi đăng nhập CLIENT bằng email chưa có tài khoản, API #1 trả 401 `ACCOUNT_NOT_FOUND`. Phản hồi này cho phép phân biệt email chưa đăng ký với trường hợp sai mật khẩu, không cho biết khách đã ghi danh hay chưa.
 
 Nhân sự được cấp mật khẩu tạm nhận `mustChangePassword=true`, access token rỗng và không có cookie mới. API đổi mật khẩu lần đầu kiểm tra lại mật khẩu tạm trước khi kích hoạt phiên. Trường `challengeId` của giao diện cũ chỉ mang username để tạo trường `identifier`, không có giá trị xác thực riêng.
 
@@ -35,14 +39,14 @@ Mật khẩu mới dùng BCrypt. Với mật khẩu Unicode dài hơn 72 byte, b
 
 1. Chuẩn bị PostgreSQL theo [hướng dẫn DB](DATABASE.md), gồm seed vai trò và quyền. Cấu hình `backend/.env` dựa vào [mẫu](../.env.example). Tài khoản nhân sự cần có user_accounts, employee_profiles và một role phù hợp trong user_role_assignments.
 2. Trong thư mục gốc chạy `.\backend\mvn25.ps1 spring-boot:run`. Trong terminal khác, vào `frontend` và chạy `npm run dev`. Client ở `http://127.0.0.1:5173`, staff ở `http://127.0.0.1:5174`. Vite chuyển tiếp /api/v1 sang `http://127.0.0.1:8080`.
-3. Để gửi thư qua Gmail, đặt SMTP_USERNAME, SMTP_PASSWORD (mật khẩu ứng dụng) và CLIENT_WEB_URL cho trang nhận link. Mặc định dùng smtp.gmail.com cổng 587, yêu cầu STARTTLS. Nếu chưa cấu hình tài khoản SMTP, API yêu cầu khôi phục trả 503. Khi đã cấu hình, phản hồi 200 chỉ xác nhận tiếp nhận yêu cầu, không xác nhận đã gửi thành công.
+3. Để gửi thư qua Gmail, đặt SMTP_USERNAME, SMTP_PASSWORD (mật khẩu ứng dụng) và CLIENT_WEB_URL cho trang nhận link. Mặc định dùng smtp.gmail.com cổng 587, yêu cầu STARTTLS. Với tài khoản đủ điều kiện, API #9 trả 503 nếu thiếu cấu hình hoặc SMTP báo lỗi và chỉ trả 200 sau khi SMTP tiếp nhận thư. Log gửi thư chỉ ghi loại thao tác và loại lỗi khi có. SMTP chấp nhận thư chưa đảm bảo thư vào hộp thư chính.
 4. Khi triển khai, cấu hình DB_URL dạng JDBC, DB_USERNAME, DB_PASSWORD và JWT_SECRET_BASE64 từ ít nhất 32 byte ngẫu nhiên. Dev tạo khóa tạm nếu thiếu. Đặt CLIENT_WEB_URL là origin HTTPS của client và CORS_ALLOWED_ORIGINS theo hai portal. Dùng reverse proxy cùng site cho /api/v1 hoặc đặt VITE_API_BASE_URL gồm /api/v1 khi build từng portal.
 
 ## Tư vấn và ghi danh
 
 - Các API #94–107 yêu cầu phiên STAFF, vai trò SALES và quyền theo từng thao tác. Backend lấy chủ hồ sơ từ phiên. Sale chỉ thao tác với khách và đăng ký mình phụ trách. Danh sách khách web chưa có người nhận được chia sẻ. Lệnh nhận cập nhật có điều kiện, chỉ một người có thể nhận thành công.
 - Quyền tra cứu trùng áp dụng trên toàn bộ khách hàng và chỉ trả hai cờ trùng email, số điện thoại. Khóa và combo đang hoạt động dùng chung cho tư vấn. Danh sách lớp #91 dành cho Sale có `sales.courses.view` hoặc Admin có `training.view` và phạm vi ALL.
-- Backend đối chiếu tài khoản học viên bằng số điện thoại đã chuẩn hóa và email. Khi khách chưa cung cấp email, dùng số điện thoại và họ tên. Chỉ tự liên kết khi khớp duy nhất một hồ sơ. Mã học viên từ giao diện dùng để xác nhận kết quả đã xem trước. API #33 lấy mã hồ sơ từ phiên CLIENT của chính học viên.
+- Sale xác nhận email khi nhận khách từ website hoặc thêm khách thủ công. Khi ghi danh hồ sơ chưa liên kết, backend yêu cầu email và chỉ ghép với đúng một tài khoản học viên CLIENT đang hoạt động có email khớp, bỏ qua hoa thường và khoảng trắng hai đầu. Không dùng tên hoặc số điện thoại để ghép. Hồ sơ đã liên kết giữ nguyên chủ khi sửa thông tin liên hệ. Mã học viên từ giao diện dùng để xác nhận kết quả đã xem trước. API #33 lấy mã hồ sơ từ phiên CLIENT của chính học viên.
 - Khi ghi danh, khóa lớp trước khi đếm chỗ, đối chiếu phiên bản gói học và tính học phí từ danh mục. `Idempotency-Key` tùy chọn cho #105 có phạm vi theo người gửi và API trong 24 giờ. Cùng khóa và nội dung trả kết quả cũ. Cùng khóa khác nội dung trả 409. Ghi danh và lưu kết quả nằm trong cùng transaction.
 
 ## Lớp học, giáo trình và lịch giảng

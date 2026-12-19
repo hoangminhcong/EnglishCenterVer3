@@ -38,7 +38,7 @@ export default function TestListPage() {
         title="TEST ONLINE – LUYỆN THI TOEIC TRỰC TUYẾN"
         badge={`${centerInfo?.name ?? 'TOEIC'} Testing Platform`}
         subtitle="Hệ thống thi thử TOEIC trực tuyến bám sát cấu trúc đề thi thật – Chấm điểm & giải thích chi tiết ngay sau khi nộp."
-        image="https://images.unsplash.com/photo-1434030216411-0b793f4b4173?w=1400"
+        image={filteredTests.find(test => test.thumbnail)?.thumbnail}
       />
 
       <div className="mx-auto max-w-7xl px-4 pt-6 lg:px-6">

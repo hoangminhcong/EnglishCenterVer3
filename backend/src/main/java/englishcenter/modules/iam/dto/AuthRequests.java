@@ -27,14 +27,20 @@ public final class AuthRequests {
         @Override public String toString() { return "ChangePassword[redacted]"; }
     }
 
-    public record ForgotPassword(@NotBlank @Email String email) {}
+    public record ForgotPassword(@NotBlank @Email String email) {
+        public ForgotPassword {
+            if (email != null) email = email.strip();
+        }
+        @Override public String toString() { return "ForgotPassword[redacted]"; }
+    }
 
     public record ResetPassword(@NotBlank @Size(min = 16, message = "Liên kết không hợp lệ.") String token,
                                 @NotBlank @NewPassword String newPassword) {
         @Override public String toString() { return "ResetPassword[redacted]"; }
     }
 
-    public record VerifyRegistration(@NotBlank @Size(min = 16, message = "Liên kết xác nhận không hợp lệ.") String token) {
+    public record VerifyRegistration(@NotBlank @Pattern(regexp = "[A-Za-z0-9_-]{43}",
+            message = "Liên kết xác nhận không hợp lệ.") String token) {
         @Override public String toString() { return "VerifyRegistration[redacted]"; }
     }
 

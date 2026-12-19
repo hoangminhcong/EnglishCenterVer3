@@ -75,7 +75,7 @@ export default function CoursesPage() {
         title="CÁC KHÓA HỌC TOEIC"
         badge="Lộ trình đào tạo chuẩn"
         subtitle="Hệ thống các khóa học luyện thi TOEIC bài bản từ xây nền đến chinh phục mục tiêu 700+ TOEIC."
-        image="https://images.unsplash.com/photo-1523240795612-9a054b0db644?w=1400"
+        image={courses.find(course => course.bannerImage)?.bannerImage}
       />
 
       <div className="mx-auto max-w-7xl px-4 pb-16 sm:px-6 lg:px-8">

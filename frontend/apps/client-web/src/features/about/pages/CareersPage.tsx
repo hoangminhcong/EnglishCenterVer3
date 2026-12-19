@@ -18,7 +18,7 @@ export default function CareersPage() {
 
   const jobs = useMemo(() => data ?? [], [data])
   const positions = useMemo(() => Array.from(new Set(jobs.map((j) => j.position))), [jobs])
-  const jobTypes = useMemo(() => Array.from(new Set(jobs.map((j) => j.type))), [jobs])
+  const jobTypes = useMemo(() => Array.from(new Set(jobs.flatMap(j => j.type ? [j.type] : []))), [jobs])
 
   const filtered = useMemo(
     () =>

@@ -1,13 +1,5 @@
 import type { CenterClassOfferingDto } from '@english-center/contracts'
 import { getTodayIsoInVietnam, shiftIsoYmd } from '@english-center/utils'
-import { hashMockCredential } from './legacy/config/passwordPolicy.ts'
-import {
-  MOCK_CREDENTIAL_DIGESTS_KEY,
-  STAFF_IDENTITY_STORE_KEY,
-  STUDENT_SUPERVISION_ACCOUNTS_KEY,
-  type StaffIdentityMockStoreState,
-  type StudentSupervisionSeedRecord,
-} from './legacy/features/auth/mocks/staffIdentityMockStore.ts'
 import { BRANCHES_MOCK_KEY } from './legacy/features/content/api/cmsApi.ts'
 import type { ManagedBranchRecord } from '@/features/content/types/cms.types'
 import { COURSES_MOCK_KEY } from './legacy/features/courses/api/coursesApi.ts'
@@ -29,9 +21,6 @@ import {
   type TeacherOpsMockState,
 } from './legacy/services/mock/operationsMockStore.ts'
 
-export const STAFF_IDENTITY_FIXTURE_KEY = STAFF_IDENTITY_STORE_KEY
-export const STAFF_CRED_DIGESTS_FIXTURE_KEY = MOCK_CREDENTIAL_DIGESTS_KEY
-export const STUDENT_SUPERVISION_FIXTURE_KEY = STUDENT_SUPERVISION_ACCOUNTS_KEY
 export const COURSES_FIXTURE_KEY = COURSES_MOCK_KEY
 export const BRANCHES_FIXTURE_KEY = BRANCHES_MOCK_KEY
 export const CENTER_CLASSES_FIXTURE_KEY = CENTER_CLASSES_MOCK_KEY
@@ -46,173 +35,6 @@ export async function seedStaffTestWorkspace(): Promise<void> {
   const nextMonthStart = shiftIsoYmd(today, 20)
   const nextQuarterEnd = shiftIsoYmd(today, 95)
   const createdAtIso = `${threeDaysAgo}T08:00:00.000Z`
-
-  const [adminDigest, saleDigest, accountantDigest, academicDigest, teacherDigest] =
-    await Promise.all([
-      hashMockCredential('acc-stf-001', 'Fixture#Pass2026'),
-      hashMockCredential('acc-stf-002', 'Fixture#Pass2026'),
-      hashMockCredential('acc-stf-003', 'Fixture#Pass2026'),
-      hashMockCredential('acc-stf-004', 'Fixture#Pass2026'),
-      hashMockCredential('acc-stf-007', 'Fixture#Pass2026'),
-    ])
-
-  const identityStore: StaffIdentityMockStoreState = {
-    userAccounts: [
-      {
-        id: 'acc-stf-001',
-        username: 'nam.nguyen',
-        email: 'nam.nguyen@englishcenter.edu.vn',
-        accountType: 'STAFF',
-        status: 'ACTIVE',
-        provisioningMethod: 'INVITE_LINK',
-        mustChangePassword: false,
-        createdAt: createdAtIso,
-        updatedAt: createdAtIso,
-      },
-      {
-        id: 'acc-stf-002',
-        username: 'thao.le',
-        email: 'thao.le@englishcenter.edu.vn',
-        accountType: 'STAFF',
-        status: 'ACTIVE',
-        provisioningMethod: 'INVITE_LINK',
-        mustChangePassword: false,
-        createdAt: createdAtIso,
-        updatedAt: createdAtIso,
-      },
-      {
-        id: 'acc-stf-003',
-        username: 'ha.tran',
-        email: 'ha.tran@englishcenter.edu.vn',
-        accountType: 'STAFF',
-        status: 'ACTIVE',
-        provisioningMethod: 'INVITE_LINK',
-        mustChangePassword: false,
-        createdAt: createdAtIso,
-        updatedAt: createdAtIso,
-      },
-      {
-        id: 'acc-stf-004',
-        username: 'nam.le',
-        email: 'nam.le@englishcenter.edu.vn',
-        accountType: 'STAFF',
-        status: 'ACTIVE',
-        provisioningMethod: 'INVITE_LINK',
-        mustChangePassword: false,
-        createdAt: createdAtIso,
-        updatedAt: createdAtIso,
-      },
-      {
-        id: 'acc-stf-007',
-        username: 'huong.lan',
-        email: 'huong.lan@englishcenter.edu.vn',
-        accountType: 'STAFF',
-        status: 'ACTIVE',
-        provisioningMethod: 'INVITE_LINK',
-        mustChangePassword: false,
-        createdAt: createdAtIso,
-        updatedAt: createdAtIso,
-      },
-    ],
-    employeeProfiles: [
-      {
-        id: 'emp-stf-001',
-        userId: 'acc-stf-001',
-        employeeCode: 'NV-ADM-01',
-        fullName: 'Nguyễn Hoàng Nam',
-        phone: '0901234501',
-        email: 'nam.nguyen@englishcenter.edu.vn',
-        profileType: 'EMPLOYEE',
-        branchId: 'cs-ha-dong',
-        branchName: 'Cơ sở 1 – Hà Đông',
-        departmentId: 'dept-board',
-        departmentName: 'Ban Quản trị Hệ thống',
-        jobTitle: 'Quản trị viên Hệ thống',
-        status: 'ACTIVE',
-      },
-      {
-        id: 'emp-stf-002',
-        userId: 'acc-stf-002',
-        employeeCode: 'NV-SAL-01',
-        fullName: 'Lê Thanh Thảo',
-        phone: '0901234502',
-        email: 'thao.le@englishcenter.edu.vn',
-        profileType: 'EMPLOYEE',
-        branchId: 'cs-ha-dong',
-        branchName: 'Cơ sở 1 – Hà Đông',
-        departmentId: 'dept-sales',
-        departmentName: 'Phòng Tư vấn Tuyển sinh',
-        jobTitle: 'Chuyên viên Tư vấn',
-        status: 'ACTIVE',
-      },
-      {
-        id: 'emp-stf-003',
-        userId: 'acc-stf-003',
-        employeeCode: 'NV-ACC-01',
-        fullName: 'Trần Thu Hà',
-        phone: '0901234503',
-        email: 'ha.tran@englishcenter.edu.vn',
-        profileType: 'EMPLOYEE',
-        branchId: 'cs-ha-dong',
-        branchName: 'Cơ sở 1 – Hà Đông',
-        departmentId: 'dept-accounting',
-        departmentName: 'Phòng Kế toán',
-        jobTitle: 'Kế toán Học phí',
-        status: 'ACTIVE',
-      },
-      {
-        id: 'emp-stf-004',
-        userId: 'acc-stf-004',
-        employeeCode: 'NV-ACA-01',
-        fullName: 'Lê Hoàng Nam',
-        phone: '0901234504',
-        email: 'nam.le@englishcenter.edu.vn',
-        profileType: 'EMPLOYEE',
-        branchId: 'cs-ha-dong',
-        branchName: 'Cơ sở 1 – Hà Đông',
-        departmentId: 'dept-academic',
-        departmentName: 'Phòng Giáo vụ',
-        jobTitle: 'Chuyên viên Giáo vụ',
-        status: 'ACTIVE',
-      },
-      {
-        id: 'tea-stf-007',
-        userId: 'acc-stf-007',
-        employeeCode: 'GV-TOEIC-01',
-        fullName: 'Cô Lan Hương',
-        phone: '0901234507',
-        email: 'huong.lan@englishcenter.edu.vn',
-        profileType: 'TEACHER',
-        branchId: 'cs-ha-dong',
-        branchName: 'Cơ sở 1 – Hà Đông',
-        departmentId: 'dept-teaching',
-        departmentName: 'Tổ Chuyên môn TOEIC',
-        jobTitle: 'Giảng viên TOEIC',
-        status: 'ACTIVE',
-        verifiedToeicScore: 975,
-        specializations: ['TOEIC Listening & Reading'],
-        assignedClassCodes: ['EC-S01'],
-      },
-    ],
-    roleAssignments: [
-      { userId: 'acc-stf-001', roleId: 'ADMIN', scopeType: 'ALL', assignedAt: createdAtIso },
-      { userId: 'acc-stf-002', roleId: 'SALES', scopeType: 'OWN', assignedAt: createdAtIso },
-      { userId: 'acc-stf-003', roleId: 'ACCOUNTANT', scopeType: 'ALL', assignedAt: createdAtIso },
-      { userId: 'acc-stf-004', roleId: 'ACADEMIC', scopeType: 'ALL', assignedAt: createdAtIso },
-      { userId: 'acc-stf-007', roleId: 'TEACHER', scopeType: 'OWN', assignedAt: createdAtIso },
-    ],
-    auditLogs: [],
-  }
-
-  const credentialDigests: Record<string, string> = {
-    'acc-stf-001': adminDigest,
-    'acc-stf-002': saleDigest,
-    'acc-stf-003': accountantDigest,
-    'acc-stf-004': academicDigest,
-    'acc-stf-007': teacherDigest,
-  }
-
-  const studentSupervision: StudentSupervisionSeedRecord[] = []
 
   const courses: ManagedCourseRecord[] = [
     {
@@ -751,9 +573,6 @@ export async function seedStaffTestWorkspace(): Promise<void> {
     },
   ]
 
-  writeMockCollection(STAFF_IDENTITY_FIXTURE_KEY, identityStore)
-  writeMockCollection(STAFF_CRED_DIGESTS_FIXTURE_KEY, credentialDigests)
-  writeMockCollection(STUDENT_SUPERVISION_FIXTURE_KEY, studentSupervision)
   writeMockCollection(COURSES_FIXTURE_KEY, courses)
   writeMockCollection(BRANCHES_FIXTURE_KEY, branches)
   writeMockCollection(CENTER_CLASSES_FIXTURE_KEY, centerClasses)

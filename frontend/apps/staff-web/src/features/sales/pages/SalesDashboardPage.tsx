@@ -170,8 +170,11 @@ export function SalesDashboardPage() {
                     className="section-row-action"
                     disabled={!can('sales.leads.update') || save.isPending}
                     onClick={() => save.mutate(() => salesApi.claim(id), {
-                      onSuccess: () => {
-                        if (page > 1 && list.data?.items.length === 1) setPage(page - 1)
+                      onSuccess: claimed => {
+                        setBucket('MINE')
+                        setQ('')
+                        setPage(1)
+                        setItem(object(claimed))
                       },
                       onError: () => { void list.refetch() },
                     })}

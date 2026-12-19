@@ -1,5 +1,5 @@
-import { mockDelay } from '@/services/api/mockUtils'
-import { initialArticles as articles } from '@/features/articles/mocks'
+import { publishedNews } from '@/features/about/api/newsApi'
+import { ARTICLE_CATEGORY_LABELS } from '@/features/articles/types'
 import type { Article, ArticleCategory } from '@/features/articles/types'
 
 interface ArticleQueryParams {
@@ -7,6 +7,25 @@ interface ArticleQueryParams {
   categories?: ArticleCategory[]
   featured?: boolean
   limit?: number
+}
+
+async function readArticles(): Promise<Article[]> {
+  const rows = await publishedNews()
+  const categories = Object.keys(ARTICLE_CATEGORY_LABELS) as ArticleCategory[]
+  return rows.flatMap(row => {
+    const category = categories.find(key => row.category === key || ARTICLE_CATEGORY_LABELS[key] === row.category)
+    if (!category) return []
+    const blocks = row.blocks ?? []
+    return [{
+      id: row.id, title: row.title, slug: row.slug, category, thumbnail: row.thumbnailUrl,
+      shortDescription: row.excerpt, author: row.authorName, publishedDate: row.publishedDate,
+      status: 'published' as const, featured: false,
+      contentBlocks: blocks.filter(block => block.type !== 'link'),
+      attachments: blocks.flatMap(block => block.type === 'link'
+        ? [{ id: block.id, name: block.label, url: block.href }] : []),
+      createdAt: row.publishedDate, updatedAt: row.updatedAt,
+    }]
+  })
 }
 
 function applyPublicQuery(list: Article[], params?: ArticleQueryParams): Article[] {
@@ -33,8 +52,7 @@ export const articleApi = {
   /** Chỉ bài viết đã xuất bản (status = 'published'), mới nhất trước */
   async getPublicArticles(params?: ArticleQueryParams): Promise<Article[]> {
 
-    await mockDelay()
-    return applyPublicQuery(articles, params)
+    return applyPublicQuery(await readArticles(), params)
   },
 
   async getPublicArticleBySlug(
@@ -47,7 +65,6 @@ export const articleApi = {
         : null
 
 
-    await mockDelay(150)
-    return accept(articles.find((a) => a.slug === slug))
+    return accept((await readArticles()).find((a) => a.slug === slug))
   },
 }

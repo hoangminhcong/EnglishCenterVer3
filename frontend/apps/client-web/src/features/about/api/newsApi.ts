@@ -2,7 +2,7 @@ import type { StructuredContentBlock } from '@english-center/contracts'
 import { ApiClientError, publicApiClient } from '@/services/api/httpClient'
 import type { NewsPost } from '@/features/about/types'
 
-interface NewsApiRecord {
+export interface NewsApiRecord {
   id: string
   slug: string
   title: string
@@ -30,9 +30,14 @@ function mapNews(row: NewsApiRecord): NewsPost {
   }
 }
 
+export async function publishedNews(): Promise<NewsApiRecord[]> {
+  const rows = await publicApiClient.get<NewsApiRecord[]>('/public/news')
+  return rows.filter(row => row.status === 'published')
+}
+
 export const newsApi = {
   async getPublicNews(): Promise<NewsPost[]> {
-    const rows = await publicApiClient.get<NewsApiRecord[]>('/public/news')
+    const rows = await publishedNews()
     return rows.map(mapNews)
   },
 

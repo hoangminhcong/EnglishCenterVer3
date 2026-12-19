@@ -2,6 +2,7 @@ package englishcenter.modules.website.dto;
 
 import java.time.LocalDate;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 
 import englishcenter.common.normalization.ContactNormalizer;
@@ -12,6 +13,8 @@ import org.hibernate.validator.constraints.CodePointLength;
 
 public final class WebsiteDtos {
     private WebsiteDtos() {}
+
+    public record SiteMedia(Map<String, String> assets, String testSlug, String testTitle) {}
 
     public record ScheduleSlotDto(String scheduleId, String label, String studyDays, String startTime, String endTime) {}
 

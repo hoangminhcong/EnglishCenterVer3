@@ -40,6 +40,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                     List.of(new FieldIssue(mismatch.getName(), "Giá trị không đúng kiểu dữ liệu.")));
             case HttpMessageNotReadableException ignored ->
                     new ErrorResponse(400, "BAD_REQUEST", "Nội dung yêu cầu bị thiếu hoặc sai định dạng.", List.of());
+            case ApiException api when status.value() == 503 && "MAIL_UNAVAILABLE".equals(api.code()) ->
+                    new ErrorResponse(503, api.code(), "Chưa gửi được email. Vui lòng thử lại sau.", List.of());
             case ApiException api when status.is4xxClientError() && api.getReason() != null ->
                     new ErrorResponse(status.value(), api.code() == null ? ErrorResponse.of(status).code() : api.code(),
                             api.getReason(), List.of());

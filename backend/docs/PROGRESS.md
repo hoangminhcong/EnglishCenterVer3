@@ -1,14 +1,14 @@
 # Tiến độ English Center V3
 
-Ngày 17/12/2026, đã hoàn thành triển khai toàn bộ Phase 00–13 trên môi trường local (`dbEC`). Backend đã có đủ **135/135 API** theo contract của Phase 01–13 (cùng 2 helper AI Cerebras xoay key cho Vườn Từ). Hai portal `client-web` và `staff-web` đã dùng HTTP cho toàn bộ các luồng nghiệp vụ.
+Đã triển khai Phase 00–13. Hợp đồng đã ghi nhận **138 API**, gồm cả xác nhận email đăng ký học viên. Hai portal đọc dữ liệu nghiệp vụ qua HTTP. Dữ liệu giả lập phục vụ kiểm thử được tách riêng trong thư mục `tests` của mỗi portal.
 
 | Phase | Phạm vi | API đã triển khai ở backend |
 | --- | --- | ---: |
-| 01 | Xác thực và hồ sơ | 11/11 |
+| 01 | Xác thực và hồ sơ | 12/12 |
 | 02 | Tài khoản và vai trò | 7/7 |
 | 03 | CMS và media | 12/12 |
 | 04 | Khóa học và combo | 6/6 |
-| 05 | Website công khai | 10/10 |
+| 05 | Website công khai | 12/12 |
 | 06 | Sales CRM | 14/14 |
 | 07 | Lớp và giáo trình | 9/9 |
 | 08 | Học viên và xếp lớp | 7/7 |
@@ -17,6 +17,32 @@ Ngày 17/12/2026, đã hoàn thành triển khai toàn bộ Phase 00–13 trên 
 | 11 | Cấu hình và soạn đề TOEIC | 14/14 |
 | 12 | Thi TOEIC và báo cáo | 14/14 |
 | 13 | Vườn Từ | 14/14 |
+
+## Liên kết lớp theo email Sale xác nhận
+
+- Bấm “Tư vấn” nhận khách từ web và mở ngay form cập nhật. Sale kiểm tra email như khi thêm khách thủ công. API #104 và #105 yêu cầu email cho hồ sơ chưa liên kết và chỉ đối chiếu email tài khoản học viên đang hoạt động. Giữ nguyên chủ của hồ sơ đã liên kết.
+- Nếu đã có tài khoản, menu học viên cập nhật khi mở và mỗi 15 giây khi đang mở ở tab hiển thị. Nếu chưa có tài khoản, đăng nhập bằng email ở client trả 401 `ACCOUNT_NOT_FOUND`. Học viên đăng ký đúng email và mở liên kết xác nhận để vào lớp. Đã cập nhật YAML Phase 01, Phase 06 và API contract.
+- Java 25 `clean verify` đạt 48/48, gồm các test dùng PostgreSQL tạm. Frontend đạt 30/30 client và 24/24 staff, lint và build thành công. Đã kiểm tra 14 tệp YAML, 138 operationId riêng biệt. Thử nghiệm dùng email giả lập, chưa triển khai lên VPS hay thay đổi dữ liệu thực.
+
+## Xác nhận đăng ký và khôi phục mật khẩu học viên
+
+- Với email đã ghi danh nhưng chưa có tài khoản, API #2 gửi thư kích hoạt và trả 202 sau khi SMTP tiếp nhận. Client chỉ nhắc kiểm tra hộp thư và Thư rác. API #138 dùng liên kết xác nhận một lần để tạo tài khoản, gắn lớp và cấp phiên.
+- API #9 trả 404 `ACCOUNT_NOT_FOUND` nếu chưa có tài khoản, kể cả đã ghi danh hoặc đang chờ kích hoạt. Không gửi thư và không thay đổi liên kết kích hoạt. Tài khoản không đủ điều kiện trả 403. Với tài khoản hợp lệ, API trả 200 sau khi SMTP nhận thư. Lỗi cấu hình hoặc lỗi gửi trả 503 `MAIL_UNAVAILABLE`. API #10 chỉ đổi mật khẩu của tài khoản đã tạo, dùng liên kết mới nhất một lần trong 15 phút và thu hồi các phiên.
+- Đã cập nhật [YAML](../../frontend/docs/api-contract/phases/phase-01-auth.yaml), [API contract](../../frontend/docs/api-contract/SYSTEM_API_OVERVIEW.md) và [quy tắc bảo mật](SECURITY.md). Đã kiểm tra 138 operationId riêng biệt và tham chiếu Phase 01.
+- Java 25 `clean verify` đạt 50/50 với H2 và PostgreSQL tạm. Frontend đạt 32/32 client và 24/24 staff, lint và build thành công. Đã khởi động backend local và kiểm tra 404 qua hai cổng 8081 và 5173. Xác thực SMTP thành công, các bài test dùng bộ gửi thư giả lập. Chưa xác minh giao thư vào Gmail thật. Không đổi schema DB thật và chưa triển khai lên VPS.
+
+## Dọn mã demo và cập nhật kiểm thử frontend
+
+- Đã gỡ kho tài khoản, CMS, khóa học, lịch học, các trang kế toán và học phí mô phỏng, dữ liệu giới thiệu mẫu, các đường dẫn `/demo/student/*` và dữ liệu mẫu xuất từ package contracts. Học viên dùng `/student/*`. Điểm thi thử và buổi học thử vẫn dùng nghiệp vụ hiện tại.
+- Đã sửa 7 lỗi ở client và 2 lỗi ở staff ghi nhận trong đợt rà soát VPS. Test đăng nhập có trạng thái ghi danh, 5 test Vườn Từ kiểm tra yêu cầu HTTP và file thi online chạy lại đủ 6 ca sau khi gỡ import dịch vụ cũ. Các test nhân sự đã thiết lập phản hồi tạo đề và tải hồ sơ giáo vụ. Đã bổ sung kiểm tra từ chối đăng nhập bằng tài khoản demo.
+- `npm test` đạt 27/27 client và 24/24 staff. `npm run lint` và `npm run build` gồm kiểm tra kiểu đều đạt. Các test frontend mô phỏng phản hồi HTTP và dùng dữ liệu kiểm thử riêng. Đợt dọn mã này chỉ thay đổi source, không thay đổi hợp đồng API, dữ liệu trên VPS hay bản triển khai.
+
+## Rà soát dữ liệu và media trên VPS
+
+- API #136 cung cấp vị trí ảnh trang chủ, ảnh Vườn Từ và hướng dẫn Part 1. API #137 đọc ảnh và âm thanh đã lưu bằng migration 012. Đã bổ sung cả hai vào YAML và API contract. Đã xác nhận 137 operationId riêng biệt.
+- Hai bản build chỉ đóng gói tài nguyên chạy ứng dụng, gồm favicon và dữ liệu OCR. Client đọc bảng vinh danh được công bố và số lượt làm thật. Các mô-đun tuyển dụng và tài liệu cũ không có route riêng. Những bài có danh mục tương ứng dùng dữ liệu CMS đã xuất bản.
+- [Công cụ nhập](../../database/tools/import_media.py) đóng gói 105 ảnh và âm thanh khác nhau trong picture cùng 5 phiên bản dùng cho giao diện. DB đã có 3 nội dung, bổ sung 107. Đã xác minh SHA-256 và MIME của 111 bản ghi, gồm một bản trùng có sẵn. Đã thử nhập lặp trên DB tạm và kiểm tra các tham chiếu sau khi nhập vào DB chính. Không đổi schema, không tự tạo thành tích từ ảnh.
+- Đã đóng gói Java 25, build và triển khai hai portal, kiểm tra HTTPS, Range, kết xuất thẻ khóa học với dữ liệu thật và 3 ca kiểm thử bài viết, âm thanh. Chưa chạy toàn bộ Maven verify. Bộ kiểm thử frontend có 15/22 ca client và 21/23 ca staff đạt. Chín ca lỗi cũng xuất hiện khi chạy trên bản Git gốc, liên quan đến đăng nhập, module thi cũ, fixture Vườn Từ, soạn đề và lớp học. Chưa kiểm tra trực quan mọi màn hình có đăng nhập.
 
 ## Kết quả Phase 00
 

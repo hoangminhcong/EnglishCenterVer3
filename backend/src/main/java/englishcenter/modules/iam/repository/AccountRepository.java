@@ -20,10 +20,10 @@ public class AccountRepository {
         this.jdbc = jdbc;
     }
 
-    public record StudentAccount(UUID studentId, String username, String phone) {}
+    public record StudentAccount(UUID studentId, String username) {}
 
     private static final String STUDENT_ACCOUNTS = """
-            SELECT s.id AS student_id, u.username, u.phone
+            SELECT s.id AS student_id, u.username
             FROM user_accounts u JOIN student_profiles s ON s.user_id=u.id
             WHERE u.account_type='STUDENT' AND u.portal_type='CLIENT'
             """;
@@ -33,12 +33,10 @@ public class AccountRepository {
                 .param(studentId).query(StudentAccount.class).optional();
     }
 
-    public List<StudentAccount> studentCandidates(String email, String fullName, boolean lock) {
-        String filter = email.isBlank()
-                ? " AND lower(regexp_replace(trim(u.full_name),'[[:space:]]+',' ','g'))=lower(regexp_replace(trim(?),'[[:space:]]+',' ','g'))"
-                : " AND lower(u.email)=lower(?)";
-        return jdbc.sql(STUDENT_ACCOUNTS + " AND u.status='ACTIVE'" + filter + (lock ? " FOR SHARE OF u,s" : ""))
-                .param(email.isBlank() ? fullName : email).query(StudentAccount.class).list();
+    public List<StudentAccount> studentCandidates(String email, boolean lock) {
+        return jdbc.sql(STUDENT_ACCOUNTS + " AND u.status='ACTIVE' AND lower(trim(u.email))=lower(?)"
+                        + (lock ? " FOR SHARE OF u,s" : ""))
+                .param(email).query(StudentAccount.class).list();
     }
 
     public record Account(UUID id, String portal, String status, String hash, boolean firstLogin) {
@@ -95,9 +93,9 @@ public class AccountRepository {
                     SELECT 1
                     FROM leads l
                     JOIN enrollments e ON e.lead_id = l.id
-                    WHERE LOWER(l.email) = LOWER(?)
+                    WHERE LOWER(TRIM(l.email)) = LOWER(?)
                       AND l.linked_student_id IS NULL
-                      AND e.registration_status = 'ENROLLED'
+                      AND e.student_id IS NULL AND e.registration_status = 'ENROLLED'
                 )
                 """).param(email).query(Boolean.class).single();
     }
@@ -140,25 +138,19 @@ public class AccountRepository {
         UUID studentId = jdbc.sql("SELECT id FROM student_profiles WHERE user_id = ?")
                 .param(userId).query(UUID.class).single();
         jdbc.sql("""
-                UPDATE leads
-                SET linked_student_id = ?
-                WHERE LOWER(email) = LOWER(?) AND linked_student_id IS NULL
+                UPDATE leads SET linked_student_id = ?
+                WHERE LOWER(TRIM(email)) = ? AND linked_student_id IS NULL
+                  AND id IN (SELECT lead_id FROM enrollments
+                             WHERE registration_status = 'ENROLLED' AND student_id IS NULL)
                 """).params(studentId, email).update();
         jdbc.sql("""
-                UPDATE enrollments e
-                SET student_id = ?
-                FROM leads l
-                WHERE e.lead_id = l.id
-                  AND LOWER(l.email) = LOWER(?)
-                  AND e.student_id IS NULL
-                """).params(studentId, email).update();
+                UPDATE enrollments SET student_id = ?
+                WHERE student_id IS NULL AND registration_status = 'ENROLLED'
+                  AND lead_id IN (SELECT id FROM leads WHERE linked_student_id = ? AND LOWER(TRIM(email)) = ?)
+                """).params(studentId, studentId, email).update();
         jdbc.sql("""
-                UPDATE placement_queue pq
-                SET student_id = ?
-                FROM enrollments e
-                WHERE pq.enrollment_id = e.id
-                  AND e.student_id = ?
-                  AND pq.student_id IS NULL
+                UPDATE placement_queue SET student_id = ?
+                WHERE student_id IS NULL AND enrollment_id IN (SELECT id FROM enrollments WHERE student_id = ?)
                 """).params(studentId, studentId).update();
         var latestStatus = jdbc.sql("""
                 SELECT academic_status
@@ -219,11 +211,13 @@ public class AccountRepository {
         audit(id, firstLogin ? "FIRST_LOGIN_PASSWORD_CHANGED" : "PASSWORD_RESET");
     }
 
-    public Optional<UUID> resetAccount(String email) {
+    public record ResetAccount(UUID id, boolean eligible) {}
+
+    public Optional<ResetAccount> resetAccount(String email) {
         return jdbc.sql("""
-                SELECT id FROM user_accounts WHERE LOWER(email) = ? AND status = 'ACTIVE'
-                    AND NOT must_change_password FOR UPDATE
-                """).param(email).query(UUID.class).optional();
+                SELECT id, (status = 'ACTIVE' AND NOT must_change_password) AS eligible
+                FROM user_accounts WHERE LOWER(email) = ? FOR UPDATE
+                """).param(email).query(ResetAccount.class).optional();
     }
 
     public void createReset(UUID id, String hash, Instant expiresAt) {

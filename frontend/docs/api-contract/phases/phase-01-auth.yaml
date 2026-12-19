@@ -1,11 +1,12 @@
 openapi: 3.1.0
 info:
   title: Phase 01 — Authentication & Personal Profile
-  version: 1.1.0
+  version: 1.4.0
   description: >
-    11 API xác thực hợp nhất cho client-web và staff-web (#1–10 và #135 trong SYSTEM_API_OVERVIEW.md).
+    12 API xác thực hợp nhất cho client-web và staff-web (#1–10, #135 và #138 trong SYSTEM_API_OVERVIEW.md).
     Bảng DB chính: user_accounts, roles, permissions, role_permissions, user_role_assignments,
-    employee_profiles, student_profiles, auth_sessions, password_reset_tokens, account_audit_logs.
+    employee_profiles, student_profiles, auth_sessions, password_reset_tokens, pending_student_registrations,
+    leads, enrollments, placement_queue, account_audit_logs.
 servers:
   - url: /api/v1
 
@@ -19,6 +20,11 @@ paths:
       tags: [Auth]
       operationId: authLogin
       summary: "#1 Đăng nhập hợp nhất (Học viên & Nhân sự)"
+      description: >
+        Với portal CLIENT, đăng nhập bằng email chưa có tài khoản trả 401 ACCOUNT_NOT_FOUND,
+        kể cả khi đã ghi danh hoặc có đăng ký tạm chưa xác nhận. Học viên cần đăng ký bằng
+        email đã cung cấp cho Sale và mở liên kết xác nhận. Nếu có tài khoản nhưng sai mật khẩu,
+        trả 401 UNAUTHORIZED. Phản hồi không tiết lộ thông tin ghi danh.
       x-permission: public
       x-scope: PUBLIC
       requestBody:
@@ -62,6 +68,66 @@ paths:
       responses:
         '201':
           description: Tạo tài khoản học viên và hồ sơ student_profiles thành công.
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/RefreshCookie'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSessionResponse'
+        '202':
+          description: >
+            Email trùng khách hàng đã ghi danh ENROLLED và chưa liên kết tài khoản.
+            SMTP đã tiếp nhận thư xác nhận. Chỉ lưu đăng ký tạm, chưa cấp phiên hoặc cookie.
+            Liên kết có hiệu lực 15 phút. Đăng ký lại sẽ thay thế liên kết cũ.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [verificationRequired, message]
+                properties:
+                  verificationRequired:
+                    type: boolean
+                    const: true
+                  message:
+                    type: string
+        '400':
+          $ref: './common-schemas.yaml#/components/responses/BadRequest'
+        '409':
+          $ref: './common-schemas.yaml#/components/responses/Conflict'
+        '503':
+          description: Dịch vụ email chưa được cấu hình hoặc SMTP từ chối thư xác nhận (MAIL_UNAVAILABLE).
+          content:
+            application/json:
+              schema:
+                $ref: './common-schemas.yaml#/components/schemas/ErrorResponse'
+
+  /auth/verify-registration:
+    post:
+      tags: [Auth]
+      operationId: authVerifyRegistration
+      summary: "#138 Xác nhận email đăng ký học viên đã ghi danh"
+      description: >
+        Chỉ chấp nhận mã xác nhận đăng ký còn hạn và chưa dùng. Kiểm tra lại ghi danh,
+        tạo tài khoản, gắn hồ sơ học viên với khách hàng, ghi danh và hàng đợi xếp lớp tương ứng.
+        Mã khôi phục mật khẩu không dùng được trên API này.
+      x-permission: public
+      x-scope: PUBLIC
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token:
+                  type: string
+                  pattern: '^[A-Za-z0-9_-]{43}$'
+                  writeOnly: true
+      responses:
+        '200':
+          description: Đã tạo tài khoản và cấp phiên học viên.
           headers:
             Set-Cookie:
               $ref: '#/components/headers/RefreshCookie'
@@ -231,7 +297,12 @@ paths:
     post:
       tags: [Auth]
       operationId: authForgotPassword
-      summary: "#9 Gửi yêu cầu quên mật khẩu và tạo token khôi phục"
+      summary: "#9 Gửi liên kết đặt lại mật khẩu cho tài khoản đã tạo"
+      description: >
+        Tra cứu email trong user_accounts. Chỉ tài khoản ACTIVE không bắt buộc đổi mật khẩu
+        lần đầu mới nhận thư. Hồ sơ khách hàng, ghi danh và đăng ký tạm chưa kích hoạt
+        không phải tài khoản. Yêu cầu này giữ nguyên liên kết xác nhận đăng ký.
+        Liên kết đặt lại mật khẩu có hạn 15 phút, dùng một lần và thay thế liên kết đặt lại trước đó.
       x-permission: public
       x-scope: PUBLIC
       requestBody:
@@ -247,15 +318,34 @@ paths:
                   format: email
       responses:
         '200':
-          description: Đã ghi nhận yêu cầu khôi phục mật khẩu.
+          description: SMTP đã tiếp nhận thư có liên kết tới /reset-password. Thư có thể vào mục Thư rác.
           content:
             application/json:
               schema:
                 $ref: './common-schemas.yaml#/components/schemas/MessageResponse'
+              example:
+                message: Đã gửi liên kết đặt lại mật khẩu.
         '400':
           $ref: './common-schemas.yaml#/components/responses/BadRequest'
+        '403':
+          description: Tài khoản bị khóa, không hoạt động hoặc cần đổi mật khẩu lần đầu.
+          content:
+            application/json:
+              schema:
+                $ref: './common-schemas.yaml#/components/schemas/ErrorResponse'
+        '404':
+          description: Chưa có tài khoản cho email này, kể cả đã ghi danh hoặc đang chờ xác nhận.
+          content:
+            application/json:
+              schema:
+                $ref: './common-schemas.yaml#/components/schemas/ErrorResponse'
+              example:
+                statusCode: 404
+                code: ACCOUNT_NOT_FOUND
+                message: Tài khoản chưa tồn tại.
+                details: []
         '503':
-          description: Dịch vụ gửi email chưa sẵn sàng.
+          description: Dịch vụ email chưa được cấu hình hoặc gửi qua SMTP thất bại (MAIL_UNAVAILABLE).
           content:
             application/json:
               schema:
@@ -265,7 +355,11 @@ paths:
     post:
       tags: [Auth]
       operationId: authResetPassword
-      summary: "#10 Đặt lại mật khẩu mới bằng token khôi phục"
+      summary: "#10 Đặt lại mật khẩu cho tài khoản hiện có"
+      description: >
+        Chỉ chấp nhận mã khôi phục mới nhất chưa dùng và còn hiệu lực trong password_reset_tokens.
+        Đổi mật khẩu, thu hồi các phiên và yêu cầu đăng nhập lại. API này không tạo tài khoản
+        và không kích hoạt đăng ký học viên.
       x-permission: public
       x-scope: PUBLIC
       requestBody:
@@ -284,7 +378,7 @@ paths:
                   minLength: 8
       responses:
         '200':
-          description: Đặt lại mật khẩu thành công.
+          description: Đặt mật khẩu thành công. Không cấp phiên đăng nhập.
           content:
             application/json:
               schema:

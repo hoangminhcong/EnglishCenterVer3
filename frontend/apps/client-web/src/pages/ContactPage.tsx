@@ -12,7 +12,6 @@ export default function ContactPage() {
         title="LIÊN HỆ VỚI CHÚNG TÔI"
         badge="Hỗ trợ học viên"
         subtitle="Đội ngũ tư vấn English Center luôn sẵn sàng giải đáp mọi thắc mắc về lộ trình học và lịch khai giảng."
-        image="https://images.unsplash.com/photo-1523240795612-9a054b0db644?w=1400"
       />
 
       <div className="mx-auto max-w-7xl px-4 pt-10 sm:px-6 lg:px-8">

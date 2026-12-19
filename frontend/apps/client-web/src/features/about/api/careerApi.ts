@@ -1,6 +1,4 @@
-import { mockDelay } from '@/services/api/mockUtils'
-import { centerInfo } from '@/config/center-info'
-import { jobPosts } from '@/features/about/mocks/jobs'
+import { publishedNews } from './newsApi'
 import type { JobPost } from '@/features/about/types'
 import {
   formatDate,
@@ -8,9 +6,15 @@ import {
   isIsoDateExpiredInVietnam,
 } from '@/utils/format'
 
-const isPubliclyVisibleJob = (j: JobPost) => {
-  const st = j.status ?? 'published'
-  return st === 'published' || st === 'closed'
+async function readJobs(): Promise<JobPost[]> {
+  const posts = await publishedNews()
+  return posts.filter(post => post.category === 'Tuyển dụng').map(post => ({
+    id: post.id, title: post.title, excerpt: post.excerpt, position: post.title, image: post.thumbnailUrl,
+    salary: '', location: '', deadline: '', status: 'published',
+    description: (post.blocks ?? []).flatMap(block =>
+      block.type === 'list' ? block.items : 'text' in block ? [block.text] : []),
+    requirements: [], benefits: [],
+  }))
 }
 
 export function formatJobDeadlineLabel(deadline?: string | null): string {
@@ -27,7 +31,6 @@ function normalizeJobForDisplay(job: JobPost, todayInVietnam: string): JobPost {
 
   return {
     ...job,
-    location: job.location || `Các cơ sở ${centerInfo.name}`,
     status: effectiveStatus,
   }
 }
@@ -37,9 +40,7 @@ export const careerApi = {
     const todayInVietnam = getTodayIsoInVietnam()
 
 
-    await mockDelay()
-    return jobPosts
-      .filter(isPubliclyVisibleJob)
+    return (await readJobs())
       .map((job) => normalizeJobForDisplay(job, todayInVietnam))
   },
 
@@ -47,8 +48,7 @@ export const careerApi = {
     const todayInVietnam = getTodayIsoInVietnam()
 
 
-    await mockDelay(150)
-    const found = jobPosts.find((j) => j.id === id && isPubliclyVisibleJob(j))
+    const found = (await readJobs()).find(j => j.id === id)
     return found ? normalizeJobForDisplay(found, todayInVietnam) : null
   },
 }

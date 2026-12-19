@@ -1,4 +1,7 @@
-import { demoStudentIdentity } from '@english-center/contracts'
+export const testStudent = {
+  id: 'stu-hv-001', username: 'hocvien.test', fullName: 'Đỗ Minh Quân',
+  email: 'hocvien@ec.test', phone: '0900000001', createdAt: '2026-01-01',
+}
 
 export function authFixture() {
   let account
@@ -9,8 +12,8 @@ export function authFixture() {
   return {
     calls,
     setEnrolled(value) { enrolled = value },
-    signIn(id) {
-      current = { ...demoStudentIdentity, studentId: id, userId: 'account-' + id,
+    signIn(id = testStudent.id) {
+      current = { ...testStudent, studentId: id, userId: 'account-' + id,
         portalType: 'CLIENT', accountType: 'STUDENT', role: 'STUDENT' }
     },
     async fetch(url, options) {

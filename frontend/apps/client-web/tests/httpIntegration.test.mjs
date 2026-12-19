@@ -1,15 +1,12 @@
-import { authFixture } from './auth-api-fixture.mjs'
+import { authFixture, testStudent } from './auth-api-fixture.mjs'
 import assert from 'node:assert/strict'
-import { statSync } from 'node:fs'
 import test, { afterEach, beforeEach } from 'node:test'
 import { createSessionRefresher } from '@english-center/api-client'
-import { demoStudentIdentity, DEMO_STUDENT_ACCOUNTS_KEY } from '@english-center/contracts'
 import { authService, authSessionStore } from '../src/features/auth/services/authService.ts'
 import { courseApi } from '../src/features/courses/api/courseApi.ts'
 import { studentPortalRepository } from '../src/features/student-portal/repositories/studentPortal.repository.ts'
 import { attemptApi } from '../src/features/test-online/api/attemptApi.ts'
 import { historyApi } from '../src/features/test-online/api/historyApi.ts'
-import { ATTEMPTS_STORAGE_KEY, attemptStorageService } from '../src/features/test-online/services/attemptService.ts'
 import { testApi } from '../src/features/test-online/api/testApi.ts'
 
 const originalFetch = globalThis.fetch
@@ -19,7 +16,7 @@ beforeEach(() => {
   globalThis.fetch = api.fetch
 })
 
-async function signIn(id = demoStudentIdentity.id) {
+async function signIn(id = testStudent.id) {
   api.signIn(id)
   await authService.restoreSession()
 }
@@ -55,97 +52,172 @@ afterEach(async () => {
   localStorage.clear()
 })
 
-test('sample courses are public and students can get published tests offline', async (t) => {
-  const network = t.mock.method(globalThis, 'fetch', api.fetch)
-  assert.ok((await courseApi.getPublicCourses()).length > 0)
-  await assert.rejects(testApi.getTests(), /đăng nhập/)
+const exam = { id: 't1', slug: 'toeic-1', title: 'TOEIC', durationMinutes: 120, totalQuestions: 20 }
+const notFound = () => Response.json({ code: 'NOT_FOUND' }, { status: 404 })
+
+function handleRequests(handle) {
+  globalThis.fetch = async (url, options) => {
+    const { pathname, search } = new URL(url)
+    if (pathname.startsWith('/api/v1/auth/') || pathname === '/api/v1/students/me/portal-overview') {
+      return api.fetch(url, options)
+    }
+    assert.ok(pathname.startsWith('/api/v1/'))
+    const path = pathname.slice('/api/v1'.length)
+    if (path === '/public/courses') assert.equal(options.headers.Authorization, undefined)
+    else assert.equal(options.headers.Authorization, 'Bearer test-access')
+    return handle(options.method + ' ' + path + search, options.body && JSON.parse(options.body))
+  }
+}
+
+test('course cards load public media without login while the exam catalog requires a session', async () => {
+  const thumbnailUrl = '/api/v1/public/media/course-image'
+  handleRequests(route => {
+    if (route === 'GET /public/courses') return Response.json([{ id: 'fd', status: 'ACTIVE', thumbnailUrl }])
+    assert.equal(route, 'GET /public/tests')
+    return Response.json([exam])
+  })
+  const [course] = await courseApi.getPublicCourses()
+  assert.equal(course.thumbnail, thumbnailUrl)
+  assert.equal(course.image, thumbnailUrl)
+  assert.deepEqual(api.calls, [])
+  await assert.rejects(testApi.getTests(), { status: 401 })
   await signIn()
-  assert.ok((await testApi.getTests()).length > 0)
-  assert.equal(network.mock.callCount(), 1)
-  assert.deepEqual(api.calls, ['/api/v1/auth/refresh'])
+  const [published] = await testApi.getTests()
+  assert.equal(published.id, exam.id)
+  assert.equal(published.duration, exam.durationMinutes)
 })
 
-test('Test 1 of 2026 plays one local track per question for the first 20 questions', async () => {
+test('listening media and the 20 independent playback states come from the server', async () => {
   await signIn()
-  const exam = await testApi.getTestBySlug('toeic-test-01-2026')
-  const parts = exam.parts.slice(0, 2)
-  assert.deepEqual(parts.map(p => p.questionCount), [6, 14])
-  assert.equal(exam.totalQuestions, exam.parts.reduce((sum, p) => sum + p.questionCount, 0))
-  const questions = parts.flatMap(p => p.questionGroups.flatMap(group => group.questions))
-  const attempt = await attemptApi.startAttempt({
-    testId: exam.id, practiceMode: 'custom_parts', selectedParts: [1, 2], selectedDuration: 15,
+  const media = '/api/v1/public/media/'
+  const parts = [6, 14].map((questionCount, index) => ({
+    partNumber: index + 1, section: 'listening', questionCount,
+    questionGroups: Array.from({ length: questionCount }, (_, i) => {
+      const n = i + 1 + index * 6
+      return { id: 'g' + n, questions: [{
+        id: 'q' + n, questionNumber: n, audioUrl: media + 'audio-' + n,
+        imageUrl: index === 0 ? media + 'image-' + n : null,
+        options: (index ? ['A', 'B', 'C'] : ['A', 'B', 'C', 'D']).map(label => ({ label })),
+      }] }
+    }),
+  }))
+  const audioStates = Object.fromEntries(Array.from({ length: 20 }, (_, i) => ['q' + (i + 1), { status: 'NOT_PLAYED' }]))
+  const attempt = { id: 'a1', studentId: testStudent.id, testId: exam.id, audioStates }
+  const updates = []
+  handleRequests((route, body) => {
+    if (route === 'GET /public/tests/toeic-1') return Response.json({ ...exam, parts })
+    if (route === 'POST /public/test-attempts/start') {
+      assert.deepEqual(body, { testId: exam.id, practiceMode: 'custom_parts', selectedParts: [1, 2], selectedDurationMinutes: 15 })
+      return Response.json({ ...attempt, ...body })
+    }
+    assert.equal(route, 'PATCH /public/test-attempts/a1/progress')
+    updates.push(body)
+    Object.assign(audioStates, body.audioStates)
+    return Response.json(attempt)
   })
-  assert.equal(Object.keys(attempt.audioStates).length, 20)
+  const detail = await testApi.getTestBySlug(exam.slug)
+  assert.deepEqual(detail.parts.map(p => p.questionCount), [6, 14])
+  const questions = detail.parts.flatMap(p => p.questionGroups.flatMap(g => g.questions))
+  assert.equal(questions.length, detail.totalQuestions)
+  const started = await attemptApi.startAttempt({
+    testId: detail.id, practiceMode: 'custom_parts', selectedParts: [1, 2], selectedDuration: 15,
+  })
+  assert.equal(started.selectedDuration, 15)
+  assert.equal(Object.keys(started.audioStates).length, 20)
   for (const [index, q] of questions.entries()) {
     assert.equal(q.questionNumber, index + 1)
     assert.equal(q.options.length, index < 6 ? 4 : 3)
-    assert.equal(attempt.audioStates[q.id].status, 'NOT_PLAYED')
-    assert.ok(statSync(new URL('../public' + q.audioUrl, import.meta.url)).size > 0)
-    if (index < 6) assert.ok(statSync(new URL('../public' + q.imageUrl, import.meta.url)).size > 0)
-    await attemptApi.updateAudioStatus(attempt.id, q.id, 'PLAYING')
-    const saved = await attemptApi.updateAudioStatus(attempt.id, q.id, 'LOCKED')
-    assert.equal(saved.audioStates[q.id].status, 'LOCKED')
+    assert.equal(q.audioUrl, media + 'audio-' + (index + 1))
+    assert.equal(q.imageUrl, index < 6 ? media + 'image-' + (index + 1) : undefined)
+    assert.equal(started.audioStates[q.id].status, 'NOT_PLAYED')
+    for (const status of ['PLAYING', 'LOCKED']) {
+      const saved = await attemptApi.updateAudioStatus(started.id, q.id, status)
+      assert.deepEqual(updates.at(-1), { audioStates: { [q.id]: { audioGroupId: q.id, status } } })
+      assert.equal(saved.audioStates[q.id].status, status)
+    }
   }
-  assert.equal(new Set(questions.map(q => q.audioUrl)).size, 20)
-  const other = await testApi.getTestBySlug('toeic-test-02-2026')
-  assert.ok(!JSON.stringify(other).includes('/audio/tests/2026-01/'))
+  assert.equal(updates.length, 40)
 })
 
-test('a managed test hidden by staff stays out of the local public catalog', async () => {
+test('an unpublished exam cannot reappear from a stale browser catalog', async () => {
   await signIn()
-  const [example] = await testApi.getTests()
-  assert.ok(example)
-  const key = 'ec_demo_public_tests'
-  try {
-    localStorage.setItem(key, JSON.stringify({ managed: [{ id: example.id, slug: example.slug }], published: [] }))
-    assert.equal(await testApi.getTestBySlug(example.slug), null)
-    assert.ok((await testApi.getTests()).every(test => test.id !== example.id))
-  } finally {
-    localStorage.removeItem(key)
-  }
+  localStorage.setItem('ec_demo_public_tests', JSON.stringify({ published: [exam] }))
+  handleRequests(route => {
+    if (route === 'GET /public/tests') return Response.json([])
+    assert.equal(route, 'GET /public/tests/toeic-1')
+    return notFound()
+  })
+  assert.equal(await testApi.getTestBySlug(exam.slug), null)
+  assert.deepEqual(await testApi.getTests(), [])
 })
 
-test('guests cannot create attempts or recover legacy anonymous work', async () => {
-  const guest = {
-    id: 'old', studentId: 'guest', testId: 't1', testSlug: 'slug', testTitle: 'Test',
-    status: 'in_progress', startedAt: '', deadlineAt: '', selectedParts: [1], answers: {},
-  }
-  localStorage.setItem(ATTEMPTS_STORAGE_KEY, JSON.stringify({ old: guest }))
-  await assert.rejects(attemptApi.startAttempt({ testId: 't1' }), /đăng nhập/)
-  assert.throws(() => attemptStorageService.createNewAttempt({}, {}), /đăng nhập/)
-  assert.equal(await attemptApi.getAttemptById('old'), null)
-  assert.equal(await attemptApi.findInProgressAttemptByTestSlug('slug'), null)
-  await assert.rejects(attemptApi.saveAttemptProgress('old', { answers: {} }))
-  await assert.rejects(attemptApi.submitAttempt('old'))
-  assert.deepEqual(await historyApi.getHistory(), [])
-  await signIn()
-  assert.equal(await historyApi.getHistoryDetail('old'), null)
+test('guests cannot start, resume, change or read attempts or history', async () => {
+  localStorage.setItem('ec_toeic_test_attempts_v3', JSON.stringify({ old: { id: 'old', studentId: 'guest' } }))
+  for (const request of [
+    () => attemptApi.startAttempt({ testId: exam.id }),
+    () => attemptApi.getAttemptById('old'),
+    () => attemptApi.findInProgressAttemptByTestSlug(exam.slug),
+    () => attemptApi.saveAttemptProgress('old', { answers: {} }),
+    () => attemptApi.submitAttempt('old'),
+    () => historyApi.getHistory(),
+    () => historyApi.getHistoryDetail('old'),
+  ]) await assert.rejects(request, { status: 401 })
+  assert.ok(api.calls.every(path => path === '/api/v1/auth/refresh'))
 })
 
-test('a student without a course can take a test but cannot access another account or course data', async () => {
-  await signIn()
-  const student = { ...authSessionStore.getCurrentUser(), id: 'new-student' }
-  localStorage.setItem(DEMO_STUDENT_ACCOUNTS_KEY, JSON.stringify([{ user: student }]))
-  await signIn(student.id)
-  assert.equal((await studentPortalRepository.getPortalDataset(student.id)).hasEnrollment, false)
-  await assert.rejects(studentPortalRepository.getPortalDataset(demoStudentIdentity.id), /quyền/)
-  await assert.rejects(studentPortalRepository.submitDemoScore(student.id, {}), /ghi danh/)
-  const [exam] = await testApi.getTests()
-  const payload = { testId: exam.id, testSlug: exam.slug, practiceMode: 'custom_parts', selectedParts: [5], selectedDuration: 10 }
-  const attempt = await attemptApi.startAttempt(payload)
-  assert.equal(attempt.studentId, student.id)
+test('an unenrolled student can take an exam and other accounts cannot recover that attempt', async () => {
+  const studentId = 'new-student'
+  const attempt = { id: 'a2', studentId, testId: exam.id, testSlug: exam.slug }
+  const result = { attemptId: attempt.id, testId: exam.id }
+  const denied = () => Response.json({ code: 'FORBIDDEN' }, { status: 403 })
+  handleRequests((route, body) => {
+    const owner = authSessionStore.requireStudentId() === studentId
+    switch (route) {
+      case 'POST /assignments/hw/submissions':
+        assert.deepEqual(body, { demoLcScore: 200, demoRcScore: 250, version: 1 })
+        return denied()
+      case 'POST /public/test-attempts/start':
+        assert.deepEqual(body, { testId: exam.id, practiceMode: 'custom_parts', selectedParts: [5], selectedDurationMinutes: 10 })
+        return Response.json(attempt)
+      case 'GET /public/test-attempts/in-progress?testSlug=toeic-1':
+        return Response.json({ attempt: owner ? attempt : null })
+      case 'POST /public/test-attempts/a2/submit':
+        assert.deepEqual(body, { reason: 'submitted' })
+        return owner ? Response.json(result) : denied()
+      case 'GET /public/test-history':
+        return Response.json(owner ? [{ attempt, result, attemptSequenceNumber: 1 }] : [])
+      case 'GET /public/test-history/a2':
+        return owner ? Response.json({ attempt, result }) : notFound()
+      case 'GET /public/test-attempts/a2':
+        return owner ? Response.json(attempt) : notFound()
+      case 'GET /public/test-attempts/a2/result':
+        return owner ? Response.json(result) : notFound()
+      default: assert.fail(route)
+    }
+  })
+  await signIn(studentId)
+  assert.equal((await studentPortalRepository.getPortalDataset(studentId)).hasEnrollment, false)
+  await assert.rejects(studentPortalRepository.getPortalDataset(testStudent.id), /quyền/)
+  await assert.rejects(studentPortalRepository.getTuitionOverview(studentId), /ghi danh/)
+  await assert.rejects(studentPortalRepository.submitDemoScore(studentId, {
+    assignmentId: 'hw', lcScore: 200, rcScore: 250, version: 1,
+  }), { status: 403 })
+  const started = await attemptApi.startAttempt({
+    testId: exam.id, practiceMode: 'custom_parts', selectedParts: [5], selectedDuration: 10,
+  })
+  assert.equal(started.studentId, studentId)
   assert.equal((await attemptApi.findInProgressAttemptByTestSlug(exam.slug)).id, attempt.id)
+  await authService.logout()
   await signIn()
   assert.equal(await attemptApi.getAttemptById(attempt.id), null)
-  assert.equal(await attemptApi.findInProgressAttemptByTestSlug(exam.slug, student.id), null)
-  await assert.rejects(attemptApi.submitAttempt(attempt.id))
-  const otherAttempt = await attemptApi.startAttempt(payload)
-  await signIn(student.id)
-  const result = await attemptApi.submitAttempt(attempt.id)
-  assert.equal(result.attemptId, attempt.id)
-  assert.deepEqual((await historyApi.getHistory()).map(item => item.attempt.id), [attempt.id])
-  await signIn()
+  assert.equal(await attemptApi.findInProgressAttemptByTestSlug(exam.slug), null)
+  await assert.rejects(attemptApi.submitAttempt(attempt.id), { status: 403 })
   assert.equal(await attemptApi.getAttemptResult(attempt.id), null)
   assert.equal(await historyApi.getHistoryDetail(attempt.id), null)
-  assert.equal((await attemptApi.getAttemptById(otherAttempt.id)).studentId, demoStudentIdentity.id)
+  assert.deepEqual(await historyApi.getHistory(), [])
+  await authService.logout()
+  await signIn(studentId)
+  assert.equal((await attemptApi.submitAttempt(attempt.id)).attemptId, attempt.id)
+  assert.deepEqual((await historyApi.getHistory()).map(item => item.attempt.id), [attempt.id])
+  assert.equal((await historyApi.getHistoryDetail(attempt.id)).attempt.studentId, studentId)
 })

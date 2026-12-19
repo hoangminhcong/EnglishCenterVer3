@@ -44,7 +44,7 @@ export interface JobPost {
   title: string
   excerpt: string
   position: string
-  type: JobType
+  type?: JobType
   salary: string
   branchId?: string
   location: string

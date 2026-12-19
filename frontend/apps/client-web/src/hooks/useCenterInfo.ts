@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
 import type { PublicCenterInfoDto } from '@english-center/contracts'
-import { centerInfo as fallbackCenterInfo } from '@/config/center-info'
 import { publicApiClient } from '@/services/api/httpClient'
 
 interface CenterInfoApiResponse {
@@ -46,8 +45,8 @@ async function fetchPublicCenterInfo(): Promise<PublicCenterInfoDto> {
       tiktok: social.tiktok ?? '',
     },
     fanpage: {
-      ...fallbackCenterInfo.fanpage,
-      coverTitle: data.slogan || fallbackCenterInfo.fanpage.coverTitle,
+      coverTitle: data.slogan,
+      coverSubtitle: data.name,
     },
     copyrightText: data.copyrightText || data.name,
   }

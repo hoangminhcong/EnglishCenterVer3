@@ -7,14 +7,6 @@ import { getPublishedAchievements } from '@/features/student-news/achievements'
 import AchievementCard from '@/features/student-news/components/AchievementCard'
 import styles from './StudentsPage.module.css'
 
-const referenceCertificates = [
-  { displayStudentName: 'Nguyen Thi Thanh Huyen', totalScore: 930, listeningScore: 495, readingScore: 435 },
-  { displayStudentName: 'Tran Hoang Bao', totalScore: 940, listeningScore: 495, readingScore: 445 },
-  { displayStudentName: 'Học viên ẩn danh', totalScore: 875, listeningScore: 475, readingScore: 400 },
-  { displayStudentName: 'Bui Ha Thu', totalScore: 800, listeningScore: 455, readingScore: 345 },
-  { displayStudentName: 'Do Hong Anh', totalScore: 735, listeningScore: 435, readingScore: 300 },
-].map(item => ({ ...item, certificateImageUrl: `/images/certificates/toeic-${item.totalScore}.webp` }))
-
 export default function StudentsPage() {
   const news = useNews()
   const achievements = useQuery({
@@ -36,14 +28,9 @@ export default function StudentsPage() {
           {achievements.isError && (
             <ErrorBlock message="Chưa tải được bảng thành tích." onRetry={() => void achievements.refetch()} />
           )}
+          {achievements.isSuccess && !results.length && <p>Chưa có thành tích được công bố.</p>}
           <ul className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:gap-6">
-            {results.filter(item => item.certificateImageUrl).map(item => (
-              <AchievementCard key={item.id} item={item} />
-            ))}
-            {referenceCertificates.map(item => (
-              <AchievementCard key={item.certificateImageUrl} item={item} reference />
-            ))}
-            {results.filter(item => !item.certificateImageUrl).map(item => (
+            {results.map(item => (
               <AchievementCard key={item.id} item={item} />
             ))}
           </ul>

@@ -21,6 +21,10 @@ public class WebsiteService {
         this.website = website;
     }
 
+    public SiteMedia siteMedia() {
+        return website.siteMedia();
+    }
+
     public List<ScheduleSlotDto> slots() {
         return website.slots();
     }

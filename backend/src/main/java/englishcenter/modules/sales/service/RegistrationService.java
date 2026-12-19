@@ -96,6 +96,9 @@ public class RegistrationService {
         UUID product = productId(input.kind(), input.courseId(), input.comboId());
         if (product == null) throw new ApiException(BAD_REQUEST, "Vui lòng chọn khóa học hoặc combo.");
         var lead = leads.mine(user, input.leadId(), lock);
+        if (lead.linkedStudentId() == null && (lead.email() == null || lead.email().isBlank())) {
+            throw new ApiException(BAD_REQUEST, "Vui lòng bổ sung email của học viên trong hồ sơ khách hàng trước khi ghi danh.");
+        }
         var offer = courses.registrationOffer(product, input.kind() == Kind.COMBO, lock);
         if (lock && !Objects.equals(input.offerVersion(), offer.version())) {
             throw new ApiException(CONFLICT, "Học phí hoặc lộ trình đã thay đổi. Vui lòng xem trước lại.");
@@ -104,7 +107,7 @@ public class RegistrationService {
         if (!offer.firstCourseId().equals(classroom.courseId())) {
             throw new ApiException(BAD_REQUEST, "Lớp không thuộc khóa học đã chọn hoặc khóa đầu của combo.");
         }
-        var account = students.resolve(lead.linkedStudentId(), lead.phone(), lead.email(), lead.fullName(), lock);
+        var account = students.resolve(lead.linkedStudentId(), lead.email(), lock);
         Integer score = lead.entryTestScore();
         Integer minimum = offer.minEntryScore();
         var commitment = score == null ? Commitment.UNDETERMINED

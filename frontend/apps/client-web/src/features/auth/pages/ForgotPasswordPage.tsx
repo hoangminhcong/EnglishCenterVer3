@@ -15,6 +15,7 @@ export function ForgotPasswordPage() {
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (isSubmitting) return;
     const error = authValidators.email(email);
     if (error) {
       setEmailError(error);
@@ -43,23 +44,30 @@ export function ForgotPasswordPage() {
               Quên mật khẩu
             </h1>
             <p className="mt-1 text-[13.5px] leading-relaxed text-[#64748B]">
-              Nhập email đã đăng ký để nhận hướng dẫn đặt lại mật khẩu.
+              Nhập email của tài khoản để nhận liên kết đặt lại mật khẩu.
             </p>
           </div>
 
           {confirmationMessage ? (
-            <div className="flex items-start gap-2.5 rounded-[12px] border border-[#A7F3D0] bg-[#ECFDF5] p-4 text-[13.5px] leading-relaxed text-[#065F46]">
+            <div role="status" className="flex items-start gap-2.5 rounded-[12px] border border-[#A7F3D0] bg-[#ECFDF5] p-4 text-[13.5px] leading-relaxed text-[#065F46]">
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#059669]" />
-              <span>{confirmationMessage}</span>
+              <div className="min-w-0 space-y-2">
+                <p>{confirmationMessage}</p>
+                <p>Kiểm tra <strong className="break-all">{email.trim()}</strong> và mục Thư rác. Chỉ dùng liên kết mới nhất trong 15 phút.</p>
+                <button type="button" className="font-semibold underline" onClick={() => setConfirmationMessage(null)}>
+                  Nhập lại email
+                </button>
+              </div>
             </div>
           ) : (
-            <form onSubmit={handleSubmit} noValidate className="space-y-4">
+            <form id="forgotForm" onSubmit={handleSubmit} noValidate className="space-y-4">
               <AuthFormField
                 id="forgot-email"
                 type="email"
                 label="Email đăng ký"
                 autoComplete="email"
                 placeholder="Nhập địa chỉ email của bạn"
+                disabled={isSubmitting}
                 value={email}
                 onChange={(val) => {
                   setEmail(val);

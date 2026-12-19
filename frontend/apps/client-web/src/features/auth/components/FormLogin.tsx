@@ -103,7 +103,7 @@ export function FormLogin({ from, registeredMessage, registeredUsername }: FormL
           Đăng nhập
         </h1>
         <p className="mt-1 text-[13.5px] text-[#64748B]">
-          {from?.startsWith('/student/') || from?.startsWith('/demo/student/')
+          {from?.startsWith('/student/')
             ? 'Đăng nhập bằng tài khoản đã ghi danh để xem khóa học của bạn.'
             : 'Đăng nhập hoặc đăng ký tài khoản học viên để làm Test Online và xem lịch sử bài làm.'}
         </p>

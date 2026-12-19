@@ -11,6 +11,13 @@ test('Part 1 directions autoplay with hidden controls and pause before starting 
   const { act, createElement } = await import('react')
   const { createRoot } = await import('react-dom/client')
   const { default: PartIntroduction } = await import('../src/features/test-online/components/PartIntroduction.tsx')
+  const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query')
+  const client = new QueryClient({ defaultOptions: { queries: { gcTime: 0 } } })
+  const assets = {
+    'part1-image': '/api/v1/public/media/11111111-1111-4111-8111-111111111112',
+    'part1-audio': '/api/v1/public/media/11111111-1111-4111-8111-111111111113',
+  }
+  client.setQueryData(['public', 'site-media'], { assets })
   const root = createRoot(document.body)
   const events = []
   let blockAutoplay = false
@@ -25,13 +32,15 @@ test('Part 1 directions autoplay with hidden controls and pause before starting 
     instructions: ['Hướng dẫn bằng chữ'], importantNotes: ['Lưu ý phần thi'],
     introductionBlocks: [{ type: 'image', url: '/old-photo.png' }],
   }
-  const renderIntro = (key, data = part) => root.render(createElement(PartIntroduction, { key, part: data, onStartPart: () => events.push('start') }))
+  const renderIntro = (key, data = part) => root.render(createElement(QueryClientProvider, { client },
+    createElement(PartIntroduction, { key, part: data, onStartPart: () => events.push('start') })))
   const findButton = (label) => Array.from(document.querySelectorAll('button')).find((button) => button.textContent === label)
 
   try {
     await act(async () => renderIntro('allowed'))
     const audio = document.querySelector('audio')
-    assert.equal(document.querySelector('img').getAttribute('src'), '/images/tests/listening-part-1-intro.png')
+    assert.equal(document.querySelector('img').getAttribute('src'), assets['part1-image'])
+    assert.equal(audio?.getAttribute('src'), assets['part1-audio'])
     assert.doesNotMatch(document.body.textContent, /Mô tả phần thi|Hướng dẫn bằng chữ|Lưu ý phần thi/)
     assert.ok(audio?.hidden)
     assert.equal(audio.controls, false)
@@ -49,8 +58,14 @@ test('Part 1 directions autoplay with hidden controls and pause before starting 
 
     await act(async () => renderIntro('part-two', { ...part, partNumber: 2 }))
     assert.match(document.body.textContent, /Mô tả phần thi.*Hướng dẫn bằng chữ.*Lưu ý phần thi/)
+    assert.equal(document.querySelector('audio'), null)
+    client.setQueryData(['public', 'site-media'], { assets: {} })
+    await act(async () => renderIntro('no-media'))
+    assert.match(document.body.textContent, /Hướng dẫn bằng chữ/)
+    assert.equal(document.querySelector('audio'), null)
   } finally {
     await act(async () => root.unmount())
+    client.clear()
     await browser.happyDOM.close()
   }
 })

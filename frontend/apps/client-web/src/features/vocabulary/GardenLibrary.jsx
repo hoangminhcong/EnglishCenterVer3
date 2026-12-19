@@ -3,11 +3,16 @@ import { Link } from "react-router-dom";
 import { getTodayIsoInVietnam } from "@english-center/utils";
 import { currentStreak, gardenDesigns } from "./gardenRepository";
 import { flowerStage } from "./flowers";
+import { useSiteMedia } from "@/hooks/useSiteMedia";
 import Plant from "./Plant";
 import "./garden-library.css";
 
 const root = "/student/vocabulary";
-const art = "/vocabulary/art/";
+function GardenArt({ name }) {
+  const { data } = useSiteMedia();
+  const src = data?.assets[name];
+  return src ? <img src={src} alt="" /> : null;
+}
 
 export function GardenBanner({ account, library, course, pot, now }) {
   const pots = library?.courses.flatMap(c => c.pots);
@@ -19,11 +24,11 @@ export function GardenBanner({ account, library, course, pot, now }) {
   return (
     <header className="garden-banner">
       <div className="garden-scenery" aria-hidden="true">
-        <img src={art + "flower-shelf.webp"} alt="" />
+        <GardenArt name="flower-shelf" />
       </div>
       <div className="garden-avatar" aria-hidden="true">
         {pot ? <Plant level={flowerStage(pot, now)} design={pot.plantDesign} large /> :
-          <img src={art + (course?.image ?? "sunflower") + ".webp"} alt="" />}
+          <GardenArt name={course?.image ?? "sunflower"} />}
       </div>
       <div className="garden-intro">
         <Link className="garden-brand" to={root}><Flower2 size={15} aria-hidden="true" /> Vườn Từ</Link>
@@ -61,7 +66,7 @@ function CourseCard({ course, now }) {
   return (
     <Link to={root + "/courses/" + course.id} className="garden-card">
       <span className={"garden-art " + image}>
-        <img src={art + image + ".webp"} alt="" />
+        <GardenArt name={image} />
         <span className="garden-art-badge" data-wilted={wilted || undefined}>
           <Sprout size={13} aria-hidden="true" /> {status}
         </span>
@@ -89,7 +94,7 @@ export function GardenCollection({ courses, now, create }) {
         {courses.map(course => <CourseCard key={course.id} course={course} now={now} />)}
         {suggestions.map(({ title, image }) => (
           <button className="garden-card garden-suggestion" key={title} onClick={() => create(title)} aria-label={"Tạo vườn " + title}>
-            <span className={"garden-art " + image}><img src={art + image + ".webp"} alt="" /></span>
+            <span className={"garden-art " + image}><GardenArt name={image} /></span>
             <span className="garden-card-body">
               <strong>{title}</strong>
               <span className="garden-hint">Gợi ý vườn mới</span>
@@ -98,7 +103,7 @@ export function GardenCollection({ courses, now, create }) {
           </button>
         ))}
         <button className="garden-add-card" onClick={() => create("")}>
-          <span className="garden-add-art" aria-hidden="true"><img src={art + "seedling.webp"} alt="" /><Plus /></span>
+          <span className="garden-add-art" aria-hidden="true"><GardenArt name="seedling" /><Plus /></span>
           Thêm vườn cây mới
         </button>
       </div>

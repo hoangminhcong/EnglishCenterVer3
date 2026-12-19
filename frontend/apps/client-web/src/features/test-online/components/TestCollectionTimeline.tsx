@@ -14,14 +14,6 @@ function collectionYear(name: string) {
   return Number(name.match(/\b20\d{2}\b/)?.[0] ?? 0)
 }
 
-function demoCompletionCount(slug: string) {
-  let hash = 0
-  for (const character of slug) {
-    hash = Math.imul(hash, 31) + character.charCodeAt(0)
-  }
-  return 120 + (hash >>> 0) % 2_500
-}
-
 /**
  * Hiển thị bộ đề thi theo lộ trình nhóm bộ đề (Collection Group).
  */
@@ -106,7 +98,7 @@ export function TestCollectionTimeline({
                       <ArrowRight className="h-4 w-4 shrink-0 text-[#243B53] transition group-hover:translate-x-0.5 group-hover:text-[#2878B8]" />
                     </div>
                     <p className="mt-1.5 text-xs text-[#4A5568]">
-                      {demoCompletionCount(test.slug).toLocaleString('vi-VN')} lượt làm
+                      {test.attemptsCount.toLocaleString('vi-VN')} lượt làm
                     </p>
                   </Link>
                 ))}

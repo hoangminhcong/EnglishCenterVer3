@@ -1,9 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { testAuthoringApi } from '../src/features/learning/api/testAuthoringApi.ts'
-import { demoCoursesApi } from '../src/features/courses/api/demoCoursesApi.ts'
 import { coursesApi } from '../src/features/courses/api/coursesApi.ts'
-import { mockAuthAdapter } from '../src/features/auth/adapters/mockAuthAdapter.ts'
 import { cmsApi } from '../src/features/content/api/cmsApi.ts'
 import { uploadMedia } from '../src/features/content/api/mediaApi.ts'
 import { accountsApi } from '../src/features/accounts/api/accountsApi.ts'
@@ -49,23 +47,61 @@ test('staff authenticates over HTTP, refreshes once on 401 and submits the displ
   assert.equal(calls.at(-1), '/api/v1/auth/logout')
 })
 
-test('staff can browse sample courses and restore an empty session offline', async (t) => {
-  const network = t.mock.method(globalThis, 'fetch', () => { throw new Error('Unexpected network request') })
-  assert.ok((await demoCoursesApi.listCourses()).length > 0)
-  assert.equal(await mockAuthAdapter.getCurrentUser(), null)
-  assert.equal(network.mock.callCount(), 0)
+test('a rejected demo login never opens an offline staff session', async (t) => {
+  const network = t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(new URL(url).pathname, '/api/v1/auth/login')
+    assert.equal(JSON.parse(options.body).identifier, 'admin.demo')
+    return Response.json({ code: 'UNAUTHORIZED' }, { status: 401 })
+  })
+  await assert.rejects(authService.login({ identifier: 'admin.demo', password: 'test' }), { status: 401 })
+  assert.equal(network.mock.callCount(), 1)
 })
 
-test('two exams with the same name get separate URLs and full TOEIC defaults', async () => {
+test('an expired staff session cannot load courses from local data', async (t) => {
+  const paths = []
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    paths.push(new URL(url).pathname)
+    assert.equal(options.method, 'POST')
+    assert.equal(options.headers['X-Portal'], 'STAFF')
+    return Response.json({ code: 'UNAUTHORIZED' }, { status: 401 })
+  })
+  assert.equal(await authService.getCurrentSession(), null)
+  await assert.rejects(coursesApi.listCourses(), { status: 401 })
+  assert.ok(paths.length > 0)
+  assert.ok(paths.every(path => path === '/api/v1/auth/refresh'))
+})
+
+test('draft exams keep server identifiers and get all seven parts when empty', async (t) => {
+  const user = { portalType: 'STAFF', userId: 'u1', employeeId: 'e1', username: 'editor',
+    role: 'ADMIN', scopeType: 'ALL', permissions: [], fullName: 'Editor' }
   const input = { title: 'Đề luyện TOEIC', collectionGroup: 'Bộ đề mẫu' }
-  const first = await testAuthoringApi.createDraftTest(input)
-  const second = await testAuthoringApi.createDraftTest(input)
-  assert.notEqual(first.slug, second.slug)
-  assert.notEqual(first.code, second.code)
-  assert.equal(first.collectionGroup, input.collectionGroup)
-  assert.equal(first.durationMinutes, 120)
-  assert.equal(first.testType, 'Full Test 7 Parts')
-  assert.deepEqual(first.parts.map(part => part.partNumber), [1, 2, 3, 4, 5, 6, 7])
+  let count = 0
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    const { pathname } = new URL(url)
+    if (pathname === '/api/v1/auth/login') return Response.json({ user, accessToken: 'editor' })
+    if (pathname === '/api/v1/auth/logout') return new Response(null, { status: 204 })
+    assert.equal(options.headers.Authorization, 'Bearer editor')
+    if (pathname === '/api/v1/auth/me/profile') return Response.json(user)
+    assert.equal(pathname, '/api/v1/staff/learning/tests')
+    assert.equal(options.method, 'POST')
+    assert.deepEqual(JSON.parse(options.body), { ...input, conversionTableId: null })
+    count++
+    return Response.json({ ...input, id: 'id-' + count, code: 'EC-' + count, slug: 'exam-' + count,
+      durationMinutes: 120, standardTotalQuestions: 200, parts: [] }, { status: 201 })
+  })
+  await authService.login({ identifier: 'editor', password: 'test' })
+  try {
+    const first = await testAuthoringApi.createDraftTest(input)
+    const second = await testAuthoringApi.createDraftTest(input)
+    assert.deepEqual([first.slug, second.slug], ['exam-1', 'exam-2'])
+    assert.deepEqual([first.code, second.code], ['EC-1', 'EC-2'])
+    assert.equal(first.collectionGroup, input.collectionGroup)
+    assert.equal(first.durationMinutes, 120)
+    assert.equal(first.testType, 'Full Test 7 Parts')
+    assert.deepEqual(first.parts.map(part => part.partNumber), [1, 2, 3, 4, 5, 6, 7])
+  } finally {
+    await authService.logout()
+  }
 })
 
 test('Sales uses the staff session, server pages, preview and the same key on a retry', async (t) => {
@@ -277,6 +313,7 @@ test('academic classes and lessons preserve backend UUIDs and versions', async (
     if (pathname === '/api/v1/auth/login') return Response.json({ user, accessToken: 'academic' })
     if (pathname === '/api/v1/auth/logout') return new Response(null, { status: 204 })
     assert.equal(options.headers.Authorization, 'Bearer academic')
+    if (pathname === '/api/v1/auth/me/profile') return Response.json(user)
     assert.ok(pathname.startsWith(path))
     calls.push([options.method, pathname.slice(path.length) + search, options.body && JSON.parse(options.body)])
     return Response.json({})

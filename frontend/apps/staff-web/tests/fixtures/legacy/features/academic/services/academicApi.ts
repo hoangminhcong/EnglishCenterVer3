@@ -19,7 +19,7 @@ import {
   isValidVnPhone,
   shiftIsoYmd,
 } from '@english-center/utils'
-import { accountsApi } from '../../accounts/api/accountsApi.ts'
+import { staffProfiles } from '../../../../staffProfiles.ts'
 import { cmsApi } from '../../content/api/cmsApi.ts'
 import { coursesApi } from '../../courses/api/coursesApi.ts'
 import {
@@ -343,18 +343,14 @@ export const academicApi = {
   async getDashboardData(todayYmdVn = getTodayIsoInVietnam()): Promise<AcademicDashboardData> {
 
     await mockDelay(120)
-    const [courses, branches, accounts] = await Promise.all([
+    const [courses, branches] = await Promise.all([
       coursesApi.listCourses(),
       cmsApi.listBranches(),
-      accountsApi.listAccounts(),
     ])
     const courseMap = new Map(courses.map((c) => [c.id, c.name]))
     const branchMap = new Map(branches.map((b) => [b.id, b.name]))
     const accountNameMap = new Map(
-      accounts.map((a) => [
-        a.id,
-        a.staffProfile?.fullName ?? a.teacherProfile?.fullName ?? a.studentProfile?.fullName ?? a.email,
-      ]),
+      staffProfiles.map(a => [a.userId, a.fullName]),
     )
 
     const classes = readCenterClassesStore()
@@ -785,10 +781,9 @@ export const academicApi = {
     }
 
     await mockDelay()
-    const [courses, branches, accounts] = await Promise.all([
+    const [courses, branches] = await Promise.all([
       coursesApi.listCourses(),
       cmsApi.listBranches(),
-      accountsApi.listAccounts(),
     ])
 
     const course = courses.find((c) => c.id === input.courseId)
@@ -807,16 +802,14 @@ export const academicApi = {
 
     let resolvedTeacherName: string | undefined
     if (input.teacherId && input.status !== 'cancelled') {
-      const teacherAcc = accounts.find(
+      const teacherAcc = staffProfiles.find(
         (a) =>
-          a.id === input.teacherId &&
-          (a.category === 'TEACHER' || a.roles.includes('TEACHER')) &&
-          a.status === 'active',
+          a.userId === input.teacherId && a.profileType === 'TEACHER' && a.active,
       )
       if (!teacherAcc) {
         throw new StaffApiClientError('Giảng viên được chọn không hợp lệ hoặc đang tạm khóa.', 400)
       }
-      resolvedTeacherName = teacherAcc.teacherProfile?.fullName ?? teacherAcc.email
+      resolvedTeacherName = teacherAcc.fullName
 
       const teacherActiveClasses = classes.filter(
         (c) =>
@@ -1429,20 +1422,16 @@ export const academicApi = {
     contactLogs: PlacementContactLogDto[]
   }> {
 
-    const [courses, branches, allClasses, accounts] = await Promise.all([
+    const [courses, branches, allClasses] = await Promise.all([
       coursesApi.listCourses(),
       cmsApi.listBranches(),
       this.listClasses(),
-      accountsApi.listAccounts(),
     ])
     const courseMap = new Map(courses.map((c) => [c.id, c.name]))
     const branchMap = new Map(branches.map((b) => [b.id, b.name]))
     const classMap = new Map(allClasses.map((c) => [c.id, c]))
     const accountNameMap = new Map(
-      accounts.map((a) => [
-        a.id,
-        a.staffProfile?.fullName ?? a.teacherProfile?.fullName ?? a.studentProfile?.fullName ?? a.email,
-      ]),
+      staffProfiles.map(a => [a.userId, a.fullName]),
     )
 
     const candidates = buildPlacementQueue({

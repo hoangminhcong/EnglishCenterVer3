@@ -10,8 +10,8 @@ import org.springframework.mail.MailException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.event.TransactionPhase;
-import org.springframework.transaction.event.TransactionalEventListener;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 
@@ -19,13 +19,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 public class ResetMail {
     private static final Logger log = LoggerFactory.getLogger(ResetMail.class);
 
-    public record Requested(String email, String token) {
-        @Override public String toString() { return "Requested[redacted]"; }
-    }
-
-    public record VerificationRequested(String email, String fullName, String token) {
-        @Override public String toString() { return "VerificationRequested[redacted]"; }
-    }
+    private enum Purpose { VERIFICATION, RESET }
 
     private final JavaMailSender sender;
     private final String from;
@@ -45,46 +39,45 @@ public class ResetMail {
     }
 
     public void requireConfigured() {
-        if (!configured) throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "Dịch vụ email chưa sẵn sàng.");
+        if (!configured) throw mailUnavailable();
     }
 
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    public void send(Requested request) {
-        deliverUtf8(
-                request.email(),
-                "Đặt lại mật khẩu English Center",
-                "Mở liên kết sau trong vòng 15 phút để đặt mật khẩu mới.\n\n"
-                        + resetUrl + request.token()
-                        + "\n\nNếu bạn không yêu cầu đổi mật khẩu, hãy bỏ qua email này.",
-                "password reset");
+    private static ApiException mailUnavailable() {
+        return new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "MAIL_UNAVAILABLE", "Dịch vụ email chưa sẵn sàng.");
     }
 
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    public void sendVerification(VerificationRequested request) {
-        deliverUtf8(
-                request.email(),
-                "Xác nhận email kích hoạt tài khoản học viên English Center",
-                "Xin chào " + request.fullName() + ",\n\n"
-                        + "Email này đã được đăng ký khóa học tại English Center. "
-                        + "Vui lòng bấm vào liên kết dưới đây trong vòng 15 phút để xác nhận email, "
-                        + "hoàn tất tạo tài khoản và vào học ngay:\n\n"
-                        + verifyUrl + request.token() + "\n\n"
-                        + "Nếu bạn không thực hiện đăng ký này, vui lòng bỏ qua email.",
-                "verification");
+    public void verifyAfterCommit(String email, String token) {
+        sendAfterCommit(Purpose.VERIFICATION, email, "Xác nhận đăng ký học viên English Center",
+                "Bạn đã ghi danh tại English Center. Mở liên kết sau để xác nhận email và vào lớp đã đăng ký.",
+                verifyUrl + token);
     }
 
-    private void deliverUtf8(String to, String subject, String body, String kind) {
-        try {
-            var mime = sender.createMimeMessage();
-            var helper = new MimeMessageHelper(mime, false, UTF_8.name());
-            helper.setFrom(from);
-            helper.setTo(to);
-            helper.setSubject(subject);
-            helper.setText(body, false);
-            sender.send(mime);
-            log.info("Sent {} email successfully to {}", kind, to);
-        } catch (MailException | MessagingException failure) {
-            log.error("Failed to send {} email to {}: {}", kind, to, failure.getMessage(), failure);
-        }
+    public void resetAfterCommit(String email, String token) {
+        sendAfterCommit(Purpose.RESET, email, "Đặt lại mật khẩu English Center",
+                "Mở liên kết sau để đặt mật khẩu mới cho tài khoản English Center của bạn.", resetUrl + token);
+    }
+
+    private void sendAfterCommit(Purpose purpose, String email, String subject, String instructions, String url) {
+        // Only report success to the caller after SMTP accepts the message.
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override public void afterCommit() {
+                try {
+                    var mime = sender.createMimeMessage();
+                    var helper = new MimeMessageHelper(mime, false, UTF_8.name());
+                    helper.setFrom(from);
+                    helper.setTo(email);
+                    helper.setSubject(subject);
+                    helper.setText(instructions + "\n\n" + url
+                            + "\n\nLiên kết chỉ dùng một lần trong 15 phút. "
+                            + "Nếu bạn không yêu cầu, hãy bỏ qua thư này.", false);
+                    sender.send(mime);
+                    log.info("SMTP accepted mail purpose={}", purpose);
+                } catch (MailException | MessagingException failure) {
+                    // SMTP exception messages may include addresses or the full link.
+                    log.error("SMTP delivery failed purpose={} error={}", purpose, failure.getClass().getSimpleName());
+                    throw mailUnavailable();
+                }
+            }
+        });
     }
 }

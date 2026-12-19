@@ -1,10 +1,11 @@
 openapi: 3.1.0
 info:
   title: Phase 05 — Public Website & Consultation Form
-  version: 1.0.0
+  version: 1.1.0
   description: >
-    10 APIs công khai trên client-web (#11–20 trong SYSTEM_API_OVERVIEW.md).
-    Bảng DB chính: center_info, branches, courses, classes, schedule_slots, student_achievements, news_posts, leads.
+    12 API công khai trên client-web (#11–20, #136–137 trong SYSTEM_API_OVERVIEW.md).
+    Dữ liệu từ center_info, branches, courses, classes, schedule_slots, student_achievements,
+    news_posts, leads, media_assets, toeic_tests và toeic_test_versions.
 servers:
   - url: /api/v1
 
@@ -13,6 +14,70 @@ tags:
     description: Nội dung công khai và form đăng ký tư vấn cho Khách vãng lai & Học viên.
 
 paths:
+  /public/site-media:
+    get:
+      tags: [PublicWebsite]
+      operationId: getPublicSiteMedia
+      summary: "#136 Ảnh trang chủ, Vườn Từ và hướng dẫn Listening Part 1"
+      x-permission: public
+      x-scope: PUBLIC
+      responses:
+        '200':
+          description: Chỉ trả về các vị trí đã được gán tệp. Khi đề trên banner chưa xuất bản, giao diện ẩn liên kết làm bài.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [assets]
+                properties:
+                  assets:
+                    type: object
+                    propertyNames:
+                      enum: [home-test, part1-image, part1-audio, flower-shelf, flower-bed, sunflower, seedling]
+                    additionalProperties:
+                      type: string
+                      format: uri-reference
+                  testSlug:
+                    type: [string, 'null']
+                  testTitle:
+                    type: [string, 'null']
+  /public/media/{id}:
+    get:
+      tags: [PublicWebsite]
+      operationId: getPublicMedia
+      summary: "#137 Đọc ảnh hoặc âm thanh từ media_assets"
+      x-permission: public
+      x-scope: PUBLIC
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: Range
+          in: header
+          schema: { type: string, example: 'bytes=0-1023' }
+        - name: If-None-Match
+          in: header
+          schema: { type: string }
+      responses:
+        '200':
+          description: Toàn bộ tệp theo MIME gốc. Có thể dùng ETag để kiểm tra bộ nhớ đệm.
+          content:
+            'image/*': { schema: { type: string, format: binary } }
+            'audio/*': { schema: { type: string, format: binary } }
+        '206':
+          description: Khoảng byte đầu tiên hợp lệ, kèm Content-Range.
+          headers:
+            Content-Range:
+              schema: { type: string }
+          content:
+            'image/*': { schema: { type: string, format: binary } }
+            'audio/*': { schema: { type: string, format: binary } }
+        '304':
+          description: ETag vẫn khớp.
+        '404':
+          description: Không có tệp nhị phân cho ID này.
+
   /public/center-info:
     get:
       tags: [PublicWebsite]

@@ -57,7 +57,6 @@ export default function SchedulePage() {
       <PageBanner
         title="LỊCH KHAI GIẢNG"
         subtitle="Tra cứu lịch khai giảng các lớp TOEIC Trực tuyến & Offline tại hệ thống cơ sở English Center."
-        image="https://images.unsplash.com/photo-1523240795612-9a054b0db644?w=1400"
       />
 
       <main className="mx-auto max-w-7xl px-4 pt-8 sm:px-6 lg:px-8 lg:pt-10">

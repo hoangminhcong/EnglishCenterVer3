@@ -4,7 +4,7 @@ import { mockDelay, readMockCollection, writeMockCollection } from '../../../ser
 import { readTeacherOpsStore } from '../../../services/mock/operationsMockStore.ts'
 import { cmsApi } from '../../content/api/cmsApi.ts'
 import { coursesApi } from '../../courses/api/coursesApi.ts'
-import { readStaffIdentityStore } from '../../auth/mocks/staffIdentityMockStore.ts'
+import { staffProfiles } from '../../../../staffProfiles.ts'
 import type {
   ActualTrainingClassRecord,
   PublicOpeningScheduleRecord,
@@ -164,9 +164,8 @@ export const trainingApi = {
     ])
     const courseMap = new Map(courses.map((c) => [c.id, c]))
     const branchMap = new Map(branches.map((b) => [b.id, b]))
-    const identityStore = readStaffIdentityStore()
     const teacherCodeMap = new Map(
-      identityStore.employeeProfiles.map((p) => [p.userId, p.employeeCode]),
+      staffProfiles.map((p) => [p.userId, p.employeeCode]),
     )
     const teacherOps = readTeacherOpsStore()
     const liveClasses = readCenterClassesStore()

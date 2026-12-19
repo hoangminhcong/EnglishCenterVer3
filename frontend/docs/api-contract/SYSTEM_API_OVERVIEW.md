@@ -1,7 +1,7 @@
 # TỔNG QUAN CHỨC NĂNG TOÀN BỘ HỆ THỐNG THEO API
 
 - **Base URL:** `/api/v1`
-- **135 API** gồm 134 API theo các luồng giao diện và API #135 để gia hạn phiên trên `client-web` và `staff-web`.
+- **138 API** gồm 137 API cho các luồng giao diện và API #135 để gia hạn phiên trên `client-web` và `staff-web`.
 - **Mục tiêu tài liệu:** Cho phép duyệt tổng quan toàn bộ hệ thống theo đúng trục **Từ đối tượng nào → Đến đối tượng nào → Chức năng là gì**, chỉ giữ lại các API phục vụ đúng các chức năng/nút bấm đang tồn tại trên giao diện và bổ sung đầy đủ các API còn thiếu.
 
 ---
@@ -72,34 +72,37 @@ flowchart LR
 
 ---
 
-## 3. CHI TIẾT TOÀN BỘ 135 API THEO ĐỐI TƯỢNG & PHÂN HỆ
+## 3. CHI TIẾT TOÀN BỘ 138 API THEO ĐỐI TƯỢNG & PHÂN HỆ
 
 
-### Phần 1: Xác thực & Hồ sơ cá nhân — Auth (`11 APIs`)
+### Phần 1: Xác thực & Hồ sơ cá nhân — Auth (`12 APIs`)
 
 | STT | Method & Endpoint | Từ đối tượng (Quyền) | Đến đối tượng / Tác động | Chức năng cụ thể |
 | :---: | :--- | :--- | :--- | :--- |
-| 1 | `POST /auth/login` | Khách / Học viên / Toàn bộ Nhân sự (`public`) | Hệ thống Auth (cấp phiên cho Học viên hoặc Nhân sự) | Đăng nhập hợp nhất trên `client-web` & `staff-web`; trả thông tin tài khoản, vai trò, danh sách quyền & portal đích (`CLIENT` hoặc `STAFF`). |
-| 2 | `POST /auth/register` | Khách vãng lai (`public`) | Hệ thống Auth → tạo **Học viên** mới | Đăng ký tài khoản học viên mới trên `client-web` và khởi tạo hồ sơ học viên. |
+| 1 | `POST /auth/login` | Khách / Học viên / Toàn bộ Nhân sự (`public`) | Hệ thống Auth (cấp phiên cho Học viên hoặc Nhân sự) | Đăng nhập hợp nhất trên `client-web` & `staff-web`; trả thông tin tài khoản, vai trò, danh sách quyền & portal đích (`CLIENT` hoặc `STAFF`). Đăng nhập CLIENT bằng email chưa có tài khoản trả 401 `ACCOUNT_NOT_FOUND`, kể cả khi đang chờ kích hoạt. |
+| 2 | `POST /auth/register` | Khách vãng lai (`public`) | Hệ thống Auth → tạo **Học viên** mới | Trả 201 khi tạo tài khoản ngay. Nếu email đã ghi danh chưa gắn tài khoản, trả 202 với `verificationRequired=true` và gửi liên kết xác nhận 15 phút. Lỗi gửi thư xác nhận trả 503. |
 | 3 | `GET /auth/me` | Học viên / Toàn bộ Nhân sự (`Phiên hợp lệ`) | Chính người đang đăng nhập | Khôi phục và lấy thông tin phiên hiện tại, hồ sơ cơ bản, vai trò và quyền hiệu lực. |
 | 4 | `POST /auth/logout` | Học viên / Toàn bộ Nhân sự (`public`) | Phiên đăng nhập hiện tại | Đăng xuất và thu hồi phiên (`auth_sessions`). |
 | 5 | `GET /auth/me/profile` | Toàn bộ Nhân sự (`STAFF`) | Chính nhân sự đang đăng nhập | Xem hồ sơ nhân sự cá nhân trên trang `/profile` (mã NV, cơ sở, phòng ban, thông tin liên hệ, danh sách quyền). |
 | 6 | `PATCH /auth/me/profile` | Toàn bộ Nhân sự (`STAFF`) | Chính nhân sự | Nhân sự tự cập nhật số điện thoại / thông tin liên hệ được phép trên trang `/profile`. |
 | 7 | `POST /auth/change-password` | Học viên / Toàn bộ Nhân sự (`Phiên hợp lệ`) | Tài khoản của chính mình | Đổi mật khẩu khi đang đăng nhập (`ChangePasswordPage` trên `client-web` & `StaffProfilePage` trên `staff-web`). |
 | 8 | `POST /auth/first-login-password` | Nhân sự mới được cấp tài khoản (`public`) | Tài khoản nhân sự mới → kích hoạt phiên `STAFF` | Hoàn tất đổi mật khẩu bắt buộc trong lần đăng nhập đầu tiên trên `StaffLoginPage`. |
-| 9 | `POST /auth/forgot-password` | Khách / Học viên (`public`) | Chính người yêu cầu | Gửi yêu cầu quên mật khẩu trên `ForgotPasswordPage` và tạo token khôi phục. |
-| 10 | `POST /auth/reset-password` | Khách / Học viên (`public`) | Tài khoản tương ứng | Đặt lại mật khẩu mới bằng token khôi phục trên `ResetPasswordPage`. |
+| 9 | `POST /auth/forgot-password` | Khách / Học viên (`public`) | Tài khoản đã tạo | Chưa có tài khoản trả 404 `ACCOUNT_NOT_FOUND`, kể cả đã ghi danh hoặc chờ kích hoạt. Tài khoản không đủ điều kiện trả 403. Trả 200 khi SMTP tiếp nhận thư đặt lại mật khẩu, 503 `MAIL_UNAVAILABLE` nếu gửi lỗi. |
+| 10 | `POST /auth/reset-password` | Khách / Học viên (`public`) | Tài khoản đã tạo | Nhập mật khẩu mới từ liên kết mới nhất, dùng một lần trong 15 phút. Thu hồi các phiên và yêu cầu đăng nhập lại. Chỉ API #138 kích hoạt đăng ký đang chờ. |
 | 135 | `POST /auth/refresh` | Học viên hoặc nhân sự có refresh cookie hợp lệ | Phiên hiện tại (`SELF`) | Gửi `X-Portal` và cookie HttpOnly. Nhận JWT mới, thông tin tài khoản và cookie thay thế. |
+| 138 | `POST /auth/verify-registration` | Học viên (`public`) | Đăng ký đang chờ xác nhận | Dùng liên kết xác nhận một lần tại `/verify-email`, kiểm tra lại ghi danh, tạo tài khoản, gắn lớp và cấp phiên. |
 
 ---
 
-### Phần 2: Khách vãng lai & Học viên — Website công khai & Thi TOEIC (`22 APIs`)
+### Phần 2: Khách vãng lai & Học viên — Website công khai & Thi TOEIC (`24 APIs`)
 
-#### 2.1. Website công khai & Đăng ký tư vấn (`10 APIs`)
+#### 2.1. Website công khai & Đăng ký tư vấn (`12 APIs`)
 
 | STT | Method & Endpoint | Từ đối tượng (Quyền) | Đến đối tượng / Tác động | Chức năng cụ thể |
 | :---: | :--- | :--- | :--- | :--- |
 | 11 | `GET /public/center-info` | Khách / Học viên (`public`) | Website công khai (nguồn từ Admin CMS) | Lấy thông tin chung của trung tâm (tên thương hiệu, hotline, email, giờ làm việc, mạng xã hội...). |
+| 136 | `GET /public/site-media` | Khách / Học viên (`public`) | Website, Vườn Từ, hướng dẫn Part 1 | Trả về URL theo vị trí hiển thị và thông tin đề thi đã xuất bản trên trang chủ. |
+| 137 | `GET /public/media/:id` | Công khai | Hai portal | Đọc nội dung nhị phân từ `media_assets` theo UUID, hỗ trợ Range và ETag. |
 | 12 | `GET /public/branches` | Khách / Học viên / Sale / Giáo vụ (`public`) | Website công khai & dropdown cơ sở liên phân hệ | Lấy danh sách cơ sở/chi nhánh đang hoạt động (hỗ trợ query `scope=all-active\|map\|schedule`). |
 | 13 | `GET /public/courses` | Khách / Học viên (`public`) | Website công khai (nguồn từ Admin Courses) | Lấy danh sách khóa học `ACTIVE` cho thẻ khóa học và form tư vấn. Hỗ trợ lọc `featured`. Danh sách không kèm `details`. |
 | 14 | `GET /public/courses/:slug` | Khách / Học viên (`public`) | Website công khai | Nút **Xem chi tiết** tải khóa `ACTIVE` theo `slug`, kèm `details` nếu đã lưu. Trả 404 khi khóa không tồn tại hoặc không hoạt động. |
@@ -239,7 +242,7 @@ Xem [schema CourseDetails và ví dụ cập nhật ở Phase 04](phases/phase-0
 | 85 | `DELETE /staff/learning/tests/:id/working-draft` | **Admin** (`tests.update`) | Kho đề thi Admin | Hủy bỏ bản nháp chỉnh sửa đang mở của đề thi. |
 | 86 | `POST /staff/learning/tests/:id/publish` | **Admin** (`tests.publish`) | **Học viên** (Test Online) | Kiểm định & xuất bản phiên bản đề thi bất biến lên hệ thống thi TOEIC Online. |
 | 87 | `PATCH /staff/learning/tests/:id/status` | **Admin** (`tests.publish`) | **Học viên** (Test Online) | Tạm ẩn, khôi phục xuất bản hoặc lưu trữ đề thi trên hệ thống thi online. |
-| 88 | `POST /staff/media/upload` | **Admin** (`courses.create/update`, `news.create/update`, `achievements.create/update`, `tests.update`) | Kho lưu trữ tệp tĩnh (ảnh, audio) | Tải lên tệp hình ảnh/âm thanh từ thành phần `MediaUploadBox` (ảnh khóa học, ảnh tin tức, chứng chỉ vinh danh, ảnh & audio đề thi TOEIC). |
+| 88 | `POST /staff/media/upload` | **Admin** (`courses.create/update`, `news.create/update`, `achievements.create/update`, `tests.update`) | PostgreSQL `media_assets` | Lưu ảnh hoặc âm thanh kèm SHA-256. Trường `publicUrl` trỏ đến API #137. |
 
 #### 4.6. Giám sát Đào tạo, Dashboard & Báo cáo Tổng hợp Admin (`5 APIs`)
 
@@ -263,12 +266,12 @@ Xem [schema CourseDetails và ví dụ cập nhật ở Phase 04](phases/phase-0
 | 97 | `GET /staff/sales/leads/duplicates` | **Sale** (`sales.leads.create/update`) | Sale (kiểm tra trước khi lưu) | Kiểm tra trùng lặp khách hàng theo `phone`, `email`, `excludeLeadId`. |
 | 98 | `POST /staff/sales/leads` | **Sale** (`sales.leads.create`) | Hệ thống CRM (tạo khách hàng mới) | Tạo hồ sơ khách hàng mới thủ công từ nút "+ Thêm khách hàng". |
 | 99 | `PATCH /staff/sales/leads/:id` | **Sale** (`sales.leads.update`, `OWN`) | Hồ sơ khách hàng | Cập nhật thông tin liên hệ và nhu cầu học của khách hàng (có khóa lạc quan `version`). |
-| 100 | `POST /staff/sales/leads/:id/claim` | **Sale** (`sales.leads.update`) | Khách hàng từ website (`WEB_UNASSIGNED` → `MINE`) | Nút "Tư vấn" nhận phụ trách một khách hàng vừa gửi form tư vấn từ website về danh sách của mình. |
+| 100 | `POST /staff/sales/leads/:id/claim` | **Sale** (`sales.leads.update`) | Khách hàng từ website (`WEB_UNASSIGNED` → `MINE`) | Nút “Tư vấn” nhận khách từ website và mở hồ sơ để Sale kiểm tra hoặc nhập email như khi thêm khách thủ công. |
 | 101 | `GET /registration-options` | **Sale** (`sales.courses.view`, `sales.registrations.create`) | Danh mục Khóa lẻ & Combo (`SalesNewRegistrationPage`) | Lấy danh sách sản phẩm đăng ký theo loại `kind=SINGLE\|COMBO` và chi tiết theo `courseId`/`comboId`. |
 | 102 | `GET /staff/sales/registrations` | **Sale** (`sales.registrations.view`, `OWN`) | Danh sách hồ sơ đăng ký (`SalesRegistrationsListPage`) | Xem danh sách hồ sơ đăng ký khóa học do mình lập (lọc theo `month`, `year`). |
 | 103 | `GET /staff/sales/registrations/:id` | **Sale** (`sales.registrations.view`, `OWN`) | Chi tiết 1 hồ sơ đăng ký | Tải chi tiết hồ sơ đăng ký khi bấm nút "Sửa" (`?edit=:id`). Giữ lớp hiện tại khi `canChangeClass=false`. |
-| 104 | `POST /staff/sales/registrations/preview` | **Sale** (`sales.registrations.create`) | Sale (`SalesNewRegistrationPage` — bước "Tiếp tục") | Xem trước tổng hợp đăng ký: đánh giá cam kết đầu ra (`VALID`/`LOST`/`UNDETERMINED`), học phí và thông tin tài khoản học viên tự liên kết. |
-| 105 | `POST /staff/sales/registrations` | **Sale** (`sales.registrations.create`) | **Giáo vụ** (tạo ghi danh / đưa vào hàng đợi xếp lớp) | Xác nhận đăng ký khóa lẻ hoặc combo khóa học (hỗ trợ header `Idempotency-Key`). |
+| 104 | `POST /staff/sales/registrations/preview` | **Sale** (`sales.registrations.create`) | Sale (`SalesNewRegistrationPage` — bước "Tiếp tục") | Xem trước tổng hợp đăng ký: đánh giá cam kết đầu ra (`VALID`/`LOST`/`UNDETERMINED`), học phí và tài khoản học viên liên kết theo email. Không tự ghép theo tên hoặc số điện thoại. |
+| 105 | `POST /staff/sales/registrations` | **Sale** (`sales.registrations.create`) | **Giáo vụ** (tạo ghi danh / đưa vào hàng đợi xếp lớp) | Xác nhận đăng ký khóa lẻ hoặc combo khóa học (hỗ trợ header `Idempotency-Key`). Nếu có tài khoản, lớp hiện qua #33. Nếu chưa có, học viên đăng ký bằng đúng email (#2) rồi mở liên kết kích hoạt (#138). |
 | 106 | `PUT /staff/sales/registrations/:id` | **Sale** (`sales.registrations.update`, `OWN`) | Hồ sơ đăng ký | Cập nhật hồ sơ có kiểm tra `version`. Trả 409 nếu đổi `classId` từ ngày khai giảng của lớp hiện tại hoặc khi đã có điểm. |
 | 107 | `POST /staff/sales/registrations/:id/status` | **Sale** (`sales.registrations.update`, `OWN`) | Hồ sơ đăng ký | Hủy hồ sơ đăng ký (`toStatus: 'CANCELLED'`) từ nút "Xóa" trên danh sách đăng ký. |
 
@@ -366,27 +369,27 @@ Với khóa lẻ (`kind = SINGLE`), cột **Hình thức đăng ký** hiển th�
 
 ## 4. TÓM TẮT SỐ LƯỢNG API & ĐIỂM CẦN LƯU Ý KHI TÍCH HỢP BACKEND
 
-### Thống kê phân bổ 135 API
+### Thống kê phân bổ 138 API
 
 | Phân hệ / Nhóm đối tượng | Số API | Ghi chú |
 | :--- | :---: | :--- |
-| 1. Xác thực & Hồ sơ cá nhân (Dùng chung) | 11 | Hợp nhất `client-web` & `staff-web`, gồm gia hạn phiên |
-| 2. Khách vãng lai & Học viên (Public + Test Online) | 22 | 10 Public CMS/Catalog/Schedules + 12 Test Online |
+| 1. Xác thực & Hồ sơ cá nhân (Dùng chung) | 12 | Hợp nhất `client-web` & `staff-web`, gồm gia hạn phiên |
+| 2. Khách vãng lai & Học viên (Public + Test Online) | 24 | 12 Public CMS/Catalog/Schedules/Media + 12 Test Online |
 | 3. Học viên (`Student Portal` & Học từ vựng) | 17 | 3 Student Portal + 14 Học từ vựng cá nhân (Vườn Từ) |
 | 4. Admin (Tài khoản, CMS, Khóa học & Combo, Bảng quy đổi TOEIC, Đề thi & Media, Báo cáo) | 44 | Đã bỏ Tuyển dụng, Tài liệu, Học phí riêng, Khung thang điểm & Mốc TOEIC |
 | 5. Sale (`Sales CRM`) | 14 | Khách hàng, nhận Lead Web, lớp mở, xem trước & đăng ký khóa/combo |
 | 6. Giáo vụ (`Academic`) | 13 | Lớp & duyệt GV, khung buổi học, học viên, hàng đợi xếp lớp, cam kết, bảo lưu |
 | 7. Giảng viên (`Teacher`) | 14 | Dashboard, lịch & nhận lớp, kế hoạch dạy, điểm danh, giao/sửa/chấm bài tập, bảng điểm 8 phần |
-| **Tổng cộng** | **135** | 134 API theo giao diện và 1 API gia hạn phiên |
+| **Tổng cộng** | **138** | 137 API theo giao diện và 1 API gia hạn phiên |
 
 ### Điểm cần lưu ý khi nối Backend thật
 
 1. **Hiện trạng tích hợp của hai portal**
-   - Phase 01 dùng HTTP cho cả 11 API xác thực và hồ sơ. Xem [cấu hình backend](../../../backend/docs/SECURITY.md).
+   - Phase 01 dùng HTTP cho cả 12 API xác thực và hồ sơ. Xem [cấu hình backend](../../../backend/docs/SECURITY.md).
    - Các trang `Sales`, `Academic`, `Teacher` đã định nghĩa sẵn đúng verb + path qua `localWorkflow` (`roleWorkflows/*.mjs`); khi nối backend thật chỉ cần trỏ adapter sang HTTP client gọi đúng các endpoint trên.
    - Quản lý khóa học và combo trên `staff-web` dùng HTTP (#68–73). Danh sách và trang chi tiết trên `client-web` đọc từ #13–14. Nội dung khóa học được lưu ở backend và dùng chung giữa hai portal.
 2. **Các màn hình / code cũ chưa mount (đã loại khỏi danh sách API):**
    - `client-web`: `/student/tuition`, `/student/learning-plan`, `/student/schedule`, `/student/profile` chưa gắn vào thanh điều hướng; `CareersPage`, `articles`, `learning-materials` chưa mount trong router.
    - `staff-web`: `accounting`, `tuition`, `JobsPage`, `MaterialsPage` và các trang chi tiết cũ của `Sales`/`Academic`/`Teacher` đã bị gỡ khỏi router/sidebar.
 3. **Bước tiếp theo:**
-   - Khi tổng hợp OpenAPI 3.1, giữ đủ 135 endpoint từ [13 phase](phases).
+   - Khi tổng hợp OpenAPI 3.1, giữ đủ 138 endpoint từ [13 phase](phases).

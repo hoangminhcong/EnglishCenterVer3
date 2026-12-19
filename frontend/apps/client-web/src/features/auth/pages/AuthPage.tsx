@@ -40,7 +40,7 @@ export function AuthPage({ defaultTab = 'login' }: AuthPageProps) {
   const [regConfirmPassword, setRegConfirmPassword] = useState('')
   const [regPhone, setRegPhone] = useState('')
   const [registerError, setRegisterError] = useState('')
-  const [verificationNotice, setVerificationNotice] = useState('')
+  const [verificationEmail, setVerificationEmail] = useState('')
   const registerFormRef = useRef<HTMLFormElement>(null)
   const [isRegistering, setIsRegistering] = useState(false)
 
@@ -119,7 +119,7 @@ export function AuthPage({ defaultTab = 'login' }: AuthPageProps) {
           if (response.verificationRequired) {
             setRegPassword('')
             setRegConfirmPassword('')
-            setVerificationNotice(response.message)
+            setVerificationEmail(String(data.get('reg-email') ?? '').trim())
             return
           }
           if (authSessionStore.getCurrentUser()) return
@@ -176,10 +176,10 @@ export function AuthPage({ defaultTab = 'login' }: AuthPageProps) {
               </p>
             </div>
 
-            {verificationNotice ? (
-              <div className="mb-4 flex items-start gap-2.5 rounded-[12px] border border-[#A7F3D0] bg-[#ECFDF5] p-4 text-[13.5px] leading-relaxed text-[#065F46]">
+            {verificationEmail && isRegisterMode ? (
+              <div role="status" className="mb-4 flex items-start gap-2.5 rounded-[12px] border border-[#A7F3D0] bg-[#ECFDF5] p-4 text-[13.5px] leading-relaxed text-[#065F46]">
                 <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#059669]" />
-                <span>{verificationNotice}</span>
+                <p className="min-w-0">Kiểm tra hộp thư <strong className="break-all">{verificationEmail}</strong> và mục Thư rác.</p>
               </div>
             ) : null}
 
@@ -194,7 +194,7 @@ export function AuthPage({ defaultTab = 'login' }: AuthPageProps) {
               ref={registerFormRef}
               onChange={() => {
                 setRegisterError('')
-                setVerificationNotice('')
+                setVerificationEmail('')
               }}
               noValidate
             >

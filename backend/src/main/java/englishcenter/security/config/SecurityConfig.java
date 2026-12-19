@@ -64,7 +64,7 @@ class SecurityConfig {
                         "forgot-password", "reset-password")
                 .stream().map(name -> paths.matcher(HttpMethod.POST, "/auth/" + name)).toList();
         var consultation = paths.matcher(HttpMethod.POST, "/public/consultations");
-        var website = List.of("/center-info", "/branches", "/courses", "/courses/{slug}", "/schedules",
+        var website = List.of("/center-info", "/site-media", "/branches", "/courses", "/courses/{slug}", "/schedules",
                         "/schedules/references", "/achievements", "/news", "/news/{id}", "/media/{id}").stream()
                 .map(path -> paths.matcher(HttpMethod.GET, "/public" + path)).toArray(RequestMatcher[]::new);
         RequestMatcher form = request -> request.getContentType() != null

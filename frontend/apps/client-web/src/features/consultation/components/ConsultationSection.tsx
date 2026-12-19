@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { ChevronRight, GraduationCap } from 'lucide-react'
 import ConsultationForm from '@/features/consultation/components/ConsultationForm'
-import { CONSULTATION_SECTION_ID, consultationHighlights, consultationImage } from '@/config/center-info'
+import { CONSULTATION_SECTION_ID, consultationHighlights } from '@/config/center-info'
+import { useCourses } from '@/features/courses/hooks/useCourses'
 import { useCenterInfo } from '@/hooks/useCenterInfo'
 
 const pills = [
@@ -12,6 +13,10 @@ const pills = [
 
 export default function ConsultationSection() {
   const { data: centerInfo } = useCenterInfo()
+  const { data: courses } = useCourses({ featured: true })
+  const featured = courses?.find(course => course.thumbnail && course.code === 'SUB-TOEIC')
+    ?? courses?.find(course => course.thumbnail)
+  const consultationImage = featured?.thumbnail ?? ''
   const [failedSrc, setFailedSrc] = useState<string | null>(null)
   const imageFailed = !consultationImage || failedSrc === consultationImage
 
@@ -38,7 +43,7 @@ export default function ConsultationSection() {
                 {!imageFailed ? (
                   <img
                     src={consultationImage}
-                    alt="Học viên đạt thành tích TOEIC"
+                    alt={featured?.name ?? ''}
                     className="aspect-[4/3] w-full rounded-2xl object-cover shadow-xl"
                     onError={() => setFailedSrc(consultationImage)}
                   />
@@ -47,13 +52,13 @@ export default function ConsultationSection() {
                     <GraduationCap className="h-24 w-24 text-white" />
                   </div>
                 )}
-                <div className="absolute bottom-4 left-2 w-32 -rotate-6 rounded-lg border-2 border-white bg-[var(--ec-accent)] p-2 text-white shadow-2xl">
+                {featured && <div className="absolute bottom-4 left-2 w-32 -rotate-6 rounded-lg border-2 border-white bg-[var(--ec-accent)] p-2 text-white shadow-2xl">
                   <div className="text-[8px] font-bold uppercase tracking-wider text-[#FFB27A]">
                     {centerInfo?.name}
                   </div>
-                  <div className="mt-0.5 text-[11px] font-extrabold leading-tight">SUBMARINE</div>
-                  <div className="text-[7px] text-white/90">TOEIC READING 700-900+</div>
-                </div>
+                  <div className="mt-0.5 text-[11px] font-extrabold leading-tight">{featured.name}</div>
+                  <div className="text-[7px] text-white/90">{featured.target}</div>
+                </div>}
               </div>
 
               <ul className="z-20 mt-5 flex w-full max-w-[18rem] flex-col gap-3.5 sm:absolute sm:right-0 sm:top-8 sm:mt-0 sm:w-72 sm:max-w-none">

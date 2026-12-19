@@ -165,9 +165,13 @@ class CmsTests {
         upload("TEST_AUDIO", PNG).andExpect(status().isBadRequest());
         upload("OTHER", PNG).andExpect(status().isBadRequest());
         verifyNoInteractions(storage);
-        when(storage.upload(startsWith("news/"), eq("image/png"), any())).thenReturn("https://example.org/test.png");
         upload("NEWS", PNG).andExpect(status().isCreated()).andExpect(jsonPath("$.mimeType").value("image/png"))
-                .andExpect(jsonPath("$.publicUrl").value("https://example.org/test.png"));
+                .andExpect(jsonPath("$.publicUrl").value("/api/v1/public/media/" +
+                        db.queryForObject("SELECT id FROM media_assets", UUID.class)));
+        verifyNoInteractions(storage);
+        assertThat(db.queryForObject("SELECT content_bytes FROM media_assets", byte[].class)).isEqualTo(PNG);
+        assertThat(db.queryForObject("SELECT content_sha256 FROM media_assets", String.class))
+                .isEqualTo(java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(PNG)));
         assertThat(db.queryForObject("SELECT uploaded_by_user_id FROM media_assets", UUID.class)).isEqualTo(admin);
     }
 

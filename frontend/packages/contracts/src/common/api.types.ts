@@ -38,6 +38,8 @@ export interface ApiPaginatedResponse<T> {
 export const API_ERROR_CODES = [
   'BAD_REQUEST',
   'UNAUTHORIZED',
+  'ACCOUNT_NOT_FOUND',
+  'MAIL_UNAVAILABLE',
   'FORBIDDEN',
   'NOT_FOUND',
   'CONFLICT',

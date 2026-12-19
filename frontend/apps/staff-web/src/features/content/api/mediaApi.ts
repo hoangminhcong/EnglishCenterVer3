@@ -27,7 +27,7 @@ export async function uploadMedia(file: File, category: MediaCategory): Promise<
     asset = await staffRequest<MediaAsset>('POST', '/staff/media/upload', body)
   } catch (error) {
     if (error instanceof ApiClientError && error.status === 503) {
-      throw new Error('Không kết nối được kho tệp. Vui lòng kiểm tra cấu hình Supabase Storage.', { cause: error })
+      throw new Error('Không kết nối được kho tệp. Vui lòng thử lại sau.', { cause: error })
     }
     throw error
   }

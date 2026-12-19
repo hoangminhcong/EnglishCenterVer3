@@ -4,6 +4,8 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.LinkedHashMap;
+import org.springframework.jdbc.core.RowCallbackHandler;
 import java.util.UUID;
 
 import englishcenter.modules.website.dto.WebsiteDtos.*;
@@ -17,6 +19,25 @@ public class WebsiteRepository {
 
     public WebsiteRepository(JdbcClient jdbc) {
         this.jdbc = jdbc;
+    }
+
+    public SiteMedia siteMedia() {
+        var assets = new LinkedHashMap<String, String>();
+        // Only expose the curated slots, never the rest of the upload library.
+        jdbc.sql("""
+                SELECT DISTINCT ON (slot) slot, public_url
+                FROM (SELECT split_part(storage_key, '/', 2) AS slot, public_url, created_at, id
+                      FROM media_assets WHERE storage_key LIKE 'site/%' AND content_bytes IS NOT NULL) m
+                WHERE slot IN ('home-test','part1-image','part1-audio','flower-shelf','flower-bed','sunflower','seedling')
+                ORDER BY slot, created_at DESC, id
+                """).query((RowCallbackHandler) rs ->
+                        assets.put(rs.getString("slot"), rs.getString("public_url")));
+        return jdbc.sql("""
+                SELECT t.slug, t.title FROM toeic_tests t
+                JOIN toeic_test_versions v ON v.test_id=t.id AND v.version_number=t.active_version_number
+                WHERE t.code='ETS-2026-TEST-01' AND t.status='published' AND v.is_published
+                """).query((rs, i) -> new SiteMedia(assets, rs.getString("slug"), rs.getString("title")))
+                .optional().orElseGet(() -> new SiteMedia(assets, null, null));
     }
 
     public List<ScheduleSlotDto> slots() {
