@@ -8,6 +8,10 @@ import {
   type StaffUser,
 } from '@/types/rbac.types'
 
+export const TEACHER_PROGRESS_PERMISSIONS = [
+  'teacher.classes.view', 'attendance.view', 'assignments.view', 'grades.view',
+] as const satisfies readonly PermissionCode[]
+
 export const STAFF_ROLE_LABELS: Record<StaffRole, string> = {
   ADMIN: 'Quản trị hệ thống (Admin)',
   SALES: 'Tư vấn tuyển sinh (Sale)',
@@ -397,7 +401,7 @@ const LANDING_ROUTE_CANDIDATES: readonly {
   { path: '/teacher/attendance', requiredPermissions: ['attendance.view'] },
   { path: '/teacher/assignments', requiredPermissions: ['assignments.view'] },
   { path: '/teacher/gradebook', requiredPermissions: ['grades.view'] },
-  { path: '/teacher/progress', requiredPermissions: ['teacher.classes.view'] },
+  { path: '/teacher/progress', requiredPermissions: TEACHER_PROGRESS_PERMISSIONS },
   { path: '/teacher/schedule', requiredPermissions: ['teacher.schedule.view'] },
   { path: '/content/center-info', requiredPermissions: ['center_info.view'] },
   { path: '/content/branches', requiredPermissions: ['branches.view'] },

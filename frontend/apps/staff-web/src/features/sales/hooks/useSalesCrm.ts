@@ -26,6 +26,7 @@ export function useSalesSave() {
       await Promise.all([
         cache.invalidateQueries({ queryKey: ['staff', 'sales'], predicate: q => q.queryKey[3] !== 'preview' }),
         cache.invalidateQueries({ queryKey: ['staff', 'header-notifications'] }),
+        cache.invalidateQueries({ queryKey: ['staff', 'courses', 'promotions'] }),
       ])
     },
   })

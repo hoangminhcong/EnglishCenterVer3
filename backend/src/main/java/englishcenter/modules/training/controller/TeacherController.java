@@ -19,6 +19,11 @@ public class TeacherController {
         this.teacher = teacher;
     }
 
+    @GetMapping("/class-progress")
+    ClassProgress classProgress(@AuthenticationPrincipal SessionPrincipal caller, @RequestParam UUID classId) {
+        return teacher.classProgress(caller.user(), classId);
+    }
+
     @GetMapping("/attendance/{sessionId}")
     AttendanceSheet attendance(@AuthenticationPrincipal SessionPrincipal caller, @PathVariable UUID sessionId) {
         return teacher.attendance(caller.user(), sessionId);

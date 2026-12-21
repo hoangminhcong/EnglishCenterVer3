@@ -86,7 +86,7 @@ export function StaffDashboardPage() {
             <h2 className="text-base font-bold text-[#243B53]">Doanh thu theo tháng (Triệu VNĐ)</h2>
           </div>
           <VerticalBarChart
-            title="Doanh thu thực thu theo tháng"
+            title="Doanh thu ghi danh sau ưu đãi theo tháng"
             points={revenueSeries}
             barGradient={['#38bdf8', '#2563eb']}
             showTooltip

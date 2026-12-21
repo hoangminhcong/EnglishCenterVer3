@@ -1,4 +1,5 @@
 import type { AuthenticatedStaffSessionDto, PermissionCode } from '@english-center/contracts'
+import { hasAllPermissions, TEACHER_PROGRESS_PERMISSIONS } from './permissions.config'
 export const staffPages = [
   {
     role: 'ADMIN',
@@ -155,6 +156,14 @@ export const staffPages = [
   },
   {
     role: 'TEACHER',
+    path: '/teacher/progress',
+    icon: 'tea_progress',
+    title: 'Theo dõi lớp học',
+    permission: TEACHER_PROGRESS_PERMISSIONS[0],
+    requiredPermissions: TEACHER_PROGRESS_PERMISSIONS,
+  },
+  {
+    role: 'TEACHER',
     path: '/teacher/schedule',
     icon: 'tea_schedule',
     title: 'Lịch giảng dạy',
@@ -184,7 +193,8 @@ export const staffPages = [
 ] as const
 export function allowedPages(session: AuthenticatedStaffSessionDto) {
   return staffPages.filter(
-    (p) => p.role === session.role && session.permissions.includes(p.permission as PermissionCode),
+    (p) => p.role === session.role && session.permissions.includes(p.permission as PermissionCode)
+      && (!('requiredPermissions' in p) || hasAllPermissions(session, p.requiredPermissions)),
   )
 }
 

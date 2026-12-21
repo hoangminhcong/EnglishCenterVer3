@@ -93,7 +93,7 @@ export function ReportsPage() {
           valueNode={<AnimatedNumber value={enrollmentCount} suffix=" lượt" />}
         />
         <AdminKpiCard
-          label={`Thực thu ròng (${periodLabel})`}
+          label={`Doanh thu ghi danh (${periodLabel})`}
           accentColor="emerald"
           to="?tab=finance"
           valueNode={<AnimatedNumber value={data.netRevenueVnd} formatCurrency />}
@@ -115,7 +115,7 @@ export function ReportsPage() {
       <div className="report-controls flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs">
         <div className="report-tabs">
           {tabs([
-            ['admissions', 'Tuyển sinh & ghi danh'], ['finance', 'Doanh thu thực thu ròng'],
+            ['admissions', 'Tuyển sinh & ghi danh'], ['finance', 'Doanh thu ghi danh'],
             ['training', 'Đào tạo & chuyên cần'], ['test_online', 'Luyện đề Test Online'],
           ], tab, switchTab, 'Loại báo cáo')}
         </div>
@@ -148,9 +148,9 @@ export function ReportsPage() {
 
         {tab === 'finance' && (
           <AdminChartCard>
-            <h2 className="mb-3 text-base font-bold text-[#243B53]">Thực thu ròng theo tháng (Triệu VNĐ)</h2>
+            <h2 className="mb-3 text-base font-bold text-[#243B53]">Học phí ghi danh sau ưu đãi (triệu đồng)</h2>
             <VerticalBarChart
-              title="Doanh thu thực thu ròng"
+              title="Doanh thu ghi danh sau ưu đãi"
               points={data.revenueByMonth6M}
               barGradient={['#38bdf8', '#2563eb']}
               showTooltip

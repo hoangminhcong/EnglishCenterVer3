@@ -1,46 +1,60 @@
-import { Mail, MapPin, Phone } from 'lucide-react'
-import { useCenterInfo } from '@/hooks/useCenterInfo'
+import { Clock, Mail, MapPin, Phone } from 'lucide-react'
+import type { PublicCenterInfoDto } from '@english-center/contracts'
 
-export default function FooterContact() {
-  const { data: centerInfo, error } = useCenterInfo()
-  if (!centerInfo) return <p role={error ? "alert" : "status"}>{error?.message ?? "Đang tải thông tin trung tâm…"}</p>
+export default function FooterContact({ info }: { info: PublicCenterInfoDto }) {
+  const { hotline, hotlineHref, email, address, workingHours } = info
+
   return (
-    <div className="space-y-4 lg:col-span-4">
-      <h2 className="text-base font-extrabold uppercase leading-snug tracking-wide text-white ec-shadow-text">
-        Thông tin liên hệ
-      </h2>
-
-      <div className="space-y-2.5">
-        <a
-          href={centerInfo.hotlineHref}
-          className="flex items-center gap-2.5 text-[13.5px] font-bold hover:underline"
-        >
-          <Phone className="h-4 w-4 shrink-0" />
-          <span>Hotline tư vấn: {centerInfo.hotline}</span>
+    <div className="@container space-y-3">
+      {hotlineHref && (
+        <a href={hotlineHref} className="ec-footer-panel group flex items-center gap-2 px-3 py-3 @min-[18rem]:gap-3 @min-[18rem]:px-3.5">
+          <span className="ec-footer-icon group-hover:bg-[var(--ec-orange)] group-hover:text-white">
+            <Phone className="size-4" aria-hidden="true" />
+          </span>
+          <span>
+            <span className="block text-[11px] font-semibold uppercase tracking-wider text-sky-900">Hotline tư vấn</span>
+            <strong className="text-lg font-extrabold tracking-wide">{hotline}</strong>
+          </span>
         </a>
-        <a
-          href={`mailto:${centerInfo.email}`}
-          className="flex items-center gap-2.5 font-semibold hover:underline"
-        >
-          <Mail className="h-4 w-4 shrink-0" />
-          <span>{centerInfo.email}</span>
+      )}
+      {email && (
+        <a href={`mailto:${email}`} className="ec-footer-panel group flex items-center gap-2 px-3 py-3 font-medium @min-[18rem]:gap-3 @min-[18rem]:px-3.5">
+          <span className="ec-footer-icon group-hover:bg-sky-500 group-hover:text-white">
+            <Mail className="size-4" aria-hidden="true" />
+          </span>
+          <span className="min-w-0 wrap-anywhere text-[13px] @min-[18rem]:text-sm">{email}</span>
         </a>
-        <div className="flex items-start gap-2.5 font-semibold">
-          <MapPin className="mt-0.5 h-4 w-4 shrink-0" />
-          <span>{centerInfo.address}</span>
+      )}
+      {address && (
+        <p className="flex items-center gap-3 px-1 py-1.5">
+          <MapPin className="size-4 shrink-0 text-sky-900" aria-hidden="true" />
+          {address}
+        </p>
+      )}
+      {workingHours.length > 0 && (
+        <div className="ec-footer-panel space-y-2 p-4">
+          <h3 className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wide">
+            <Clock className="size-4 shrink-0 text-sky-800" aria-hidden="true" />
+            Thời gian làm việc
+          </h3>
+          {workingHours.map(({ label, hours }) => {
+            const title = workingHours.length === 1 && label.trim() === 'Sáng' ? 'Mở cửa' : label
+            const [time, ...notes] = hours.split(' · ')
+            return (
+              <p key={label} className="text-[13px] leading-relaxed">
+                {title && <strong>{title}: </strong>}
+                {time}
+                {notes.length > 0 && (
+                  <span className="block @min-[21rem]:inline">
+                    <span className="hidden @min-[21rem]:inline"> · </span>
+                    {notes.join(' · ')}
+                  </span>
+                )}
+              </p>
+            )
+          })}
         </div>
-      </div>
-
-      <div className="pt-2">
-        <h3 className="mb-1.5 text-sm font-extrabold uppercase tracking-wide">Thời gian làm việc</h3>
-        <div className="space-y-1 text-xs sm:text-[13px]">
-          {centerInfo.workingHours.map((w) => (
-            <p key={w.label}>
-              <strong>{w.label}:</strong> {w.hours}
-            </p>
-          ))}
-        </div>
-      </div>
+      )}
     </div>
   )
 }

@@ -26,6 +26,7 @@ import {
   TeacherAttendancePage,
   TeacherDashboardPage,
   TeacherGradebookPage,
+  TeacherProgressPage,
   TeacherSchedulePage,
   TeacherPlansPage,
   TestAuthoringPage,
@@ -42,6 +43,7 @@ import {
 } from '@/components/StaffSystemPages'
 import { StaffLayout } from '@/layouts/StaffLayout/StaffLayout'
 import { StaffLoginPage } from '@/features/auth/pages/StaffLoginPage'
+import { TEACHER_PROGRESS_PERMISSIONS } from '@/services/permissions/permissions.config'
 
 const renderLazy = (node: ReactNode) => (
   <Suspense fallback={<LoadingBlock label="Đang tải phân hệ nghiệp vụ..." />}>{node}</Suspense>
@@ -171,7 +173,14 @@ export const staffRouter = createBrowserRouter([
           </PermissionGuard>
         ),
       },
-      { path: '/teacher/progress', element: <Navigate to="/teacher/gradebook" replace /> },
+      {
+        path: '/teacher/progress',
+        element: (
+          <PermissionGuard requiredPermissions={TEACHER_PROGRESS_PERMISSIONS}>
+            {renderLazy(<TeacherProgressPage />)}
+          </PermissionGuard>
+        ),
+      },
       {
         path: '/teacher/schedule',
         element: (

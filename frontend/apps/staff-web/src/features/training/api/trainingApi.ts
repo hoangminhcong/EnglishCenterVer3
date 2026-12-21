@@ -1,7 +1,7 @@
 import { createApiClient, type QueryParams } from '@english-center/api-client'
 import { staffRequest } from '@/features/auth/services/authService'
 import type { Row } from '@/services/api/workflowData'
-import type { ActualTrainingClassRecord, PublicOpeningScheduleRecord } from '../types/training.types'
+import type { ActualTrainingClassRecord, PublicOpeningScheduleRecord, TeacherClassProgress } from '../types/training.types'
 
 const website = createApiClient({
   baseUrl: import.meta.env?.VITE_API_BASE_URL || '/api/v1',
@@ -71,6 +71,8 @@ export const trainingApi = {
       teachingStatus: teachingStatus || undefined,
       q: q || undefined,
     }),
+  classProgress: (classId: string) =>
+    get<TeacherClassProgress>('/staff/teacher/class-progress', { classId }),
   teachingPlans: (params: QueryParams) => get<{ items: Row[] }>('/staff/teacher/teaching-plans', params),
   schedule: (params: QueryParams) => get<{ sessions: Row[]; classes: ActualTrainingClassRecord[] }>(
     '/staff/teacher/schedule', params,

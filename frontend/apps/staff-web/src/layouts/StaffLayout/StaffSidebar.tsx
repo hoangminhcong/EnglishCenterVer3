@@ -62,6 +62,7 @@ const ICON_MAP: Record<StaffNavIconName, typeof LayoutDashboard> = {
   tea_attendance: CheckSquare,
   tea_assignments: ClipboardList,
   tea_gradebook: FileSpreadsheet,
+  tea_progress: BarChart3,
   tea_schedule: CalendarDays,
 }
 

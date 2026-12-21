@@ -1,22 +1,35 @@
 # Tiến độ English Center V3
 
-Đã triển khai Phase 00–13. Hợp đồng đã ghi nhận **138 API**, gồm cả xác nhận email đăng ký học viên. Hai portal đọc dữ liệu nghiệp vụ qua HTTP. Dữ liệu giả lập phục vụ kiểm thử được tách riêng trong thư mục `tests` của mỗi portal.
+Đã triển khai Phase 00–13. Hợp đồng đã ghi nhận **145 API**, gồm cả theo dõi lớp học và ưu đãi khóa học. Hai portal đọc dữ liệu nghiệp vụ qua HTTP. Dữ liệu giả lập phục vụ kiểm thử được tách riêng trong thư mục `tests` của mỗi portal.
 
 | Phase | Phạm vi | API đã triển khai ở backend |
 | --- | --- | ---: |
 | 01 | Xác thực và hồ sơ | 12/12 |
 | 02 | Tài khoản và vai trò | 7/7 |
 | 03 | CMS và media | 12/12 |
-| 04 | Khóa học và combo | 6/6 |
-| 05 | Website công khai | 12/12 |
+| 04 | Khóa học, combo và ưu đãi | 11/11 |
+| 05 | Website công khai | 13/13 |
 | 06 | Sales CRM | 14/14 |
 | 07 | Lớp và giáo trình | 9/9 |
 | 08 | Học viên và xếp lớp | 7/7 |
-| 09 | Portal giảng viên | 14/14 |
+| 09 | Portal giảng viên | 15/15 |
 | 10 | Portal học viên | 3/3 |
 | 11 | Cấu hình và soạn đề TOEIC | 14/14 |
 | 12 | Thi TOEIC và báo cáo | 14/14 |
 | 13 | Vườn Từ | 14/14 |
+
+## Chọn ưu đãi khi ghi danh (#101, #104–106)
+
+- Ở bước 2, Sale chọn trong danh sách chương trình còn hiệu lực, còn lượt và có lớp phù hợp. Với nhóm, Sale chọn tay và nhập số người trên từng hồ sơ. Bước 3 lọc lớp và bước 4 xác nhận lại học phí. Voucher vẫn cần mã hợp lệ.
+- Cập nhật [YAML Phase 06](../../frontend/docs/api-contract/phases/phase-06-sales-crm.yaml) và [API contract](../../frontend/docs/api-contract/SYSTEM_API_OVERVIEW.md). Dùng lại schema 015 và 145 API hiện có. Không có liên kết tự động giữa các thành viên nhóm.
+- Java 25 `verify` đạt 60/60, staff 24/24 và client 32/32. Lint và build thành công. Đã kiểm tra giao diện 1440 px và 390 px, lọc ưu đãi, ghi danh hai người, kiểm tra hạn mức từng người, trả suất khi hủy trên PostgreSQL riêng.
+
+## Ưu đãi khóa học (#140–145)
+
+- Admin quản lý ưu đãi trong tab thứ ba ở Quản lý khóa học. Web công khai hiển thị giá tự động trên danh sách, chi tiết khóa và lịch khai giảng. Sale kiểm tra mã và số người trong nhóm ở bước xác nhận. Xem [quy tắc tính học phí](../../frontend/docs/api-contract/SYSTEM_API_OVERVIEW.md#học-phí-sau-ưu-đãi).
+- Migration [015](../../database/migrations/015_course_promotions.sql) bổ sung chương trình, liên kết khóa và combo, lịch sử áp dụng. Ghi danh chốt học phí sau giảm trong cùng giao dịch với giữ suất. Hủy ghi danh trả suất và giữ lịch sử. Dashboard và báo cáo cộng học phí đã chốt. Chưa theo dõi số tiền đã đóng.
+- Java 25 `verify` đạt 58/58 trên PostgreSQL riêng được tạo từ 15 migration. Kiểm tra thêm trên bản sao dữ liệu với hai yêu cầu cùng lấy suất cuối, gửi lại yêu cầu, hủy ghi danh và đối chiếu báo cáo. Client đạt 32/32 và staff đạt 24/24, lint và build thành công. Đã kiểm tra hai portal bằng Chrome và đối chiếu YAML với 145 API.
+- Đã áp dụng và xác thực migration 015 trên PostgreSQL local. Học phí của các ghi danh cũ giữ nguyên. Chưa thêm chương trình mẫu vào dữ liệu đang dùng.
 
 ## Liên kết lớp theo email Sale xác nhận
 
@@ -155,6 +168,12 @@
 - `staff-web` đã nối HTTP 100% cho [teacherWorkflow.ts](../../frontend/apps/staff-web/src/features/teacher/api/teacherWorkflow.ts) (dùng `#122`), [TeacherAttendancePage.tsx](../../frontend/apps/staff-web/src/features/teacher/pages/TeacherAttendancePage.tsx) (dùng `#125`, `#126`, `#127`), [TeacherAssignmentsPage.tsx](../../frontend/apps/staff-web/src/features/teacher/pages/TeacherAssignmentsPage.tsx) (`#128–131`) và [TeacherGradebookPage.tsx](../../frontend/apps/staff-web/src/features/teacher/pages/TeacherGradebookPage.tsx) (`#132–134`). Đã xóa hoàn toàn thư mục `services/mock/roleWorkflows/`, `services/api/workflow.ts` và toàn bộ các tệp mock/trang cũ của phân hệ Giảng viên (`teacherApi.ts`, `useTeacher.ts`, 4 trang Teacher cũ).
 - Biên dịch backend Java 25 (`-o -DskipTests compile`, 105 file nguồn), typecheck (`tsc -b`) và lint (`oxlint`, 158 file) `staff-web` đều qua với 0 lỗi, 0 cảnh báo. Chưa chạy bộ test tự động hay kiểm thử trình duyệt theo yêu cầu.
 - Không thay đổi schema trên `dbEC` (giữ nguyên `001–010`).
+
+### Theo dõi lớp học (#139)
+
+- Thêm API đọc `GET /staff/teacher/class-progress?classId=…` và màn `/teacher/progress` trên `staff-web`. Màn hình dùng #122 để chọn lớp và dùng #139 cho tiến độ, điểm danh, BTVN, cam kết và điểm MID/FINAL. API kiểm tra phiên Giảng viên, phạm vi OWN, bốn quyền đọc và phân công lớp.
+- Cảnh báo `AT_RISK` chỉ dùng khi hiển thị số liệu cam kết. Dữ liệu lấy từ schema hiện có. Đã cập nhật [YAML Phase 09](../../frontend/docs/api-contract/phases/phase-09-teacher-portal.yaml) và [bảng tổng quan 139 API](../../frontend/docs/api-contract/SYSTEM_API_OVERVIEW.md).
+- Backend đạt 51/51 test, gồm tổng hợp và phân quyền trên PostgreSQL thử nghiệm riêng. Build, lint và 24/24 test staff đạt. Đã thử đăng nhập, chọn lớp và lọc bảng trên Chrome với backend thật trong môi trường thử nghiệm. Đã kiểm tra 139 operationId và 725 tham chiếu OpenAPI.
 
 ## Phase 10 · Cổng học viên (Nộp bài tập về nhà & Yêu cầu học vụ)
 

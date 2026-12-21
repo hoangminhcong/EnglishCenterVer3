@@ -103,10 +103,11 @@ class PlacementPostgresTests {
                 }
                 var registrations = new RegistrationRepository(db, now);
                 assertThat(registrations.find(id, id, false).orElseThrow().canChangeClass()).isFalse();
-                var sales = new RegistrationService(registrations, null, null, null, null, null, null, now);
+                var sales = new RegistrationService(registrations, null, null, null, null, null, null, now, null);
                 var owner = new AuthUserSession(id, null, id, "", "", "", "", "STAFF", "STAFF", "SALES",
                         "OWN", null, List.of("sales.registrations.update"), "", false);
-                var change = new RegistrationRequest(id, Kind.SINGLE, id, null, destination, null, 1, 1);
+                var change = new RegistrationRequest(id, Kind.SINGLE, id, null, destination, null, 1, 1,
+                        null, null, null, null, null, null, null);
                 assertThatThrownBy(() -> sales.update(owner, id, change))
                         .isInstanceOf(ApiException.class).hasMessageContaining("khai giảng");
             }

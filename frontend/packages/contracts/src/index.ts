@@ -191,3 +191,4 @@ export {
 export type { NewsPublishStatus, ManagedNewsRecord, StructuredContentBlock, AchievementInput, AchievementVisibilityStatus, ManagedAchievementRecord } from './public/editorial.types'
 
 export type * from './public/courseDetails'
+export type * from './public/coursePrices'

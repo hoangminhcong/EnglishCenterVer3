@@ -1,10 +1,11 @@
 openapi: 3.1.0
 info:
   title: Phase 06 — Sales CRM (Leads & Course/Combo Registrations)
-  version: 1.1.0
+  version: 1.2.0
   description: >
     14 APIs nghiệp vụ Tư vấn tuyển sinh (#94–107 trong SYSTEM_API_OVERVIEW.md).
-    Bảng DB chính: leads, enrollments, courses, course_combos, course_combo_items, classes, idempotency_keys.
+    Bảng DB chính: leads, enrollments, courses, course_combos, course_combo_items, classes,
+    idempotency_keys, promotions, promotion_courses, promotion_combos, promotion_usages.
 servers:
   - url: /api/v1
 
@@ -224,7 +225,11 @@ paths:
     get:
       tags: [SalesRegistrations]
       operationId: listRegistrationOptions
-      summary: "#101 Lấy danh mục Khóa lẻ hoặc Combo phục vụ lập hồ sơ đăng ký"
+      summary: "#101 Lấy khóa lẻ, combo và ưu đãi phù hợp ở bước 2"
+      description: >
+        Khi có leadId và sản phẩm, kiểm tra quyền ghi danh và khách hàng do Sale phụ trách.
+        Chỉ trả chương trình đang chạy, còn suất, đúng sản phẩm, học phí, đối tượng và có lớp còn chỗ
+        tại cơ sở, ngày khai giảng phù hợp. Không trả mã voucher. Nhóm do Sale xác nhận từng đơn.
       security:
         - bearerAuth: []
       x-permission: "sales.courses.view|sales.registrations.create"
@@ -244,7 +249,19 @@ paths:
           in: query
           schema:
             $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        - name: leadId
+          in: query
+          description: Khách hàng thuộc phạm vi OWN để xét ưu đãi.
+          schema: { type: string, format: uuid }
+        - name: registrationId
+          in: query
+          description: Khi sửa hồ sơ do Sale phụ trách, loại ghi danh này khi xét học tiếp.
+          schema: { type: string, format: uuid }
       responses:
+        '403':
+          $ref: './common-schemas.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './common-schemas.yaml#/components/responses/NotFound'
         '200':
           description: Danh sách sản phẩm đăng ký kèm chi tiết sản phẩm đang chọn.
           content:
@@ -298,6 +315,8 @@ paths:
       summary: "#105 Xác nhận lập hồ sơ đăng ký khóa lẻ hoặc combo (hỗ trợ Idempotency-Key)"
       description: >
         Kiểm tra lại clientStudentId khi xác nhận. Nếu đã có tài khoản, ghi danh xuất hiện trong Khóa học của tôi qua API #33. Nếu chưa có, giữ ghi danh chưa liên kết cho đến khi học viên đăng ký đúng email và kích hoạt qua API #138. Giữ nguyên liên kết đã có.
+        Gửi lại điều kiện và giá dự kiến từ #104. Backend tự tính, khóa suất và ghi lịch sử trong cùng giao dịch.
+        Mã sai trả 400, giá hoặc phiên bản thay đổi trả 409. Dùng cùng Idempotency-Key khi gửi lại đơn.
       security:
         - bearerAuth: []
       x-permission: sales.registrations.create
@@ -329,9 +348,13 @@ paths:
       summary: "#104 Xem trước tổng hợp đăng ký: cam kết đầu ra, học phí và liên kết tài khoản HV"
       description: >
         Hồ sơ chưa liên kết cần có email. Chỉ đối chiếu tài khoản học viên CLIENT đang hoạt động theo email, bỏ qua chữ hoa và khoảng trắng hai đầu. Nếu chưa khớp, clientStudentId để trống. Không ghép theo họ tên hoặc số điện thoại.
+        Không giữ suất khi xem trước. Chỉ xét chương trình được chọn nếu có selectedPromotionId.
+        Voucher cần đúng mã. Nếu không có mã và không chọn tay, xét AUTO cá nhân theo ưu tiên rồi số tiền giảm.
+        Ưu đãi nhóm cần chọn tay hoặc nhập mã nhóm, kèm số người thực tế. Mỗi ghi danh dùng một suất.
+        Khi sửa, gửi registrationId để giữ nguyên học phí nếu khách hàng, lớp và gói không đổi.
       security:
         - bearerAuth: []
-      x-permission: sales.registrations.create
+      x-permission: "sales.registrations.create|sales.registrations.update"
       x-scope: OWN
       requestBody:
         required: true
@@ -381,6 +404,8 @@ paths:
         Khi đổi classId, chỉ chấp nhận hồ sơ còn được đổi lớp và chưa phát sinh điểm.
         Từ ngày khai giảng của lớp hiện tại theo giờ Việt Nam, trả 409 nếu classId thay đổi.
         Giữ nguyên classId khi sửa thông tin khác.
+        Giữ học phí của cùng khách hàng, lớp và gói. Nếu đã dùng ưu đãi, phải hủy và tạo lại
+        khi thay đổi một trong ba thông tin này. Dùng các trường expected từ #104 để xác nhận giá.
       security:
         - bearerAuth: []
       x-permission: sales.registrations.update
@@ -545,6 +570,16 @@ components:
       type: object
       required: [leadId, kind, classId]
       properties:
+        registrationId:
+          type: [string, "null"]
+          format: uuid
+          description: Khi xem trước bản sửa, thuộc phạm vi Sale đang đăng nhập. Khi lưu sửa lấy ID từ URL.
+        selectedPromotionId: { type: [string, "null"], format: uuid, description: Chương trình Sale chọn ở bước 2. Gửi cùng giá trị khi xem trước và khi chốt. }
+        voucherCode: { type: [string, "null"], maxLength: 48, description: Bắt buộc đúng mã khi chọn voucher. Để trống khi chọn AUTO. }
+        groupSize: { type: [integer, "null"], minimum: 1, maximum: 100, default: 1, description: Số người cùng đăng ký do Sale xác nhận. }
+        expectedPromotionId: { type: [string, "null"], format: uuid, description: Gửi lại pricing.promotionId khi chốt. }
+        expectedPromotionVersion: { type: [integer, "null"], minimum: 1, description: Gửi lại pricing.promotionVersion khi chốt. }
+        expectedFinalPrice: { type: [integer, "null"], minimum: 0, description: Gửi lại pricing.finalPrice khi chốt. Bắt buộc nếu hưởng ưu đãi. }
         leadId:
           $ref: './common-schemas.yaml#/components/schemas/Uuid'
         kind:
@@ -612,10 +647,32 @@ components:
         version:
           $ref: './common-schemas.yaml#/components/schemas/OptimisticVersion'
 
+    RegistrationPromotionChoice:
+      type: object
+      required: [promotionId, name, applyMode, badge, finalPrice, classIds]
+      properties:
+        promotionId: { type: string, format: uuid }
+        name: { type: string }
+        applyMode: { type: string, enum: [AUTO, VOUCHER] }
+        badge: { type: string }
+        giftNote: { type: [string, "null"] }
+        finalPrice: { type: integer, minimum: 0, description: Học phí dự kiến cho một học viên. }
+        minGroupSize: { type: [integer, "null"], minimum: 2, maximum: 100, description: Sale nhập số người cho từng ghi danh nhóm. }
+        campus: { type: [string, "null"] }
+        earlyDays: { type: [integer, "null"], minimum: 1 }
+        classIds:
+          type: array
+          minItems: 1
+          items: { type: string, format: uuid }
     RegistrationOptionsResponse:
       type: object
-      required: [products]
+      required: [products, promotions]
       properties:
+        promotions:
+          type: array
+          description: Danh sách rỗng nếu thiếu khách hàng hoặc sản phẩm.
+          items:
+            $ref: '#/components/schemas/RegistrationPromotionChoice'
         products:
           type: array
           items:
@@ -654,8 +711,11 @@ components:
 
     RegistrationPreviewDto:
       type: object
-      required: [leadId, fullName, email, kind, courseId, productName, classId, classCode, schedule, branch, occupancy, commitment, offerVersion, tuitionVnd, warnings]
+      required: [leadId, fullName, email, kind, courseId, productName, classId, classCode, schedule, branch, occupancy, commitment, offerVersion, tuitionVnd, warnings, pricing, priceLocked]
       properties:
+        priceLocked: { type: boolean, description: Giữ học phí đã chốt khi sửa thông tin không làm đổi đơn. }
+        pricing:
+          $ref: './phase-04-courses-combos.yaml#/components/schemas/TuitionQuote'
         leadId:
           $ref: './common-schemas.yaml#/components/schemas/Uuid'
         clientStudentId:
@@ -700,6 +760,7 @@ components:
           type: integer
         tuitionVnd:
           type: integer
+          description: Học phí dự kiến sau ưu đãi, bằng pricing.finalPrice.
         warnings:
           type: array
           items:
@@ -770,6 +831,7 @@ components:
           enum: [VALID, LOST, UNDETERMINED]
         tuitionVnd:
           type: integer
+          description: Học phí đã chốt sau ưu đãi, lưu trong enrollments.agreed_tuition_vnd.
         offerVersion:
           type: integer
         registrationStatus:

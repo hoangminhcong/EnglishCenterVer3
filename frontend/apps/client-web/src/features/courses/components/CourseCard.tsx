@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { CheckCircle2, ChevronRight, Clock, GraduationCap, Target } from 'lucide-react'
 import ImageBox from '@/components/ui/ImageBox'
+import PromotionPrice from './PromotionPrice'
 import type { Course } from '@/features/courses/types'
 
 interface CourseCardProps {
@@ -82,6 +83,7 @@ export default function CourseCard({ course, onConsultClick }: CourseCardProps) 
           </div>
         )}
 
+        {isOpen && course.tuitionFee > 0 && <PromotionPrice courseId={course.id}/>}
         {/* Đầu ra hoặc mục tiêu nổi bật (Chỉ hiển thị khi Admin đã nhập) */}
         {course.highlights.length > 0 && (
           <ul className="mt-4 space-y-2 border-t border-[#DCEAF3] pt-3.5 text-sm text-[#243B53]">

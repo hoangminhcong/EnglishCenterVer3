@@ -1,0 +1,91 @@
+.promo-price { display: grid; justify-items: end; gap: 2px; font-variant-numeric: tabular-nums; }
+.promo-price > div { justify-content: end; }
+.promo-price del { color: #64748b; font-size: 12px; font-weight: 500; }
+.promo-price > div, .promo-actions, .promo-check, .promo-editor h3, .promo-targets label {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
+}
+.promo-price strong, .promo-value { font-weight: 800; color: #087749; white-space: nowrap; }
+.promo-price span { font-size: 11px; line-height: 1.4; padding: 2px 7px; border-radius: 12px; color: #a34408; background: #ffedd5; font-weight: 750; }
+.promo-panel { display: grid; gap: 16px; min-width: 0; grid-template-columns: minmax(0,1fr); }
+.promo-panel > .wf-table .staff-table { min-width: 890px; }
+.promo-panel > .wf-table .staff-table :is(td, th) { padding: 13px 9px; text-align: center; font-size: 13px; }
+.promo-panel > .wf-table .staff-table td:first-child { padding-left: 16px; text-align: left; }
+.promo-panel .staff-table td { overflow-wrap: anywhere; }
+.promo-panel .staff-table td small, .promo-history small, .promo-editor > p:not(.wf-error) {
+  display: block; color: #536979; font-size: 12px; margin-top: 4px; font-weight: 500;
+}
+.promo-name { min-width: 110px; max-width: 210px; }
+.promo-name b { font-size: 14px; }
+.promo-name code { color: #59429a; font-weight: 700; }
+.promo-dates { font-variant-numeric: tabular-nums; font-size: 12px; white-space: nowrap; }
+.promo-dates span { display: block; }
+.promo-dates progress { display:block; appearance:none; width:100%; height:6px; margin-top:5px; background:#dceee3; border:0; border-radius:6px; overflow:hidden; }
+.promo-dates progress::-webkit-progress-bar { background:#dceee3; }
+.promo-dates progress::-webkit-progress-value { background:#26935b; border-radius:6px; }
+.promo-dates progress::-moz-progress-bar { background:#26935b; }
+.promo-panel > .wf-bar { margin-bottom:0; }
+.promo-mobile-label { display:none; }
+.promo-state { display:grid; justify-items:center; gap: 7px; }
+.promo-state [data-state] { color:#4d6276; background:#eef2f7; white-space:nowrap; }
+.promo-state [data-state="RUNNING"] { color:#087346; background:#dcfce7; }
+.promo-state [data-state="UPCOMING"] { color:#2055a3; background:#e4efff; }
+.promo-state :is([data-state="PAUSED"],[data-state="EXHAUSTED"]) { color:#95470c; background:#fff1d5; }
+.promo-panel .staff-table .promo-switch {
+  justify-content:flex-start; background:#94a3b8; border:0; border-radius:20px; width:36px; min-height:20px; height:20px; padding:3px;
+}
+.promo-panel .staff-table .promo-switch[aria-checked="true"] { background:#168550; }
+.promo-switch::after {
+  content:''; display:block; width:14px; height:14px; border-radius:50%; background:#fff;
+  transition:transform .18s ease; box-shadow:0 1px 3px #16412c33;
+}
+.promo-switch[aria-checked="true"]::after { transform:translateX(16px); }
+.promo-actions { gap:4px; justify-content:center; min-width:98px; }
+.promo-panel .staff-table .promo-actions button {
+  display:grid; place-items:center; padding:5px; width:30px; height:32px; min-height:32px;
+  color:#247047; background:#f2fbf5; border:1px solid #c3e6cf; border-radius:9px;
+}
+.promo-panel .staff-table .promo-actions button:nth-child(2) { color:#5748a6; border-color:#dcd6fa; background:#f6f5ff; }
+.promo-panel .staff-table .promo-actions button:last-child { color:#1b659e; border-color:#cce4f7; background:#f1f9ff; }
+.promo-panel .staff-table .promo-actions button:hover { box-shadow:0 2px 6px #11375020; border-color:currentColor; }
+.promo-empty {
+  display:grid; justify-items:center; text-align:center; gap:8px; padding:44px 18px;
+  border-radius:20px; border:1px solid #bfdfcf; background:linear-gradient(120deg,#fff,#f4fcf5);
+  color:var(--section-accent); box-shadow:0 5px 16px #19522608;
+}
+.promo-empty p { color:#52697a; font-size:14px; }
+.promo-editor h3 { font-size:15px; color:#216940; font-weight:800; margin: 6px 0 14px; }
+.promo-editor .wf-grid + h3 { margin-top:20px; border-top:1px solid #d6ebdf; padding-top:18px; }
+.promo-editor .wf-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.promo-editor input[type="checkbox"] { accent-color:#22834f; height:16px; width:16px; }
+.promo-check, .promo-targets { color:#25483a; font-size:13px; }
+.promo-targets > div { display:flex; flex-wrap:wrap; gap:8px; margin-top:6px; }
+.promo-targets label { padding:7px 10px; border-radius:12px; border:1px solid #dae7de; cursor:pointer; }
+.promo-targets label:has(:checked) { background:#e6f9ed; border-color:#85cca4; }
+.promo-history { min-width:0; }
+.promo-history .staff-table { min-width:660px; font-size:13px; }
+.promo-history .staff-table :is(th,td) { padding:10px 7px; }
+@media(max-width:720px){
+  .promo-panel > .wf-table .staff-table { min-width:0; display:block; }
+  .promo-panel > .wf-table thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  .promo-panel > .wf-table tbody { display:block; }
+  .promo-panel > .wf-table tbody tr {
+    display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:12px;
+    padding:16px; border-bottom:1px solid #bfdfcf;
+  }
+  .promo-panel > .wf-table .staff-table tbody tr td { display:block; border:none; padding:0; text-align:left; }
+  .promo-panel > .wf-table .staff-table tbody tr td:first-child { padding-inline-start:0; }
+  .promo-panel > .wf-table .staff-table tbody tr :is(td:nth-child(2),td:nth-child(4)) { text-align:right; }
+  .promo-panel > .wf-table td:is(:nth-child(5),[colspan]) { grid-column:1/-1; }
+  .promo-dates { display:flex; flex-wrap:wrap; gap:4px; align-items:center; white-space:normal; }
+  .promo-panel .promo-dates small { margin:0; flex-basis:100%; }
+  .promo-dates progress { flex:1 1 36px; min-width:30px; margin:0; }
+  .promo-state { display:flex; flex-wrap:wrap; align-items:center; }
+  .promo-actions { justify-content:flex-end; }
+  .promo-mobile-label { display:block; margin-bottom:3px; color:#60776e; font-size:11px; font-weight:700; }
+}
+@media(max-width:560px){
+  .course-admin > .wf-tabs { width:100%; }
+  .course-admin > .wf-tabs .wf-tab-track { width:100%; grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .course-admin > .wf-tabs .wf-tab-track button { min-width:0; padding-inline:2px; white-space:normal; font-size:12px; text-wrap:balance; }
+  .promo-editor .wf-grid { grid-template-columns:minmax(0,1fr); }
+}

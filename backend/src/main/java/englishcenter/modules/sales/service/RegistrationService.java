@@ -12,10 +12,14 @@ import englishcenter.common.pagination.PageQuery;
 import englishcenter.modules.courses.service.CourseService;
 import englishcenter.modules.iam.dto.AuthUserSession;
 import englishcenter.modules.iam.service.StudentLinkService;
+import englishcenter.modules.promotions.repository.PromotionRepository.Customer;
+import englishcenter.modules.promotions.repository.PromotionRepository.Product;
+import englishcenter.modules.promotions.service.PromotionPricing;
 import englishcenter.modules.sales.dto.LeadDtos.Lead;
 import englishcenter.modules.sales.dto.RegistrationDtos.*;
 import englishcenter.modules.sales.repository.RegistrationKeys;
 import englishcenter.modules.sales.repository.RegistrationRepository;
+import englishcenter.modules.training.dto.TrainingDtos.ClassFilter;
 import englishcenter.modules.training.dto.TrainingDtos.RegistrationClass;
 import englishcenter.modules.training.service.TrainingService;
 import englishcenter.security.authentication.TokenSecrets;
@@ -37,9 +41,12 @@ public class RegistrationService {
     private final StudentLinkService students;
     private final ObjectMapper json;
     private final Clock clock;
+    private final PromotionPricing pricing;
 
     public RegistrationService(RegistrationRepository registrations, RegistrationKeys keys, LeadService leads,
-            CourseService courses, TrainingService training, StudentLinkService students, ObjectMapper json, Clock clock) {
+            CourseService courses, TrainingService training, StudentLinkService students, ObjectMapper json, Clock clock,
+            PromotionPricing pricing) {
+        this.pricing = pricing;
         this.registrations = registrations;
         this.keys = keys;
         this.leads = leads;
@@ -50,13 +57,28 @@ public class RegistrationService {
         this.clock = clock;
     }
 
-    public Options options(AuthUserSession user, Kind kind, UUID courseId, UUID comboId) {
+    public Options options(AuthUserSession user, Kind kind, UUID courseId, UUID comboId,
+                           UUID leadId, UUID registrationId) {
         SalesAccess.require(user, "sales.courses.view", "sales.registrations.create");
         UUID selected = productId(kind, courseId, comboId);
         var products = courses.registrationOffers(kind == Kind.COMBO);
-        if (selected == null) return Options.of(products, null);
-        return Options.of(products, products.stream().filter(p -> selected.equals(p.id())).findFirst()
-                .orElseThrow(() -> new ApiException(NOT_FOUND, "Không tìm thấy khóa học hoặc combo đang mở.")));
+        if (selected == null) return Options.of(products, null, List.of());
+        var offer = products.stream().filter(p -> selected.equals(p.id())).findFirst()
+                .orElseThrow(() -> new ApiException(NOT_FOUND, "Không tìm thấy khóa học hoặc combo đang mở."));
+        if (leadId == null) return Options.of(products, offer, List.of());
+        SalesAccess.require(user, registrationId == null ? "sales.registrations.create" : "sales.registrations.update");
+        if (registrationId != null) active(user, registrationId, false);
+        var lead = leads.mine(user, leadId, false);
+        var account = students.resolve(lead.linkedStudentId(), lead.email(), false);
+        var filter = new ClassFilter(offer.firstCourseId(), null, null, null, null, null, true, null);
+        var eligible = pricing.choices(new Product(selected, offer.tuition(), kind == Kind.COMBO),
+                customer(lead, account.studentId()), registrationId, training.classes(user, filter));
+        return Options.of(products, offer, eligible);
+    }
+
+    private static Customer customer(Lead lead, UUID studentId) {
+        return new Customer(lead.leadId(), studentId, lead.email()==null ? "" :
+                lead.email().strip().toLowerCase(java.util.Locale.ROOT));
     }
 
     private static UUID productId(Kind kind, UUID courseId, UUID comboId) {
@@ -86,13 +108,14 @@ public class RegistrationService {
     }
 
     public Preview preview(AuthUserSession user, RegistrationRequest input) {
-        SalesAccess.require(user, "sales.registrations.create");
-        return prepare(user, input, false).view();
+        var editing = input.registrationId()!=null;
+        SalesAccess.require(user, editing ? "sales.registrations.update" : "sales.registrations.create");
+        return prepare(user, input, false, editing ? active(user,input.registrationId(),false) : null).view();
     }
 
-    private record Prepared(Preview view, Lead lead, UUID studentId, RegistrationClass classroom) {}
+    private record Prepared(Preview view, Lead lead, Customer customer, RegistrationClass classroom) {}
 
-    private Prepared prepare(AuthUserSession user, RegistrationRequest input, boolean lock) {
+    private Prepared prepare(AuthUserSession user, RegistrationRequest input, boolean lock, Registration previous) {
         UUID product = productId(input.kind(), input.courseId(), input.comboId());
         if (product == null) throw new ApiException(BAD_REQUEST, "Vui lòng chọn khóa học hoặc combo.");
         var lead = leads.mine(user, input.leadId(), lock);
@@ -115,12 +138,25 @@ public class RegistrationService {
         var warnings = score == null
                 ? List.of("Học viên chưa có điểm test đầu vào. Vui lòng cập nhật điểm test trước khi đăng ký.")
                 : List.<String>of();
+        var customer = customer(lead, account.studentId());
+        boolean unchanged = previous!=null && previous.leadId().equals(lead.leadId())
+                && previous.classId().equals(classroom.classId()) && Objects.equals(previous.comboId(),offer.comboId())
+                && previous.courseId().equals(classroom.courseId());
+        var quote = pricing.preview(new Product(product, offer.tuition(), input.kind()==Kind.COMBO), customer,
+                classroom.branchId(), classroom.classId(), input.participants(), input.voucherCode(), input.selectedPromotionId(),
+                previous==null ? null : previous.registrationId(), unchanged, previous==null ? 0 : previous.tuitionVnd(), lock);
+        if (lock && (!Objects.equals(input.expectedPromotionId(),quote.promotionId())
+                || !Objects.equals(input.expectedPromotionVersion(),quote.promotionVersion())
+                || (quote.promotionId()!=null && input.expectedFinalPrice()==null)
+                || (input.expectedFinalPrice()!=null && input.expectedFinalPrice()!=quote.finalPrice()))) {
+            throw new ApiException(CONFLICT, "Ưu đãi hoặc học phí đã thay đổi. Vui lòng xem lại trước khi chốt.");
+        }
         var view = new Preview(lead.leadId(), account.clientStudentId(), account.username(), lead.fullName(),
                 lead.email(), input.kind(), classroom.courseId(), offer.comboId(), offer.name(),
                 classroom.classId(), classroom.classCode(), classroom.schedule(), classroom.teacher(),
                 classroom.occupancy(), classroom.branch(), score, minimum, commitment, offer.version(),
-                offer.tuition(), warnings);
-        return new Prepared(view, lead, account.studentId(), classroom);
+                quote.finalPrice(), warnings, quote, unchanged);
+        return new Prepared(view, lead, customer, classroom);
     }
 
     @Transactional
@@ -157,7 +193,7 @@ public class RegistrationService {
     }
 
     private Registration save(AuthUserSession user, Registration previous, RegistrationRequest input) {
-        var prepared = prepare(user, input, true);
+        var prepared = prepare(user, input, true, previous);
         var view = prepared.view();
         if (view.entryTestScore() == null) {
             throw new ApiException(BAD_REQUEST,
@@ -173,14 +209,15 @@ public class RegistrationService {
         }
         UUID id = previous == null ? UUID.randomUUID() : previous.id();
         try {
-            if (!registrations.save(user.userId(), id, view, classroom.branchId(), prepared.studentId(),
+            if (!registrations.save(user.userId(), id, view, classroom.branchId(), prepared.customer().studentId(),
                     LocalDate.now(clock), previous == null)) {
                 throw new ApiException(CONFLICT, "Không thể đổi lớp. Vui lòng tải lại hồ sơ đăng ký.");
             }
         } catch (DuplicateKeyException ex) {
             throw new ApiException(CONFLICT, "Học viên đã có trong lớp này.");
         }
-        leads.linkStudent(prepared.lead(), prepared.studentId());
+        if (!view.priceLocked()) pricing.record(id, prepared.customer(), input.participants(), view.pricing());
+        leads.linkStudent(prepared.lead(), prepared.customer().studentId());
         return active(user, id, false);
     }
 

@@ -11,6 +11,7 @@ import englishcenter.modules.training.dto.TeacherDtos.*;
 import englishcenter.modules.training.repository.TeacherRepository;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import static org.springframework.http.HttpStatus.*;
@@ -22,6 +23,21 @@ public class TeacherService {
 
     public TeacherService(TeacherRepository teacher) {
         this.teacher = teacher;
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public ClassProgress classProgress(AuthUserSession user, UUID classId) {
+        UUID teacherId = requireTeacher(user, "teacher.classes.view");
+        if (!user.permissions().containsAll(List.of("attendance.view", "assignments.view", "grades.view"))) {
+            throw new ApiException(FORBIDDEN, "Bạn không có quyền xem dữ liệu theo dõi lớp học.");
+        }
+        verifyClassOwner(teacherId, classId);
+        var summary = teacher.classProgressSummary(classId);
+        var students = teacher.classProgressStudents(classId);
+        int studentsToWatch = (int) students.stream().filter(student ->
+                student.commitmentStatus() == ProgressCommitment.AT_RISK
+                        || student.commitmentStatus() == ProgressCommitment.LOST).count();
+        return new ClassProgress(summary, students, studentsToWatch);
     }
 
     public AttendanceSheet attendance(AuthUserSession user, UUID sessionId) {

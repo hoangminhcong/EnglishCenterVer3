@@ -1,5 +1,32 @@
 export type ActualClassStatus = 'ongoing' | 'upcoming' | 'completed' | 'open' | 'full' | 'cancelled'
 
+export type ProgressCommitment = 'VALID' | 'AT_RISK' | 'LOST' | 'UNDETERMINED'
+
+export interface TeacherClassProgress {
+  summary: {
+    classId: string
+    scheduleDays: string
+    timeSlot: string
+    completedSessions: number
+    totalSessions: number
+    assignmentCount: number
+    passingScore: number | null
+  }
+  students: {
+    enrollmentId: string
+    fullName: string
+    email: string
+    commitmentStatus: ProgressCommitment
+    passedAssignments: number
+    missingAssignments: number
+    attendedSessions: number
+    absentSessions: number
+    midScore: number | null
+    finalScore: number | null
+  }[]
+  studentsToWatch: number
+}
+
 export interface ActualTrainingClassRecord {
   id: string
   classCode: string
