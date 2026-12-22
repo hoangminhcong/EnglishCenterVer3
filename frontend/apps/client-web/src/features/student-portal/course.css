@@ -1050,7 +1050,21 @@
 .sc-service .sc-button {
   margin-top: auto;
 }
-.sc-service .sc-button:hover {
+.sc-request-note {
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: #edf6ff;
+  color: var(--ink);
+  font-size: 14px;
+}
+.sc-service .sc-button:disabled {
+  cursor: not-allowed;
+  background: #f1f5f9;
+  color: #53647a;
+  border-color: #d7e0eb;
+  box-shadow: none;
+}
+.sc-service .sc-button:not(:disabled):hover {
   background: var(--sky-action);
   border-color: var(--sky-action);
   color: white;
@@ -1263,7 +1277,7 @@ body:has(.sc-dialog[open]) {
   .student-course .sc-button.primary:not(:disabled):active { transform: scale(0.95); }
   .sc-dialog .sc-icon:not(:disabled):hover { transform: rotate(90deg); }
   .sc-service .sc-button svg { transition: translate 150ms var(--ease); }
-  .sc-service .sc-button:hover svg { translate: 2px 0; }
+  .sc-service .sc-button:not(:disabled):hover svg { translate: 2px 0; }
   :root:has(.student-course) { view-transition-name: none; }
   .sc-main { view-transition-name: student-content; }
   :root:active-view-transition .sc-main { animation: none; }

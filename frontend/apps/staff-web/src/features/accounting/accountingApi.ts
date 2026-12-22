@@ -37,6 +37,8 @@ export type Payment = {
   branchId: string
   branch: string
   sale: string
+  classCode: string
+  startDate: string
   originalVnd: number
   amountVnd: number
   refundableVnd: number
@@ -137,7 +139,7 @@ export function useAccounting<T>(key: string, month: string, fetchData: (period:
     enabled: !!session,
     retry: false,
     gcTime: 0,
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: true,
   })
 }
 
@@ -146,7 +148,7 @@ export function usePosting() {
   return useMutation({
     mutationFn: (action: () => Promise<void>) => action(),
     retry: false,
-    onSuccess: () => Promise.all(['accounting', 'sales', 'header-notifications'].map(key =>
+    onSuccess: () => Promise.all(['accounting', 'sales', 'training', 'header-notifications'].map(key =>
       cache.invalidateQueries({ queryKey: ['staff', key] }))),
   })
 }

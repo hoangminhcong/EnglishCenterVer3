@@ -48,7 +48,7 @@ function SettingsForm({ data, month, close, save }: FormProps) {
       </div>
       <p className="mt-2 text-xs text-slate-600">{courses.length
         ? 'Có thể chọn lần lượt nhiều khóa trước khi lưu. Mỗi khóa giữ đơn giá riêng.'
-        : 'Chưa có khóa học trong danh mục.'}</p>
+        : 'Chưa có khóa học đang hoạt động.'}</p>
       {courses.filter(c => prices[c.id]).map(c => (
         <div className="mt-2 flex justify-between gap-2 text-sm" key={c.id}>
           <span>{c.name}</span><strong>{money(Number(prices[c.id]))}</strong>

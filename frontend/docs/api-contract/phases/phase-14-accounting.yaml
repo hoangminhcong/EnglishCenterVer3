@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Phase 14 — Kế toán và tài chính
-  version: 1.0.0
+  version: 1.1.0
   description: >
     11 API #146–156 cho ACCOUNTANT thuộc STAFF, phạm vi ALL. Múi giờ Asia/Ho_Chi_Minh.
     Các trường tiền tính bằng VNĐ nguyên. Các lệnh ghi lương gửi cả version kỳ và settingsVersion
@@ -17,7 +17,9 @@ paths:
       operationId: accountingOverview
       summary: "#146 Tổng quan tài chính"
       description: >-
-        Thực thu theo ngày duyệt. Lợi nhuận bằng thu trừ hoàn, lương đã chi và chi vận hành. Chi chung có branchId null.
+        Thực thu theo ngày duyệt. Lợi nhuận bằng thu trừ hoàn, lương đã chi và chi vận hành. Chỉ liệt kê cơ sở đang hoạt động.
+        Chi chung và giao dịch tại cơ sở đã ngừng hoạt động được gộp ở dòng branchId null.
+        Giữ tổng thu của khóa và combo đã ngừng hoạt động trong nhóm Khoản thu khác.
       security:
         - bearerAuth: []
       x-permission: finance.dashboard.view
@@ -45,6 +47,8 @@ paths:
       summary: "#147 Lịch sử đóng tiền và hoàn tiền"
       description: >-
         Kỳ theo ngày ghi danh với phiếu đang chờ và ngày ghi sổ với chứng từ đã duyệt hoặc đã hoàn. Mã chờ là mã ghi danh. Dùng id của phiếu chờ để duyệt và enrollmentId của biên lai để hoàn.
+        Danh mục branches chỉ có cơ sở đang hoạt động. Chứng từ lịch sử giữ nguyên thông tin giao dịch.
+        Chỉ chọn biên lai APPROVED có refundableVnd dương để hoàn tiền.
       security:
         - bearerAuth: []
       x-permission: finance.payments.view
@@ -103,6 +107,11 @@ paths:
       summary: "#149 Hoàn tiền theo phiếu đã duyệt"
       description: >-
         UUID id do client sinh cho từng phiếu. Tổng hoàn không vượt tiền đã thu. Số tiền hoàn nhập dương. Ghi vào ngày hiện tại.
+        Chỉ hoàn trước ngày khai giảng của lớp gắn với ghi danh theo giờ Việt Nam.
+        Ngay lần hoàn đầu tiên, kể cả một phần, hệ thống hủy ghi danh và các yêu cầu học vụ đang chờ
+        của ghi danh đó trong cùng giao dịch. Học viên rời lớp, danh sách Giảng viên và Sale được cập nhật,
+        giữ nguyên biên lai và lịch sử hoàn. Có thể hoàn tiếp phần còn lại trước ngày khai giảng.
+        Trả 409 khi lớp đã khai giảng, đang dạy, đã kết thúc, phiếu trùng hoặc số tiền không còn đủ.
       security:
         - bearerAuth: []
       x-permission: finance.refunds.create
@@ -131,7 +140,7 @@ paths:
       operationId: accountingExpenses
       summary: "#150 Chi phí và số dư sổ quỹ"
       description: >-
-        Số dư tiền mặt và ngân hàng lũy kế đến hết tháng từ chứng từ đã ghi sổ, khởi điểm bằng 0. Danh sách chỉ gồm các khoản chi vận hành trong tháng.
+        Số dư tiền mặt và ngân hàng lũy kế đến hết tháng từ chứng từ đã ghi sổ, khởi điểm bằng 0. Danh sách chỉ gồm các khoản chi vận hành trong tháng. Chỉ trả về cơ sở đang hoạt động trong branches.
       security:
         - bearerAuth: []
       x-permission: finance.expenses.view
@@ -156,7 +165,7 @@ paths:
       operationId: accountingExpense
       summary: "#151 Lập phiếu chi"
       description: >-
-        UUID id do client sinh cho từng phiếu. Bỏ branchId hoặc gửi null nếu chi chung. Ghi vào ngày hiện tại.
+        UUID id do client sinh cho từng phiếu. Chọn cơ sở đang hoạt động. Bỏ branchId hoặc gửi null nếu chi chung. Ghi vào ngày hiện tại.
       security:
         - bearerAuth: []
       x-permission: finance.expenses.create
@@ -183,9 +192,9 @@ paths:
     get:
       tags: [Accounting]
       operationId: accountingPayroll
-      summary: "#152 Bảng lương và danh mục toàn bộ khóa học"
+      summary: "#152 Bảng lương và danh mục khóa học đang hoạt động"
       description: >-
-        Danh sách courses bao gồm cả khóa chưa mở và đã lưu trữ. Một dòng cho mỗi nhân sự. Tổng theo từng khóa dạy, số lớp Giáo vụ quản lý hoặc hoa hồng trên phiếu Sale được duyệt trong tháng.
+        Danh sách courses chỉ chứa khóa ACTIVE. Giữ các buổi đã dạy và phiếu lương cũ khi khóa ngừng hoạt động. Một dòng cho mỗi nhân sự. Tổng theo từng khóa dạy, số lớp Giáo vụ quản lý hoặc hoa hồng trên phiếu Sale được duyệt trong tháng.
       security:
         - bearerAuth: []
       x-permission: finance.payroll.view
@@ -212,7 +221,7 @@ paths:
       operationId: accountingConfigure
       summary: "#153 Cập nhật định mức và đơn giá theo khóa"
       description: >-
-        teacher là ánh xạ UUID khóa học sang đơn giá VNĐ mỗi buổi, giữ giá cũ với khóa bỏ qua. apply=true cập nhật các dòng chưa chi trong kỳ đang mở. apply=false chỉ thay định mức cho dòng mới.
+        teacher là ánh xạ UUID khóa học ACTIVE sang đơn giá VNĐ mỗi buổi, giữ giá cũ với khóa bỏ qua. apply=true cập nhật các dòng chưa chi trong kỳ đang mở. apply=false chỉ thay định mức cho dòng mới.
       security:
         - bearerAuth: []
       x-permission: finance.payroll.update
@@ -400,7 +409,7 @@ components:
         products: { type: array, items: { $ref: '#/components/schemas/ProductTotal' } }
     Payment:
       type: object
-      required: [id, enrollmentId, code, originalCode, status, studentName, phone, product, branchId, branch, sale, originalVnd, amountVnd, refundableVnd, method, reference, reason, bookedOn, version]
+      required: [id, enrollmentId, code, originalCode, status, studentName, phone, product, classCode, startDate, branchId, branch, sale, originalVnd, amountVnd, refundableVnd, method, reference, reason, bookedOn, version]
       properties:
         id: { $ref: './common-schemas.yaml#/components/schemas/Uuid' }
         enrollmentId: { $ref: './common-schemas.yaml#/components/schemas/Uuid' }
@@ -410,6 +419,8 @@ components:
         studentName: { type: string }
         phone: { type: string }
         product: { type: string }
+        classCode: { type: string }
+        startDate: { type: string, format: date, description: Ngày khai giảng lớp theo giờ Việt Nam. }
         branchId: { $ref: './common-schemas.yaml#/components/schemas/Uuid' }
         branch: { type: string }
         sale: { type: string }
@@ -425,7 +436,11 @@ components:
           format: int64
           minimum: 0
           description: Học phí sau ưu đãi với phiếu chờ hoặc đã duyệt. Với phiếu hoàn là số tiền hoàn.
-        refundableVnd: { type: integer, format: int64, minimum: 0 }
+        refundableVnd:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Số còn được hoàn cho biên lai. Bằng 0 khi lớp đã khai giảng hoặc phiếu không đủ điều kiện.
         method: { $ref: '#/components/schemas/NullableMethod' }
         reference: { type: string }
         reason: { type: string }

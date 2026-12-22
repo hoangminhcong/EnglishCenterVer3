@@ -3,7 +3,9 @@ package englishcenter.modules.training.repository;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Optional;
+import java.util.TreeSet;
 import java.util.UUID;
 
 import englishcenter.common.pagination.PageQuery;
@@ -29,6 +31,21 @@ public class PlacementRepository {
             ) learning
             """;
 
+    // Cùng tiêu chí cho Sale, xếp lớp và khả năng thao tác trên hàng đợi.
+    // Các biểu thức truyền cho formatted là tên cột hoặc tham số SQL cố định.
+    private static final String OTHER_ACTIVE = """
+            EXISTS (
+                SELECT 1 FROM enrollments other JOIN classes oc ON oc.id=other.class_id
+                LEFT JOIN leads ol ON ol.id=other.lead_id
+                LEFT JOIN student_profiles os ON os.id=other.student_id
+                WHERE other.id IS DISTINCT FROM %s AND other.registration_status='ENROLLED'
+                  AND other.academic_status='STUDYING' AND oc.status NOT IN ('completed','cancelled')
+                  AND oc.teaching_status<>'COMPLETED' AND (oc.end_date IS NULL OR oc.end_date>=:today)
+                  AND (other.student_id=%s OR other.lead_id=%s
+                       OR nullif(lower(btrim(%s)),'') IN (lower(btrim(ol.email)),lower(btrim(os.email))))
+            )
+            """;
+
     private static final String STUDENT_SELECT = """
             SELECT e.id AS enrollment_id, e.student_id,
                    COALESCE(NULLIF(sp.student_code,''), NULLIF(l.student_code,''), '') AS student_code,
@@ -50,7 +67,7 @@ public class PlacementRepository {
             LEFT JOIN leads l ON l.id=e.lead_id
             """;
 
-    private static final String QUEUE_SELECT = """
+    private static final String QUEUE_SELECT = ("""
             SELECT pq.id AS queue_id, pq.enrollment_id, pq.source_request_id AS request_id,
                    req.version AS request_version, COALESCE(pq.student_id, e.student_id) AS student_id,
                    COALESCE(NULLIF(sp.full_name,''), NULLIF(l.full_name,''), '') AS full_name,
@@ -67,7 +84,8 @@ public class PlacementRepository {
                    (:canApprove AND pq.queue_type='HOLD' AND pq.source_request_id IS NOT NULL
                     AND req.status='PENDING') AS can_approve,
                    (:canPlace AND pq.queue_type<>'HOLD'
-                    AND NOT (e.registration_status='ENROLLED' AND learning.academic_status='STUDYING')) AS can_place,
+                    AND e.registration_status='ENROLLED' AND learning.academic_status<>'STUDYING'
+                    AND NOT %s) AS can_place,
                    pq.version
             FROM placement_queue pq
             JOIN enrollments e ON e.id=pq.enrollment_id
@@ -90,7 +108,8 @@ public class PlacementRepository {
                     END AS schedule_id
             ) slot_ref
             LEFT JOIN schedule_slots ds ON ds.id=slot_ref.schedule_id
-            """;
+            """).formatted(OTHER_ACTIVE.formatted("e.id", "COALESCE(pq.student_id,e.student_id)",
+                    "e.lead_id", "COALESCE(NULLIF(sp.email,''),l.email)"));
 
     private final JdbcClient jdbc;
     private final Clock clock;
@@ -98,6 +117,38 @@ public class PlacementRepository {
     public PlacementRepository(JdbcClient jdbc, Clock clock) {
         this.jdbc = jdbc;
         this.clock = clock;
+    }
+
+    public void lockQueueLead(UUID leadId) {
+        if (leadId != null) {
+            jdbc.sql("SELECT id FROM leads WHERE id=? FOR KEY SHARE").param(leadId).query(UUID.class).single();
+        }
+    }
+
+    public void lockQueueStudent(UUID studentId) {
+        if (studentId != null) {
+            jdbc.sql("SELECT id FROM student_profiles WHERE id=? FOR NO KEY UPDATE")
+                    .param(studentId).query(UUID.class).single();
+        }
+    }
+
+    public boolean hasOtherActiveEnrollment(UUID studentId, UUID leadId, String email, UUID excluded, boolean lock) {
+        String address = email == null ? "" : email.strip().toLowerCase(Locale.ROOT);
+        if (lock) {
+            // Hai giao dịch chọn hai lớp khác nhau không cùng khóa dòng lớp. Khóa theo học viên
+            // và email cả khi chưa có tài khoản. Truy vấn lại ở lệnh sau để thấy giao dịch vừa chốt.
+            var keys = new TreeSet<String>();
+            if (studentId != null) keys.add("student:" + studentId);
+            if (leadId != null) keys.add("lead:" + leadId);
+            if (!address.isBlank()) keys.add("email:" + address);
+            for (var key : keys) {
+                jdbc.sql("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))")
+                        .param("enrollment:" + key).query((rs, row) -> true).single();
+            }
+        }
+        return jdbc.sql("SELECT " + OTHER_ACTIVE.formatted(":excluded", ":student", ":lead", ":email"))
+                .param("excluded", excluded).param("student", studentId).param("lead", leadId)
+                .param("email", address).param("today", LocalDate.now(clock)).query(Boolean.class).single();
     }
 
     public record QueueState(UUID queueId, UUID enrollmentId, UUID requestId, UUID studentId, UUID leadId,

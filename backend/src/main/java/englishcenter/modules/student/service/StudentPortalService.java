@@ -31,13 +31,17 @@ public class StudentPortalService {
         this.clock = clock;
     }
 
+    private static Enrollment currentEnrollment(List<Enrollment> history) {
+        return history.stream().filter(e -> "STUDYING".equals(e.academicStatus())).findFirst()
+                .orElseGet(() -> history.stream().filter(e -> !"TRANSFERRED".equals(e.academicStatus()))
+                        .findFirst().orElse(null));
+    }
+
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Overview overview(AuthUserSession user) {
         UUID studentId = requireStudent(user);
         var history = portal.enrollments(studentId);
-        var current = history.stream().filter(e -> "STUDYING".equals(e.academicStatus())).findFirst()
-                .orElseGet(() -> history.stream().filter(e -> !"TRANSFERRED".equals(e.academicStatus()))
-                        .findFirst().orElse(null));
+        var current = currentEnrollment(history);
         var student = portal.profile(studentId, user.userId(), current);
         var requests = portal.requests(studentId);
         LocalDate today = LocalDate.now(clock);
@@ -112,6 +116,14 @@ public class StudentPortalService {
                 || "STOPPED".equals(enrollment.academicStatus())
                 || "TRANSFERRED".equals(enrollment.academicStatus())) {
             throw new ApiException(BAD_REQUEST, "Lượt ghi danh hiện tại không thể gửi yêu cầu học vụ.");
+        }
+
+        var current = currentEnrollment(portal.enrollments(studentId));
+        if (current == null || !current.enrollmentId().equals(enrollment.id())) {
+            throw new ApiException(CONFLICT, "Lớp hiện tại đã thay đổi. Vui lòng tải lại bảng điểm.");
+        }
+        if (!portal.hasFinalGrade(enrollment.id(), enrollment.classId())) {
+            throw new ApiException(CONFLICT, "Bạn chỉ có thể gửi nguyện vọng sau khi giảng viên nhập điểm Final Test của lớp này.");
         }
 
         var type = input.requestType();

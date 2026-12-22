@@ -21,6 +21,7 @@ paths:
       operationId: getStudentPortalOverview
       summary: "#33 Lấy tổng quan Cổng Học viên (lớp, tiến độ, điểm danh, BTVN, bảng điểm, yêu cầu học vụ)"
       description: >
+        Dùng điểm FINAL chính thức trong grades của lớp và ghi danh hiện tại để mở bốn nguyện vọng.
         Quy tắc chọn khóa học: ưu tiên enrollment đang học (STUDYING) mới nhất -> nếu không có
         thì lấy khóa bảo lưu (ON_HOLD) hoặc hoàn thành (COMPLETED) cuối cùng (hasEnrollment=true);
         nếu chưa từng ghi danh hoặc trạng thái cuối là ngừng học (STOPPED) thì trả hasEnrollment=false, classInfo=null.
@@ -80,6 +81,9 @@ paths:
       operationId: createStudentAcademicRequest
       summary: "#35 Học viên gửi yêu cầu học vụ (REPEAT, HOLD, RETURN, CONTINUE) tới Giáo vụ"
       description: >
+        Cả bốn loại chỉ được gửi cho lượt ghi danh hiện tại của #33 sau khi giảng viên
+        nhập điểm FINAL chính thức đúng lớp và ghi danh. Không yêu cầu điểm đạt.
+        Trả 409 nếu thiếu điểm FINAL, gửi từ lớp cũ hoặc đã có yêu cầu cùng loại đang chờ.
         Khi requestType = HOLD, không bắt buộc desiredBranchId, desiredShift, desiredScheduleDays.
         Khi requestType = RETURN (Bảo lưu quay lại học), bắt buộc resumeMode (CONTINUE | REPEAT) cùng cơ sở/ca/lịch.
         Khi đẩy sang placement_queue ở DB, REPEAT được ánh xạ sang queue_type = RETAKE.
@@ -104,6 +108,8 @@ paths:
           $ref: './common-schemas.yaml#/components/responses/BadRequest'
         '403':
           $ref: './common-schemas.yaml#/components/responses/Forbidden'
+        '409':
+          $ref: './common-schemas.yaml#/components/responses/Conflict'
 
 components:
   securitySchemes:

@@ -39,7 +39,7 @@ public class PayrollRepository {
     }
 
     public List<Option> courses() {
-        return db.sql("SELECT id,code || ' · ' || name AS name FROM courses ORDER BY display_order,name,id")
+        return db.sql("SELECT id,code || ' · ' || name AS name FROM courses WHERE status='ACTIVE' ORDER BY display_order,name,id")
                 .query(Option.class).list();
     }
 

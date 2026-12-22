@@ -152,7 +152,7 @@ public class StudentPortalRepository {
                   AND academic_status NOT IN ('TRANSFERRED', 'STOPPED')
                 ORDER BY CASE WHEN academic_status='STUDYING' THEN 0 ELSE 1 END,
                          registered_at DESC, created_at DESC
-                LIMIT 1
+                LIMIT 1 FOR SHARE
                 """).params(studentId, classId).query(StudentEnrollmentRef.class).optional();
     }
 
@@ -202,6 +202,13 @@ public class StudentPortalRepository {
                 FROM enrollments
                 WHERE id=? AND student_id=? FOR UPDATE
                 """).params(enrollmentId, studentId).query(StudentEnrollmentRef.class).optional();
+    }
+
+    public boolean hasFinalGrade(UUID enrollmentId, UUID classId) {
+        return jdbc.sql("""
+                SELECT EXISTS (SELECT 1 FROM official_exam_grades
+                    WHERE enrollment_id=? AND class_id=? AND category='FINAL' AND total_score IS NOT NULL)
+                """).params(enrollmentId, classId).query(Boolean.class).single();
     }
 
     public boolean isActiveBranch(UUID branchId) {

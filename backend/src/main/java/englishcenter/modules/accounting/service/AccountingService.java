@@ -51,7 +51,7 @@ public class AccountingService {
 
     public Payments payments(AuthUserSession user, String month) {
         require(user, "payments.view");
-        return repo.payments(start(month));
+        return repo.payments(start(month), LocalDate.now(clock));
     }
 
     @Transactional
@@ -69,9 +69,22 @@ public class AccountingService {
     @Transactional
     public void refund(AuthUserSession user, Refund body) {
         require(user, "refunds.create");
-        if (!repo.refund(body, user.userId(), LocalDate.now(clock))) {
-            throw new ApiException(CONFLICT, "Phiếu trùng, chưa duyệt hoặc số tiền vượt quá số còn được hoàn.");
+        var today = LocalDate.now(clock);
+        var id = body.enrollmentId();
+        var receipt = repo.lockReceipt(id, today)
+                .orElseThrow(() -> new ApiException(CONFLICT, "Không tìm thấy phiếu thu đã duyệt."));
+        if (!receipt.beforeStart()) {
+            throw new ApiException(CONFLICT, "Lớp đã khai giảng. Không thể hoàn học phí.");
         }
+        // Đọc số tiền đã hoàn sau khi khóa để tính cả lần hoàn vừa được giao dịch khác ghi nhận.
+        long used = repo.refunded(id);
+        if (!receipt.enrolled() && used == 0) {
+            throw new ApiException(CONFLICT, "Ghi danh không còn hiệu lực.");
+        }
+        if (body.amountVnd() > receipt.amountVnd() - used || !repo.refund(body, user.userId(), today)) {
+            throw new ApiException(CONFLICT, "Phiếu trùng hoặc số tiền vượt quá số còn được hoàn.");
+        }
+        if (receipt.enrolled()) repo.cancelEnrollment(id);
     }
 
     public Expenses expenses(AuthUserSession user, String month) {
@@ -83,7 +96,7 @@ public class AccountingService {
     public void expense(AuthUserSession user, NewExpense body) {
         require(user, "expenses.create");
         if (!repo.expense(body, user.userId(), LocalDate.now(clock))) {
-            throw new ApiException(CONFLICT, "Phiếu đã được tạo hoặc cơ sở không tồn tại.");
+            throw new ApiException(CONFLICT, "Phiếu đã được tạo hoặc cơ sở không còn hoạt động.");
         }
     }
 }

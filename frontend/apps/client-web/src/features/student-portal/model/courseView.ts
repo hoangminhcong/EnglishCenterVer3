@@ -33,6 +33,7 @@ interface CourseView {
   grades: { name: string; values: (number | null)[] | null }[]
   assignments: CourseAssignment[]
   enrollmentId?: string
+  hasFinalGrade: boolean
 }
 
 function gradeRow(data: StudentPortalDataset, type: 'mid' | 'final') {
@@ -132,7 +133,7 @@ function liveView(data: StudentPortalDataset): CourseView | undefined {
       ['Khai giảng', formatFullDateVi(c.startDate)],
     ],
     dashboard: [
-      ['Điểm đầu vào và lộ trình', `${entry || '—'}/${goal}`, `Đầu vào ${entry || 'chưa có'}, mục tiêu ${goal}`],
+      ['Điểm đầu vào và lộ trình', `${entry ?? 0}/${goal}`, `Đầu vào ${entry || 'chưa có'}, mục tiêu ${goal}`],
       [
         'Hoàn thành bài tập',
         `${totals[1]}/${totals[0]}`,
@@ -155,6 +156,7 @@ function liveView(data: StudentPortalDataset): CourseView | undefined {
     grades,
     assignments,
     enrollmentId: data.enrollmentId ?? enrollment?.id,
+    hasFinalGrade: Boolean(data.examResults.finalTerm?.isConfirmed && data.examResults.finalTerm.totalScore != null),
   }
 }
 

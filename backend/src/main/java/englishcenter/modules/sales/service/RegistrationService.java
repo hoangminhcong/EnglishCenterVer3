@@ -21,6 +21,7 @@ import englishcenter.modules.sales.repository.RegistrationKeys;
 import englishcenter.modules.sales.repository.RegistrationRepository;
 import englishcenter.modules.training.dto.TrainingDtos.ClassFilter;
 import englishcenter.modules.training.dto.TrainingDtos.RegistrationClass;
+import englishcenter.modules.training.service.PlacementService;
 import englishcenter.modules.training.service.TrainingService;
 import englishcenter.security.authentication.TokenSecrets;
 import org.springframework.dao.DuplicateKeyException;
@@ -42,10 +43,12 @@ public class RegistrationService {
     private final ObjectMapper json;
     private final Clock clock;
     private final PromotionPricing pricing;
+    private final PlacementService placements;
 
     public RegistrationService(RegistrationRepository registrations, RegistrationKeys keys, LeadService leads,
             CourseService courses, TrainingService training, StudentLinkService students, ObjectMapper json, Clock clock,
-            PromotionPricing pricing) {
+            PromotionPricing pricing, PlacementService placements) {
+        this.placements = placements;
         this.pricing = pricing;
         this.registrations = registrations;
         this.keys = keys;
@@ -61,18 +64,23 @@ public class RegistrationService {
                            UUID leadId, UUID registrationId) {
         SalesAccess.require(user, "sales.courses.view", "sales.registrations.create");
         UUID selected = productId(kind, courseId, comboId);
+        Lead lead = null;
+        UUID studentId = null;
+        if (leadId != null) {
+            SalesAccess.require(user, registrationId == null ? "sales.registrations.create" : "sales.registrations.update");
+            if (registrationId != null) active(user, registrationId, false);
+            lead = leads.mine(user, leadId, false);
+            studentId = students.resolve(lead.linkedStudentId(), lead.email(), false).studentId();
+            placements.requireAvailable(studentId, leadId, lead.email(), registrationId, false);
+        }
         var products = courses.registrationOffers(kind == Kind.COMBO);
         if (selected == null) return Options.of(products, null, List.of());
         var offer = products.stream().filter(p -> selected.equals(p.id())).findFirst()
                 .orElseThrow(() -> new ApiException(NOT_FOUND, "Không tìm thấy khóa học hoặc combo đang mở."));
-        if (leadId == null) return Options.of(products, offer, List.of());
-        SalesAccess.require(user, registrationId == null ? "sales.registrations.create" : "sales.registrations.update");
-        if (registrationId != null) active(user, registrationId, false);
-        var lead = leads.mine(user, leadId, false);
-        var account = students.resolve(lead.linkedStudentId(), lead.email(), false);
+        if (lead == null) return Options.of(products, offer, List.of());
         var filter = new ClassFilter(offer.firstCourseId(), null, null, null, null, null, true, null);
         var eligible = pricing.choices(new Product(selected, offer.tuition(), kind == Kind.COMBO),
-                customer(lead, account.studentId()), registrationId, training.classes(user, filter));
+                customer(lead, studentId), registrationId, training.classes(user, filter));
         return Options.of(products, offer, eligible);
     }
 
@@ -131,6 +139,8 @@ public class RegistrationService {
             throw new ApiException(BAD_REQUEST, "Lớp không thuộc khóa học đã chọn hoặc khóa đầu của combo.");
         }
         var account = students.resolve(lead.linkedStudentId(), lead.email(), lock);
+        placements.requireAvailable(account.studentId(), lead.leadId(), lead.email(),
+                previous == null ? null : previous.id(), lock);
         Integer score = lead.entryTestScore();
         Integer minimum = offer.minEntryScore();
         var commitment = score == null ? Commitment.UNDETERMINED

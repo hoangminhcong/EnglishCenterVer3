@@ -34,6 +34,12 @@ public class PlacementService {
         this.clock = clock;
     }
 
+    public void requireAvailable(UUID studentId, UUID leadId, String email, UUID excluded, boolean lock) {
+        if (placements.hasOtherActiveEnrollment(studentId, leadId, email, excluded, lock)) {
+            throw new ApiException(CONFLICT, "Học viên đã được xếp lớp hoặc đang học. Chưa thể đăng ký thêm khóa học.");
+        }
+    }
+
     public StudentPage students(AuthUserSession user, StudentFilter filter, PageQuery page) {
         requireAcademic(user, "students.view");
         return placements.students(filter, page, user.permissions().contains("classes.transfer_students"));
@@ -101,6 +107,7 @@ public class PlacementService {
                     .orElseThrow(() -> new ApiException(NOT_FOUND, "Không tìm thấy hồ sơ hàng đợi xếp lớp."));
             var target = requireTargetClass(input.targetClassId(), false);
             validateQueuePlacement(queue, target);
+            requireAvailable(queue.studentId(), queue.leadId(), queue.email(), queue.enrollmentId(), false);
             return new PlacementPreview(queue.fullName(), queue.email(), target.classCode(), queue.fromClassId(),
                     target.courseName(), target.branch(), target.schedule(), target.occupancy(), target.teacher(),
                     queue.commitment(), retakeFee(queue, target), queue.version());
@@ -134,8 +141,12 @@ public class PlacementService {
         if (queue.version() != input.version()) {
             throw new ApiException(CONFLICT, "Thông tin xếp lớp đã thay đổi. Vui lòng tải lại.");
         }
+        // Cùng thứ tự với Sale. Giữ khóa cần cho khóa ngoại và cập nhật hồ sơ trước khóa ghi danh.
+        placements.lockQueueLead(queue.leadId());
         var target = requireTargetClass(input.targetClassId(), true);
         validateQueuePlacement(queue, target);
+        placements.lockQueueStudent(queue.studentId());
+        requireAvailable(queue.studentId(), queue.leadId(), queue.email(), queue.enrollmentId(), true);
 
         long feeVnd = retakeFee(queue, target);
         UUID newEnrollmentId = UUID.randomUUID();
@@ -201,7 +212,10 @@ public class PlacementService {
         if ("HOLD".equals(queue.queueType())) {
             throw new ApiException(BAD_REQUEST, "Yêu cầu bảo lưu không thể thực hiện xếp lớp trực tiếp.");
         }
-        if ("ENROLLED".equals(queue.sourceRegistrationStatus()) && "STUDYING".equals(queue.sourceAcademicStatus())) {
+        if (!"ENROLLED".equals(queue.sourceRegistrationStatus())) {
+            throw new ApiException(CONFLICT, "Ghi danh nguồn đã bị hủy.");
+        }
+        if ("STUDYING".equals(queue.sourceAcademicStatus())) {
             throw new ApiException(CONFLICT, "Học viên đang học. Chỉ có thể xếp lớp mới sau khi kết thúc khóa.");
         }
         if (target.classId().equals(queue.fromClassId()) || !target.courseId().equals(queue.targetCourseId())) {

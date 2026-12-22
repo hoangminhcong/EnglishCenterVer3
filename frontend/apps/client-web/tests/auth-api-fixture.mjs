@@ -7,11 +7,13 @@ export function authFixture() {
   let account
   let current
   let enrolled = false
+  let grades = []
   const calls = []
   const denied = () => Response.json({ code: 'UNAUTHORIZED', message: 'Sai mật khẩu' }, { status: 401 })
   return {
     calls,
     setEnrolled(value) { enrolled = value },
+    setGrades(value) { grades = value },
     signIn(id = testStudent.id) {
       current = { ...testStudent, studentId: id, userId: 'account-' + id,
         portalType: 'CLIENT', accountType: 'STUDENT', role: 'STUDENT' }
@@ -31,7 +33,7 @@ export function authFixture() {
           enrollmentId: enrolled ? 'e1' : null,
           classInfo: enrolled ? { ...course, id: 'f01', startDate: '2026-12-20', totalSessions: 10 } : null,
           enrollments: enrolled ? [{ ...course, enrollmentId: 'e1', classId: 'f01', academicStatus: 'STUDYING' }] : [],
-          sessions: [], assignments: [], grades: [], attendance: [], academicRequests: [] })
+          sessions: [], assignments: [], grades, attendance: [], academicRequests: [] })
       }
       if (path === '/api/v1/auth/logout') {
         current = null

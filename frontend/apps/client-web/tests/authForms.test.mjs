@@ -8,7 +8,7 @@ const browser = new Window({ url: 'http://localhost:5173/' })
 for (const key of [
   'window', 'document', 'localStorage', 'sessionStorage', 'navigator',
   'HTMLElement', 'HTMLInputElement', 'HTMLFormElement', 'Element', 'Node',
-  'Event', 'FormData',
+  'Event', 'FormData', 'requestAnimationFrame', 'cancelAnimationFrame',
 ]) {
   Object.defineProperty(globalThis, key, { configurable: true, value: browser[key] })
 }
@@ -20,6 +20,7 @@ const { createMemoryRouter, RouterProvider } = await import('react-router-dom')
 const { QueryClientProvider } = await import('@tanstack/react-query')
 const { queryClient } = await import('../src/services/api/queryClient.ts')
 queryClient.setDefaultOptions({ queries: { gcTime: Infinity, staleTime: 60_000, retry: false } })
+const { StudentExamResultsPage } = await import('../src/features/student-portal/pages/StudentExamResultsPage.tsx')
 const { RequireStudent } = await import('../src/app/router/RequireStudent.tsx')
 const { default: UserAccountDropdown } = await import('../src/features/auth/components/UserAccountDropdown.tsx')
 const { AuthPage } = await import('../src/features/auth/pages/AuthPage.tsx')
@@ -66,6 +67,7 @@ async function openForm(path) {
       { path: '/test-history/*', element: createElement(UserAccountDropdown) },
     ] },
     { element: createElement(RequireStudent, { course: true }), children: [
+      { path: '/student/grades', element: createElement(StudentExamResultsPage) },
       { path: '/student/*', element: createElement(UserAccountDropdown) },
     ] },
   ], { initialEntries: [path] })
@@ -221,6 +223,38 @@ test('register opens a session, login checks credentials and logout prevents res
   assert.equal(authSessionStore.getCurrentUser(), null)
   assert.ok(api.calls.includes('/api/v1/auth/logout'))
   assert.equal(api.calls.at(-1), '/api/v1/auth/refresh')
+})
+
+test('all four academic requests stay disabled until the current class has an official Final Test', async () => {
+  api.signIn()
+  api.setEnrolled(true)
+  await authService.restoreSession()
+  await openForm('/student/grades')
+  const buttons = () => Array.from(document.querySelectorAll('.sc-services button'))
+  await waitFor(() => buttons().length === 4)
+  assert.ok(buttons().every(b => b.disabled))
+  assert.match(document.getElementById('request-lock').textContent, /Final Test/)
+  await act(async () => buttons().forEach(b => b.click()))
+  assert.equal(document.querySelector('dialog'), null)
+  const grade = {
+    gradeId: 'g1', category: 'MID', totalScore: 20, listeningScore: 10, readingScore: 10,
+    partBreakdown: { p1: 1, p2: 1, p3: 1, p4: 1, p5: 1, p6: 1, p7s: 1, p7d: 1 },
+  }
+  async function showGrades(grades) {
+    api.setGrades(grades)
+    await act(async () => { await queryClient.invalidateQueries({ queryKey: ['student-portal'] }) })
+  }
+  await showGrades([grade])
+  await waitFor(() => document.querySelectorAll('.sc-grade-empty').length === 1)
+  assert.ok(buttons().every(b => b.disabled))
+  await showGrades([grade, { ...grade, gradeId: 'g2', category: 'FINAL' }])
+  await waitFor(() => buttons().length === 4 && buttons().every(b => !b.disabled))
+  assert.equal(document.getElementById('request-lock'), null)
+  await act(async () => buttons()[1].click())
+  assert.match(document.querySelector('dialog').textContent, /bảo lưu/)
+  await showGrades([])
+  await waitFor(() => !document.querySelector('dialog'))
+  assert.ok(buttons().every(b => b.disabled))
 })
 
 test('consultation, account, confirmed registration and cancellation grant distinct access', async () => {

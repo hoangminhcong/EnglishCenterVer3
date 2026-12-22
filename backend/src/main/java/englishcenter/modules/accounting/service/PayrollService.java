@@ -112,7 +112,7 @@ public class PayrollService {
         requireOpen(payroll);
         var ids = payroll.courses().stream().map(Option::id).collect(Collectors.toSet());
         if (!ids.containsAll(body.rates().teacher().keySet())) {
-            throw new ApiException(BAD_REQUEST, "Khóa học không tồn tại.");
+            throw new ApiException(BAD_REQUEST, "Khóa học không tồn tại hoặc không còn hoạt động.");
         }
         var prices = new HashMap<>(payroll.rates().teacher());
         prices.putAll(body.rates().teacher());

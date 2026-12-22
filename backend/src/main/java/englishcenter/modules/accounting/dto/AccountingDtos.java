@@ -20,7 +20,7 @@ public final class AccountingDtos {
     public record Payment(UUID id, UUID enrollmentId, String code, String originalCode, String status,
             String studentName, String phone, String product, UUID branchId, String branch, String sale,
             long originalVnd, long amountVnd, long refundableVnd, String method, String reference,
-            String reason, LocalDate bookedOn, int version) {}
+            String reason, LocalDate bookedOn, int version, String classCode, LocalDate startDate) {}
     public record Payments(List<Option> branches, List<Payment> items) {}
     public record Approval(@NotNull @Positive Integer version, @NotNull Method method,
             @Size(max=100) String reference) {}

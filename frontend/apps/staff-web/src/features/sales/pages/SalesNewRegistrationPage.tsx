@@ -44,13 +44,14 @@ function RegistrationForm({ edit, initial }: { edit: string; initial: Row }) {
     [method, setMethod] = useState(text(initial, 'paymentMethod')),
     [branch, setBranch] = useState(''),
     [schedule, setSchedule] = useState('')
+  const customer = { kind, leadId: lead, ...(edit ? { registrationId: edit } : {}) }
   const leads = useSalesLeads('MINE', q, page, step === 0),
-    products = useSalesQuery(['options', kind], () => salesApi.options({ kind }), step >= 1)
+    products = useSalesQuery(['options', customer], () => salesApi.options(customer), !!lead && step <= 1)
   const options = rows(products.data, 'products'),
     combo = kind === 'COMBO',
     productKey = combo ? 'comboId' : 'courseId',
     selected = options.find((r) => keyOf(r, productKey) === product) ?? {}
-  const selectionParams = { kind, [productKey]: product, leadId: lead, ...(edit ? {registrationId: edit} : {}) }
+  const selectionParams = { ...customer, [productKey]: product }
   const detail = useSalesQuery(['options', selectionParams],
     () => salesApi.options(selectionParams), !!product && !!lead && step === 1)
   const active = { ...selected, ...object(detail.data) },
@@ -161,7 +162,7 @@ function RegistrationForm({ edit, initial }: { edit: string; initial: Row }) {
             <div className="wf-bar staff-filter-panel">
               {search('Tìm kiếm khách hàng', q, (value) => { setQ(value); setPage(1) }, { icon: <Search size={16} aria-hidden="true" /> })}
             </div>
-            {feedback(leads)}
+            {feedback(leads, products)}
             {table(
               [{ label: 'Họ tên', tone: 'emphasis' }, 'Số điện thoại', 'Email'],
               rows(leads.data).map((r) => {
@@ -428,7 +429,8 @@ function RegistrationForm({ edit, initial }: { edit: string; initial: Row }) {
         {step < 3 ? (
           <button
             className="primary staff-action-shine"
-            disabled={(step > 0 && !validSelection) || !(step === 0 ? lead : step === 1 ? first && detail.isSuccess && (!classLocked || first === initial.courseId)
+            disabled={(step > 0 && !validSelection) || !(step === 0 ? lead && products.isSuccess && !products.isFetching
+              : step === 1 ? first && products.isSuccess && detail.isSuccess && !detail.isFetching && (!classLocked || first === initial.courseId)
               : (classLocked || classes.isSuccess) && availableClasses.some(row => row.classId === selectedClass))}
             onClick={() => {
               setStep(step + 1)

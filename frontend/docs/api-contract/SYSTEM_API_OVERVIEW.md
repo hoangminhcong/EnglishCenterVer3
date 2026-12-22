@@ -151,7 +151,7 @@ flowchart LR
 | :---: | :--- | :--- | :--- | :--- |
 | 33 | `GET /students/me/portal-overview` | **Học viên** (`CLIENT`) | Chính Học viên (tổng hợp dữ liệu từ **Giáo vụ**, **Giảng viên**, **Admin**) | Lấy dữ liệu cổng học viên (`hasEnrollment`, lớp hiện tại, tiến độ, điểm danh, bài tập, bảng điểm, yêu cầu học vụ). **Quy tắc chọn khóa:** ưu tiên khóa đang học (`active`) mới nhất → nếu không có thì lấy khóa bảo lưu (`hold`) hoặc hoàn thành (`completed`) cuối cùng (`hasEnrollment = true`); nếu chưa từng ghi danh hoặc đã ngừng học (`stopped`/`dropped`) thì trả `hasEnrollment = false`, `classInfo = null` (không hiển thị khóa học & chặn vào `/student/*`). |
 | 34 | `POST /assignments/:id/submissions` | **Học viên** (`CLIENT`, đã ghi danh) | **Giảng viên** (bài nộp chờ đánh giá) | Nộp mới hoặc sửa bài tập về nhà (link bài làm & ghi chú) hoặc điền điểm luyện tập LC/RC trên `StudentAssignmentsPage`. |
-| 35 | `POST /support-requests` | **Học viên** (`CLIENT`, đã ghi danh) | **Giáo vụ** (tạo yêu cầu học vụ) | Gửi yêu cầu học vụ từ `StudentExamResultsPage` gồm 4 loại: Học lại (`REPEAT`), Bảo lưu (`HOLD`), Bảo lưu quay lại học (`RETURN`), Học tiếp (`CONTINUE`) kèm cơ sở, ca học (`18h`/`20h`) và lịch học (`2-4-6`/`3-5-7`). |
+| 35 | `POST /support-requests` | **Học viên** (`CLIENT`, đã ghi danh) | **Giáo vụ** (tạo yêu cầu học vụ) | Chỉ mở khi có điểm Final Test chính thức của đúng lớp và lượt ghi danh hiện tại ở #33. API trả 409 nếu chưa có điểm hoặc gửi từ lớp cũ. Bốn loại gồm Học lại (`REPEAT`), Bảo lưu (`HOLD`), Bảo lưu quay lại học (`RETURN`), Học tiếp (`CONTINUE`) kèm cơ sở, ca học (`18h`/`20h`) và lịch học (`2-4-6`/`3-5-7`). |
 
 #### 3.2. Học từ vựng cá nhân — Vườn Từ (`14 APIs`)
 
@@ -281,7 +281,7 @@ Xem [schema CourseDetails và ví dụ cập nhật ở Phase 04](phases/phase-0
 | 98 | `POST /staff/sales/leads` | **Sale** (`sales.leads.create`) | Hệ thống CRM (tạo khách hàng mới) | Tạo hồ sơ khách hàng mới thủ công từ nút "+ Thêm khách hàng". |
 | 99 | `PATCH /staff/sales/leads/:id` | **Sale** (`sales.leads.update`, `OWN`) | Hồ sơ khách hàng | Cập nhật thông tin liên hệ và nhu cầu học của khách hàng (có khóa lạc quan `version`). |
 | 100 | `POST /staff/sales/leads/:id/claim` | **Sale** (`sales.leads.update`) | Khách hàng từ website (`WEB_UNASSIGNED` → `MINE`) | Nút “Tư vấn” nhận khách từ website và mở hồ sơ để Sale kiểm tra hoặc nhập email như khi thêm khách thủ công. |
-| 101 | `GET /registration-options` | **Sale** (`sales.courses.view`, tạo hoặc sửa ghi danh, OWN khi xét ưu đãi) | Chọn khóa học và ưu đãi ở bước 2 | Theo `kind=SINGLE\|COMBO` và `courseId`/`comboId`. Gửi thêm `leadId` và `registrationId` khi sửa để lấy `promotions` kèm học phí dự kiến, số người tối thiểu và danh sách lớp phù hợp. |
+| 101 | `GET /registration-options` | **Sale** (`sales.courses.view`, tạo hoặc sửa ghi danh, OWN khi xét ưu đãi) | Kiểm tra học viên ở bước 1 và lấy ưu đãi ở bước 2 | Gửi `leadId` ngay khi chọn học viên. Theo `kind=SINGLE\|COMBO` và `courseId`/`comboId`. Gửi thêm `registrationId` khi sửa để lấy `promotions` kèm học phí dự kiến, số người tối thiểu và danh sách lớp phù hợp. |
 | 102 | `GET /staff/sales/registrations` | **Sale** (`sales.registrations.view`, `OWN`) | Danh sách hồ sơ đăng ký (`SalesRegistrationsListPage`) | Xem danh sách hồ sơ đăng ký khóa học do mình lập (lọc theo `month`, `year`). |
 | 103 | `GET /staff/sales/registrations/:id` | **Sale** (`sales.registrations.view`, `OWN`) | Chi tiết 1 hồ sơ đăng ký | Tải chi tiết hồ sơ đăng ký khi bấm nút "Sửa" (`?edit=:id`). Giữ lớp hiện tại khi `canChangeClass=false`. |
 | 104 | `POST /staff/sales/registrations/preview` | Sale (`sales.registrations.create` hoặc `sales.registrations.update` khi sửa, OWN) | Đăng ký | Xem cam kết, liên kết học viên theo email, `pricing`, `priceLocked` theo lớp, mã và số người đăng ký. |
@@ -331,6 +331,8 @@ Xem [schema CourseDetails và ví dụ cập nhật ở Phase 04](phases/phase-0
 | Ngừng học (`STOPPED`) | Ghi danh đã ngừng học. | Không. |
 
 API #114 tính trạng thái từ từng lượt ghi danh `ENROLLED` trước khi lọc và phân trang. Ghi danh `STUDYING` trong DB tự hiển thị **Đã xếp** trước ngày khai giảng. Khi chưa có ngày kết thúc, học viên tiếp tục ở trạng thái **Đang học** cho tới khi khóa hoàn thành hoặc trạng thái ghi danh thay đổi. Bộ lọc **Tất cả** không gồm khóa đã hoàn thành, đã qua ngày kết thúc hoặc ghi danh đã chuyển lớp.
+
+Mỗi học viên chỉ được giữ một lớp, kể cả lớp chưa khai giảng hoặc chưa duyệt thu. Sale không thể đăng ký thêm khóa lẻ hay combo dù khác lớp hoặc cơ sở. Các API #101, #104–106 và #118–119 kiểm tra lại ghi danh theo học viên, khách hàng và email. Khi sửa hoặc xếp lại, chỉ loại trừ chính ghi danh đang xử lý. Hủy, hoàn tiền, bảo lưu đã duyệt hoặc kết thúc khóa sẽ giải phóng giới hạn này. Việc có điểm Final Test chỉ mở nguyện vọng, không tự kết thúc lớp.
 
 Từ 00:00 ngày khai giảng (`Asia/Ho_Chi_Minh`), #118 và #120 từ chối xếp lại lớp với HTTP 409, kể cả khi đã xem trước hôm trước. Hàng đợi #115 cũng khóa `canPlace` khi học viên đang học ở lớp nguồn. Sale dùng `canChangeClass` từ hồ sơ đăng ký để khóa lựa chọn lớp, backend kiểm tra lại khi lưu qua #106.
 
@@ -394,17 +396,18 @@ Với khóa lẻ (`kind = SINGLE`), cột **Hình thức đăng ký** hiển th�
 | 146 | `GET /staff/accounting/overview` | **Kế toán** (`finance.dashboard.view`) | Tổng quan tài chính |
 | 147 | `GET /staff/accounting/payments` | **Kế toán** (`finance.payments.view`) | Lịch sử đóng tiền và hoàn tiền |
 | 148 | `POST /staff/accounting/payments/{id}/approve` | **Kế toán** (`finance.payments.update`) | Duyệt thu đủ học phí |
-| 149 | `POST /staff/accounting/refunds` | **Kế toán** (`finance.refunds.create`) | Hoàn tiền theo phiếu đã duyệt |
+| 149 | `POST /staff/accounting/refunds` | **Kế toán** (`finance.refunds.create`) | Hoàn học phí trước ngày khai giảng và hủy ghi danh |
 | 150 | `GET /staff/accounting/expenses` | **Kế toán** (`finance.expenses.view`) | Chi phí và số dư sổ quỹ |
 | 151 | `POST /staff/accounting/expenses` | **Kế toán** (`finance.expenses.create`) | Lập phiếu chi |
-| 152 | `GET /staff/accounting/payroll/{month}` | **Kế toán** (`finance.payroll.view`) | Bảng lương và danh mục toàn bộ khóa học |
+| 152 | `GET /staff/accounting/payroll/{month}` | **Kế toán** (`finance.payroll.view`) | Bảng lương và danh mục khóa học đang hoạt động |
 | 153 | `PUT /staff/accounting/payroll/{month}/rates` | **Kế toán** (`finance.payroll.update`) | Cập nhật định mức và đơn giá theo khóa |
 | 154 | `PUT /staff/accounting/payroll/{month}/employees/{id}` | **Kế toán** (`finance.payroll.update`) | Điều chỉnh lương cá nhân |
 | 155 | `POST /staff/accounting/payroll/{month}/employees/{id}/pay` | **Kế toán** (`finance.payroll.pay`) | Xác nhận đã chuyển lương |
 | 156 | `PUT /staff/accounting/payroll/{month}/lock` | **Kế toán** (`finance.payroll.lock`) | Khóa hoặc mở lại kỳ lương |
 
-- Ghi danh có phí tạo một khoản chờ theo ngày đăng ký. Kế toán duyệt đủ theo số tiền sau ưu đãi trong ghi danh. Hoàn từng phần hoặc toàn bộ theo biên lai. Chứng từ ghi sổ theo ngày thực hiện tại Việt Nam. Báo cáo Admin #92–93 vẫn là doanh thu ghi danh.
+- Ghi danh có phí tạo một khoản chờ theo ngày đăng ký. Kế toán duyệt đủ theo số tiền sau ưu đãi trong ghi danh. Chỉ hoàn một phần hoặc toàn bộ trước ngày khai giảng theo giờ Việt Nam. Lần hoàn đầu hủy đúng ghi danh, giải phóng chỗ và loại khỏi lớp của Học viên, danh sách Giảng viên và danh sách đăng ký của Sale. Nếu còn tiền, có thể hoàn tiếp đến trước ngày khai giảng. Chứng từ ghi sổ theo ngày thực hiện tại Việt Nam. Báo cáo Admin #92–93 vẫn là doanh thu ghi danh.
 - Giảng viên nhận tổng số buổi từng khóa nhân đơn giá tương ứng và phụ cấp. Mỗi buổi không hủy đến ngày hiện tại được tính một lần nếu hoàn thành hoặc có điểm danh của giảng viên. Giáo vụ nhận lương cứng và phụ cấp theo lớp đã duyệt do mình tạo trong thời gian lớp hoạt động. Sale nhận lương cứng và phần trăm trên tổng phiếu đã duyệt trong tháng, hoàn tiền được báo cáo riêng.
+- Kế toán chỉ chọn cơ sở và khóa học đang hoạt động. Vẫn giữ chứng từ, tổng thu chi và công dạy đã phát sinh.
 - Đơn giá bắt đầu từ 0, phải nhập giá dương trước khi chi buổi dạy. Tiền lương hạch toán ngân hàng theo ngày xác nhận đã chuyển. Sổ quỹ tính từ các giao dịch đã ghi nhận, số dư ban đầu bằng 0.
 
 ## 4. TÓM TẮT SỐ LƯỢNG API & ĐIỂM CẦN LƯU Ý KHI TÍCH HỢP BACKEND

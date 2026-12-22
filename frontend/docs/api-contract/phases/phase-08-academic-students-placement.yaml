@@ -204,7 +204,7 @@ paths:
         Truyền đúng một trong hai trường queueId hoặc enrollmentId cùng targetClassId.
         Với enrollmentId, chỉ cho xếp lại khi lớp hiện tại chưa khai giảng và ghi danh
         ở trạng thái ASSIGNED. Với queueId, không xếp sang lớp mới khi hồ sơ nguồn
-        đang học. Vi phạm trả 409. Học lại khi mất cam kết được tính phí theo lớp đích.
+        đang học, đã hủy, hoặc đã có lớp khác đang giữ chỗ hoặc đang học. Vi phạm trả 409. Học lại khi mất cam kết được tính phí theo lớp đích.
       security:
         - bearerAuth: []
       x-permission: "class-placement.assign|classes.transfer_students"
@@ -231,7 +231,9 @@ paths:
     post:
       tags: [AcademicPlacement]
       operationId: confirmPlacementFromQueue
-      description: Trả 409 nếu học viên vẫn đang học ở lớp nguồn.
+      description: >
+        Kiểm tra lại khi lưu. Trả 409 nếu ghi danh nguồn đã hủy, học viên vẫn đang học
+        ở lớp nguồn hoặc đã có ghi danh khác đang giữ chỗ hoặc đang học.
       summary: "#119 Xác nhận xếp lớp từ hàng đợi (Idempotency-Key), tạo enrollment mới & cập nhật sĩ số"
       security:
         - bearerAuth: []
@@ -427,7 +429,9 @@ components:
           type: boolean
         canPlace:
           type: boolean
-          description: Cần quyền class-placement.assign, yêu cầu khác HOLD và ghi danh nguồn không đang học.
+          description: >
+            Cần quyền class-placement.assign, yêu cầu khác HOLD và ghi danh nguồn còn hiệu lực,
+            chưa bắt đầu hoặc đã ngừng học ở lớp nguồn. Không được có lớp khác đang giữ chỗ hoặc đang học.
         version:
           $ref: './common-schemas.yaml#/components/schemas/OptimisticVersion'
 

@@ -225,9 +225,11 @@ paths:
     get:
       tags: [SalesRegistrations]
       operationId: listRegistrationOptions
-      summary: "#101 Lấy khóa lẻ, combo và ưu đãi phù hợp ở bước 2"
+      summary: "#101 Kiểm tra khả năng ghi danh và lấy khóa lẻ, combo, ưu đãi phù hợp"
       description: >
-        Khi có leadId và sản phẩm, kiểm tra quyền ghi danh và khách hàng do Sale phụ trách.
+        Khi có leadId, kiểm tra quyền và khách hàng do Sale phụ trách ngay từ bước chọn học viên.
+        Trả 409 nếu đã xếp lớp hoặc đang học, kể cả chưa duyệt học phí. Khi sửa chỉ loại trừ
+        đúng registrationId thuộc phạm vi Sale. Khi chọn sản phẩm, xét thêm ưu đãi.
         Chỉ trả chương trình đang chạy, còn suất, đúng sản phẩm, học phí, đối tượng và có lớp còn chỗ
         tại cơ sở, ngày khai giảng phù hợp. Không trả mã voucher. Nhóm do Sale xác nhận từng đơn.
       security:
@@ -251,7 +253,7 @@ paths:
             $ref: './common-schemas.yaml#/components/schemas/Uuid'
         - name: leadId
           in: query
-          description: Khách hàng thuộc phạm vi OWN để xét ưu đãi.
+          description: Khách hàng thuộc phạm vi OWN để kiểm tra ghi danh và xét ưu đãi.
           schema: { type: string, format: uuid }
         - name: registrationId
           in: query
@@ -262,6 +264,8 @@ paths:
           $ref: './common-schemas.yaml#/components/responses/Forbidden'
         '404':
           $ref: './common-schemas.yaml#/components/responses/NotFound'
+        '409':
+          $ref: './common-schemas.yaml#/components/responses/Conflict'
         '200':
           description: Danh sách sản phẩm đăng ký kèm chi tiết sản phẩm đang chọn.
           content:
@@ -274,6 +278,7 @@ paths:
       tags: [SalesRegistrations]
       operationId: listSalesRegistrations
       summary: "#102 Xem danh sách hồ sơ đăng ký do Sale lập (lọc theo tháng/năm)"
+      description: Chỉ trả ghi danh ENROLLED. Khi Kế toán hoàn học phí ở API 149, ghi danh bị hủy và rời danh sách.
       security:
         - bearerAuth: []
       x-permission: sales.registrations.view
@@ -314,6 +319,9 @@ paths:
       operationId: createSalesRegistration
       summary: "#105 Xác nhận lập hồ sơ đăng ký khóa lẻ hoặc combo (hỗ trợ Idempotency-Key)"
       description: >
+        Một học viên chỉ được giữ một lớp tại một thời điểm. Khóa theo học viên, khách hàng và
+        email chuẩn hóa khi lưu. Trả 409 nếu đã xếp lớp hoặc vẫn đang học, kể cả khác khóa,
+        combo hoặc cơ sở. Không loại trừ registrationId trong yêu cầu tạo mới.
         Học phí dương sau ưu đãi sẽ vào hàng chờ Kế toán #147. Chỉ phiếu đã duyệt #148 mới tính vào thực thu.
         Kiểm tra lại clientStudentId khi xác nhận. Nếu đã có tài khoản, ghi danh xuất hiện trong Khóa học của tôi qua API #33. Nếu chưa có, giữ ghi danh chưa liên kết cho đến khi học viên đăng ký đúng email và kích hoạt qua API #138. Giữ nguyên liên kết đã có.
         Gửi lại điều kiện và giá dự kiến từ #104. Backend tự tính, khóa suất và ghi lịch sử trong cùng giao dịch.
@@ -349,6 +357,7 @@ paths:
       summary: "#104 Xem trước tổng hợp đăng ký: cam kết đầu ra, học phí và liên kết tài khoản HV"
       description: >
         Hồ sơ chưa liên kết cần có email. Chỉ đối chiếu tài khoản học viên CLIENT đang hoạt động theo email, bỏ qua chữ hoa và khoảng trắng hai đầu. Nếu chưa khớp, clientStudentId để trống. Không ghép theo họ tên hoặc số điện thoại.
+        Trả 409 nếu học viên đã có lớp khác đang giữ chỗ hoặc đang học như ở #101.
         Không giữ suất khi xem trước. Chỉ xét chương trình được chọn nếu có selectedPromotionId.
         Voucher cần đúng mã. Nếu không có mã và không chọn tay, xét AUTO cá nhân theo ưu tiên rồi số tiền giảm.
         Ưu đãi nhóm cần chọn tay hoặc nhập mã nhóm, kèm số người thực tế. Mỗi ghi danh dùng một suất.
@@ -372,12 +381,15 @@ paths:
                 $ref: '#/components/schemas/RegistrationPreviewDto'
         '400':
           $ref: './common-schemas.yaml#/components/responses/BadRequest'
+        '409':
+          $ref: './common-schemas.yaml#/components/responses/Conflict'
 
   /staff/sales/registrations/{id}:
     get:
       tags: [SalesRegistrations]
       operationId: getSalesRegistrationDetail
       summary: "#103 Tải chi tiết 1 hồ sơ đăng ký để chỉnh sửa"
+      description: Trả 404 cho ghi danh đã hủy, bao gồm ghi danh được Kế toán hoàn tiền.
       security:
         - bearerAuth: []
       x-permission: sales.registrations.view
@@ -405,7 +417,8 @@ paths:
         Trả 409 khi phiếu đã duyệt, kể cả đã hoàn tiền.
         Khi đổi classId, chỉ chấp nhận hồ sơ còn được đổi lớp và chưa phát sinh điểm.
         Từ ngày khai giảng của lớp hiện tại theo giờ Việt Nam, trả 409 nếu classId thay đổi.
-        Giữ nguyên classId khi sửa thông tin khác.
+        Giữ nguyên classId khi sửa thông tin khác. Trả 409 nếu học viên có lớp khác đang
+        giữ chỗ hoặc đang học. Chỉ loại trừ ghi danh có id trên đường dẫn.
         Giữ học phí của cùng khách hàng, lớp và gói. Nếu đã dùng ưu đãi, phải hủy và tạo lại
         khi thay đổi một trong ba thông tin này. Dùng các trường expected từ #104 để xác nhận giá.
       security:

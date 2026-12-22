@@ -103,7 +103,7 @@ class PlacementPostgresTests {
                 }
                 var registrations = new RegistrationRepository(db, now);
                 assertThat(registrations.find(id, id, false).orElseThrow().canChangeClass()).isFalse();
-                var sales = new RegistrationService(registrations, null, null, null, null, null, null, now, null);
+                var sales = new RegistrationService(registrations, null, null, null, null, null, null, now, null, service);
                 var owner = new AuthUserSession(id, null, id, "", "", "", "", "STAFF", "STAFF", "SALES",
                         "OWN", null, List.of("sales.registrations.update"), "", false);
                 var change = new RegistrationRequest(id, Kind.SINGLE, id, null, destination, null, 1, 1,
@@ -112,6 +112,17 @@ class PlacementPostgresTests {
                         .isInstanceOf(ApiException.class).hasMessageContaining("khai giảng");
             }
             assertThat(repository.transferEnrollment(id, destination, id)).isTrue();
+            db.sql("UPDATE enrollments SET academic_status='COMPLETED', class_id=? WHERE id=?").params(id, id).update();
+            db.sql("""
+                    INSERT INTO enrollments(id, class_id, lead_id, academic_status, registration_status)
+                    VALUES (?, ?, ?, 'STUDYING', 'ENROLLED')
+                    """).params(UUID.randomUUID(), destination, id).update();
+            var placement = new PlacementService(repository, null, null, before);
+            assertThat(repository.findQueueItem(id, false, true).orElseThrow().canPlace()).isFalse();
+            assertThatThrownBy(() -> placement.preview(user, new PlacementPreviewRequest(id, null, destination)))
+                    .isInstanceOf(ApiException.class).hasMessageContaining("đã được xếp lớp");
+            assertThatThrownBy(() -> placement.confirmPlacement(user, new PlacementConfirmRequest(id, destination, 1), null))
+                    .isInstanceOf(ApiException.class).hasMessageContaining("đã được xếp lớp");
         }
     }
 

@@ -41,7 +41,7 @@ export function ExpensesPage({ month, current, picker }: PeriodProps) {
     {data && table(['Mã phiếu', 'Danh mục', 'Nội dung chi', 'Cơ sở', 'Nguồn quỹ', 'Số tiền', 'Ngày chi'],
       list.map(item => ({
         key: item.id,
-        cells: [item.code, categories[item.category], item.description, item.branchId ? locations.get(item.branchId) : 'Chi chung',
+        cells: [item.code, categories[item.category], item.description, item.branchId ? locations.get(item.branchId) ?? 'Cơ sở đã ngừng hoạt động' : 'Chi chung',
           funds[item.method], <strong className="text-rose-700" key="amount">{money(-item.amountVnd)}</strong>, dateLabel(item.bookedOn)],
       })))}
     {id && dialog('Tạo phiếu chi vận hành', close, <form className="finance-form" onSubmit={event => {

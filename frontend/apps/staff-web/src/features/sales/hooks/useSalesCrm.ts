@@ -10,6 +10,7 @@ export function useSalesQuery<T>(key: readonly unknown[], fetchData: () => Promi
     enabled: enabled && !!session,
     retry: false,
     staleTime: 0,
+    refetchOnWindowFocus: ['registrations', 'registration', 'options'].includes(String(key[0])),
     gcTime: key[0] === 'registration' || key[0] === 'preview' ? 0 : undefined,
   })
 }

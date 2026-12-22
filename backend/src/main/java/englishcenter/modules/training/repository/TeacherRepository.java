@@ -137,6 +137,7 @@ public class TeacherRepository {
                        e.combo_id, e.commitment_status AS commitment
                 FROM enrollments e
                 WHERE e.id=? AND e.class_id=? AND e.registration_status='ENROLLED' AND e.academic_status<>'TRANSFERRED'
+                FOR SHARE OF e
                 """).params(enrollmentId, classId).query(EnrollmentRef.class).optional();
     }
 
@@ -176,7 +177,9 @@ public class TeacherRepository {
     public List<ClassAssignment> assignments(UUID classId) {
         return jdbc.sql("""
                 SELECT a.id AS assignment_id, a.class_id, a.assignment_number, a.rich_content,
-                       (SELECT count(*)::int FROM assignment_submissions s WHERE s.assignment_id=a.id) AS assigned_count,
+                       (SELECT count(*)::int FROM assignment_submissions s JOIN enrollments e ON e.id=s.enrollment_id
+                        WHERE s.assignment_id=a.id AND e.class_id=a.class_id
+                          AND e.registration_status='ENROLLED' AND e.academic_status<>'TRANSFERRED') AS assigned_count,
                        a.version
                 FROM class_assignments a
                 WHERE a.class_id=?
@@ -266,7 +269,9 @@ public class TeacherRepository {
     public Optional<ClassAssignment> findAssignment(UUID assignmentId) {
         return jdbc.sql("""
                 SELECT a.id AS assignment_id, a.class_id, a.assignment_number, a.rich_content,
-                       (SELECT count(*)::int FROM assignment_submissions s WHERE s.assignment_id=a.id) AS assigned_count,
+                       (SELECT count(*)::int FROM assignment_submissions s JOIN enrollments e ON e.id=s.enrollment_id
+                        WHERE s.assignment_id=a.id AND e.class_id=a.class_id
+                          AND e.registration_status='ENROLLED' AND e.academic_status<>'TRANSFERRED') AS assigned_count,
                        a.version
                 FROM class_assignments a WHERE a.id=?
                 """).param(assignmentId).query(ClassAssignment.class).optional();
@@ -386,8 +391,10 @@ public class TeacherRepository {
                 SELECT g.id AS grade_id, g.class_id, c.teacher_id, g.enrollment_id, g.category,
                        g.p1, g.p2, g.p3, g.p4, g.p5, g.p6, g.p7s, g.p7d, g.total_score, g.version
                 FROM official_exam_grades g JOIN classes c ON c.id=g.class_id
+                JOIN enrollments e ON e.id=g.enrollment_id AND e.class_id=g.class_id
                 WHERE g.id=? AND c.approval_status='APPROVED' AND c.status<>'cancelled'
-                FOR UPDATE OF g
+                  AND e.registration_status='ENROLLED' AND e.academic_status<>'TRANSFERRED'
+                FOR UPDATE OF g FOR SHARE OF e
                 """).param(gradeId).query(GradeState.class).optional();
     }
 

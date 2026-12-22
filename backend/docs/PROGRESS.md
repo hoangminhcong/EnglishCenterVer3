@@ -237,7 +237,7 @@
 
 - Đã thêm vai trò STAFF `ACCOUNTANT` với phạm vi `ALL` và 10 quyền độc lập. Admin cấp tài khoản từ trang Quản lý tài khoản. Đã nối 11/11 API [#146–156](../../frontend/docs/api-contract/phases/phase-14-accounting.yaml), cập nhật schema chung, Phase 02, Phase 06 và [tổng quan hệ thống](../../frontend/docs/api-contract/SYSTEM_API_OVERVIEW.md).
 - `staff-web` có tổng quan thu chi và xuất bảng tính Excel XML, lịch sử đóng tiền, duyệt thu đủ, biên lai, hoàn tiền, chi vận hành, quỹ tiền mặt và ngân hàng. Sale có thể khai báo hình thức thu khi ghi danh và xem trạng thái đối soát. Ghi danh có phí chưa duyệt là khoản chờ. Không chuyển lịch sử ghi danh thành doanh thu đã duyệt.
-- Bảng lương lấy tất cả khóa học cho dropdown và lưu giá mỗi buổi theo UUID khóa. Số buổi căn cứ buổi hoàn thành hoặc có điểm danh, Giáo vụ theo lớp đã duyệt do mình tạo, Sale theo phiếu thu đã duyệt. Hỗ trợ điều chỉnh từng người, in phiếu, ghi nhận lương đã chuyển khoản, khóa và mở lại kỳ. Không có tích hợp chuyển tiền ngân hàng. Chỉ số doanh thu ghi danh của Admin được giữ riêng.
+- Bảng lương lấy các khóa học đang hoạt động cho dropdown và lưu giá mỗi buổi theo UUID khóa. Số buổi căn cứ buổi hoàn thành hoặc có điểm danh, Giáo vụ theo lớp đã duyệt do mình tạo, Sale theo phiếu thu đã duyệt. Hỗ trợ điều chỉnh từng người, in phiếu, ghi nhận lương đã chuyển khoản, khóa và mở lại kỳ. Không có tích hợp chuyển tiền ngân hàng. Chỉ số doanh thu ghi danh của Admin được giữ riêng.
 - Kiểm thử Kế toán dùng `ACCOUNTING_TEST_DB_URL` và kiểm thử đào tạo dùng `TRAINING_TEST_DB_URL` trỏ đến DB tạm có tên kết thúc bằng `_test`, đã migrate và seed core.
 - Trên DB tạm đã thử lưu hai đơn giá cùng lúc, đối chiếu tổng lương, duyệt phiếu và kiểm tra thực thu, quỹ ngân hàng và hoa hồng. Chưa kiểm tra bản in và mở file xuất bằng Excel.
 
@@ -248,3 +248,19 @@
 - Java 25 `mvn25.ps1 -o clean verify` qua 65/65 bài, không bỏ qua bài nào. Frontend build, typecheck, lint và 57/57 bài kiểm thử đều qua (client-web 32, staff-web 25). Đã đọc 15 YAML, 156 operationId, 865 tham chiếu hợp lệ và đối chiếu 11 phương thức cùng đường dẫn Kế toán với controller.
 - Trên trình duyệt với dữ liệu giả lập, Giảng viên chuyển được giữa hai lớp, Kế toán xem được bốn màn hình và đơn giá riêng theo từng khóa, Admin tạo được ưu đãi tự động. API công khai trả đúng giá giảm 10% cho cả bốn khóa thử nghiệm.
 - Đã sao lưu DB local theo phê duyệt, kiểm tra bản sao, chuyển lịch sử Kế toán sang 016, áp dụng 015 Ưu đãi và validate đủ 16 migration. Số tài khoản, ghi danh, phiếu thu, phiếu hoàn, phiếu chi và kỳ lương không đổi. Đã kiểm tra kết nối qua cả hai portal. Không ghi nghiệp vụ thử vào DB thật khi hợp nhất.
+
+## Phase 14 · Hoàn học phí và danh mục đang hoạt động
+
+- API #147 trả mã lớp, ngày khai giảng và số có thể hoàn. API #149 kiểm tra lại ngày theo giờ Việt Nam và trạng thái dạy khi đã khóa ghi danh, biên lai và lớp. Từ ngày khai giảng, hoặc khi lớp đang dạy hay đã kết thúc, yêu cầu hoàn trả 409.
+- Hoàn lần đầu kể cả một phần sẽ hủy đúng ghi danh, đóng các yêu cầu học vụ và lượt chờ xếp lớp liên quan, giữ chứng từ và lịch sử học tập. Học viên rời lớp, Giảng viên không còn thấy học viên trong danh sách và số bài đã giao, Sale không còn thấy hồ sơ đăng ký. Có thể hoàn phần còn lại trước ngày khai giảng. Tài khoản và các lớp khác vẫn được giữ.
+- Chỉ trả danh mục cơ sở đang hoạt động và khóa ACTIVE để chọn. Kiểm tra lại cơ sở khi tạo phiếu chi và khóa khi lưu đơn giá. Giữ tổng giao dịch cũ, công đã dạy và lịch sử thu chi. Đã cập nhật tổng quan API và YAML Phase 06, 14.
+- Java 25 `mvn25.ps1 -o clean verify` qua 66/66 bài gồm 5 bài PostgreSQL Kế toán. Frontend build, typecheck, lint và 57/57 bài đều qua. Đã kiểm 156 operationId và 865 tham chiếu trong 15 YAML. Đã chạy form React bằng Happy DOM với API và dữ liệu tạm để kiểm tra lọc cơ sở, khóa học, gửi hoàn và loại biên lai đã hoàn đủ. Chưa kiểm tra trực quan bản sửa trên trình duyệt.
+- Đã sao lưu DB local và hủy riêng một ghi danh cũ đã hoàn theo phê duyệt. Đối chiếu lại phiếu gốc, phiếu hoàn và ghi danh còn lại. Không cần migration mới. Đã nạp backend và kiểm tra kết nối hai portal.
+
+## Phase 06, 08, 10 · Một lớp tại một thời điểm và điều kiện gửi nguyện vọng
+
+- Sale kiểm tra khi chọn khách, khi xem trước và khi lưu. Nếu học viên đã được xếp lớp hoặc đang học, không thể đăng ký thêm khóa lẻ hoặc combo, kể cả khác lớp, cơ sở hoặc chưa duyệt học phí. Cho phép sửa chính hồ sơ đó theo quyền hiện có. Giáo vụ kiểm tra cùng điều kiện khi xếp lớp từ hàng đợi. Chuyển lớp trước khai giảng vẫn dùng một ghi danh.
+- Bốn nút Học lại, Bảo lưu, Bảo lưu quay lại học và Học tiếp bị khóa đến khi có điểm Final Test chính thức ở đúng lớp và lượt ghi danh hiện tại. API #35 kiểm tra lại khi gửi. Điểm Mid Test và điểm lớp cũ không mở nguyện vọng. Không yêu cầu điểm đạt. Nhập điểm Final Test không tự kết thúc lớp.
+- Đã cập nhật tổng quan API và YAML Phase 06, 08, 10. Đã kiểm tra 15 tệp, 156 operationId và 868 tham chiếu. Không cần migration.
+- Java 25 `mvn25.ps1 -o clean verify` đạt 68/68, gồm các kiểm thử trên PostgreSQL tạm. Thử qua HTTP với hai tài khoản Sale cùng đăng ký một học viên vào hai khóa khác nhau, cả 3 lần đều nhận một 201, một 409 và chỉ có một ghi danh.
+- Frontend build, typecheck, lint và 58/58 bài kiểm thử đều qua (33 client, 25 staff). Kiểm tra form Sale và bốn nút nguyện vọng bằng Happy DOM. Chưa kiểm tra trực quan trên trình duyệt. Đã nạp lại backend local và xác nhận hai portal gọi API danh sách cơ sở thành công.

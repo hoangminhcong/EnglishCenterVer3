@@ -81,7 +81,9 @@ const patterns = [
 
 export function StudentExamResultsPage() {
   const { view, loading, error, retry, studentName } = useCourseView()
-  const [active, setActive] = useState<(typeof options)[number] | null>(null)
+  const [selection, setSelection] = useState<{ option: (typeof options)[number]; enrollmentId: string } | null>(null)
+  const unlocked = Boolean(view?.enrollmentId && view.hasFinalGrade)
+  const active = unlocked && selection && selection.enrollmentId === view?.enrollmentId ? selection.option : null
   const [allowMode, setAllowMode] = useState(true),
     [failure, setFailure] = useState('')
   const dialog = useRef<HTMLDialogElement>(null)
@@ -99,7 +101,7 @@ export function StudentExamResultsPage() {
   const sites = branches.data ?? []
   async function send(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    if (!active || !view || busy) return
+    if (!active || !view?.hasFinalGrade || busy) return
     const form = new FormData(e.currentTarget)
     setFailure('')
     try {
@@ -168,6 +170,12 @@ export function StudentExamResultsPage() {
           )}
         </OceanSpotlightCard>
       ))}
+      {!unlocked && (
+        <p className="sc-note sc-request-note" id="request-lock" role="status">
+          <Info size={18} aria-hidden="true" />
+          Bạn có thể gửi nguyện vọng sau khi giảng viên nhập điểm Final Test của lớp này.
+        </p>
+      )}
       <section className="sc-services" aria-label="Yêu cầu học vụ">
         {options.map((o) => (
           <OceanSpotlightCard className="sc-service" tone={o.tone} key={o.type}>
@@ -178,10 +186,13 @@ export function StudentExamResultsPage() {
             <p>{o.description}</p>
             <button
               className="sc-button"
+              disabled={!unlocked}
+              aria-describedby={unlocked ? undefined : 'request-lock'}
               onClick={() => {
+                if (!view.enrollmentId || !unlocked) return
                 setFailure('')
                 setAllowMode(true)
-                setActive(o)
+                setSelection({ option: o, enrollmentId: view.enrollmentId })
               }}
               aria-label={'Gửi yêu cầu ' + o.name.toLowerCase()}
             >
@@ -195,7 +206,7 @@ export function StudentExamResultsPage() {
           ref={dialog}
           className="sc-dialog"
           aria-labelledby="request-title"
-          onClose={() => setActive(null)}
+          onClose={() => setSelection(null)}
           onCancel={(e) => {
             if (busy) e.preventDefault()
           }}

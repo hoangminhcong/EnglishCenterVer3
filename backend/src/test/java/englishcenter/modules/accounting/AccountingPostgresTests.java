@@ -1,6 +1,7 @@
 package englishcenter.modules.accounting;
 
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.YearMonth;
 import java.util.HashMap;
@@ -26,6 +27,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import static org.hamcrest.Matchers.contains;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -66,7 +68,7 @@ class AccountingPostgresTests {
 
     private void login(String role) throws Exception {
         var response = mvc.perform(post("/auth/login").contentType("application/json").content(json.writeValueAsBytes(
-                Map.of("identifier","test_" + role, "password",password, "portal","STAFF")))).andExpect(status().isOk());
+                Map.of("identifier","test_" + role, "password",password, "portal","STUDENT".equals(role) ? "CLIENT" : "STAFF")))).andExpect(status().isOk());
         token = "Bearer " + body(response).get("accessToken").asString();
     }
 
@@ -98,8 +100,139 @@ class AccountingPostgresTests {
         login("ACCOUNTANT");
     }
 
+    private void setStart(int daysFromToday) {
+        db.update("UPDATE classes SET start_date=? WHERE id=?", LocalDate.now(clock).plusDays(daysFromToday), classroom);
+    }
+
+    private void assertRoster(String id, boolean active) throws Exception {
+        login("STUDENT");
+        send(get("/students/me/portal-overview"), null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.hasEnrollment").value(active))
+                .andExpect(jsonPath("$.enrollments.length()").value(active ? 1 : 0));
+        login("TEACHER");
+        send(get("/staff/teacher/class-progress").param("classId", classroom.toString()), null)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.students.length()").value(active ? 1 : 0));
+        send(get("/staff/teacher/assignments").param("classId", classroom.toString()), null)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.studentCount").value(active ? 1 : 0))
+                .andExpect(jsonPath("$.assignments[0].assignedCount").value(active ? 1 : 0));
+        login("SALES");
+        send(get("/staff/sales/registrations"), null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(active ? 1 : 0));
+        var detail = send(get("/staff/sales/registrations/" + id), null);
+        if (active) detail.andExpect(status().isOk()).andExpect(jsonPath("$.paymentApproved").value(true));
+        else detail.andExpect(status().isNotFound());
+    }
+
+    private UUID createStudent() {
+        var student = UUID.randomUUID();
+        db.update("""
+                INSERT INTO user_accounts(id,username,email,full_name,account_type,portal_type,password_hash)
+                VALUES (?,'test_STUDENT','student@example.org','Test','STUDENT','CLIENT',?)
+                """, student, encoder.encode(password));
+        db.update("INSERT INTO user_role_assignments(user_id,role_id) SELECT ?,id FROM roles WHERE code='STUDENT'", student);
+        db.update("""
+                INSERT INTO student_profiles(id,user_id,student_code,full_name,email)
+                VALUES (?,?,'REFUND-TEST','Test','student@example.org')
+                """, student, student);
+        return student;
+    }
+
+    private void assertRequests(UUID enrollment, int expected) throws Exception {
+        login("STUDENT");
+        for (String type : List.of("REPEAT", "HOLD", "RETURN", "CONTINUE")) {
+            send(post("/support-requests"), Map.of("enrollmentId", enrollment, "requestType", type,
+                    "desiredBranchId", branch, "desiredShift", "18h", "desiredScheduleDays", "2-4-6",
+                    "resumeMode", "CONTINUE")).andExpect(status().is(expected));
+        }
+    }
+
+    @Test
+    void onlyOfficialFinalOfCurrentEnrollmentUnlocksAllFourRequests() throws Exception {
+        var student = createStudent();
+        var id = UUID.randomUUID();
+        db.update("""
+                INSERT INTO enrollments(id,enrollment_code,student_id,class_id,course_id,branch_id)
+                VALUES (?,?,?,?,?,?)
+                """, id, id.toString(), student, classroom, course, branch);
+        assertRequests(id, 409);
+        for (String category : List.of("MID", "FINAL")) {
+            login("TEACHER");
+            var entry = Map.of("enrollmentId", id, "partBreakdown",
+                    Map.of("p1",1,"p2",1,"p3",1,"p4",1,"p5",1,"p6",1,"p7s",1,"p7d",1));
+            send(post("/staff/teacher/grades"), Map.of("classId", classroom, "category", category,
+                    "entries", List.of(entry))).andExpect(status().isCreated());
+            assertRequests(id, category.equals("MID") ? 409 : 201);
+        }
+        assertEquals(4, db.queryForObject("SELECT count(*) FROM student_academic_requests WHERE enrollment_id=?",
+                Integer.class, id));
+
+        db.update("UPDATE enrollments SET academic_status='COMPLETED' WHERE id=?", id);
+        var nextClass = UUID.randomUUID();
+        db.update("""
+                INSERT INTO classes(id,class_code,course_id,branch_id,schedule_slot_id,start_date,approval_status)
+                VALUES (?,?,?,?,'246-20',current_date+1,'APPROVED')
+                """, nextClass, nextClass.toString(), course, branch);
+        var next = UUID.randomUUID();
+        db.update("""
+                INSERT INTO enrollments(id,enrollment_code,student_id,class_id,course_id,branch_id)
+                VALUES (?,?,?,?,?,?)
+                """, next, next.toString(), student, nextClass, course, branch);
+        assertRequests(next, 409);
+        send(get("/students/me/portal-overview"), null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.enrollmentId").value(next.toString()))
+                .andExpect(jsonPath("$.grades.length()").value(0));
+        send(post("/support-requests"), Map.of("enrollmentId", id, "requestType", "HOLD"))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void salesCannotBookAnotherCourseEvenBeforePaymentOrWithAnotherLead() throws Exception {
+        var student = createStudent();
+        var lead = UUID.randomUUID();
+        var alias = UUID.randomUUID();
+        db.update("""
+                INSERT INTO leads(id,full_name,email,bucket,owner_user_id,entry_test_score,linked_student_id)
+                VALUES (?,'Test','student@example.org','MINE',?,650,NULL),
+                       (?,'Alias','alias@example.org','MINE',?,650,?)
+                """, lead, sale, alias, sale, student);
+        var nextCourse = db.queryForObject("SELECT id FROM courses WHERE status='ACTIVE' AND listed_tuition_vnd>0 AND id<>? LIMIT 1",
+                UUID.class, course);
+        var nextClass = UUID.randomUUID();
+        db.update("""
+                INSERT INTO classes(id,class_code,course_id,branch_id,schedule_slot_id,start_date,approval_status,recruitment_status)
+                VALUES (?,?,?,?,'246-20',current_date+1,'APPROVED','OPEN')
+                """, nextClass, nextClass.toString(), nextCourse, branch);
+        login("SALES");
+        setStart(1);
+        String path = "/staff/sales/registrations";
+        String options = "/registration-options?kind=SINGLE&leadId=" + lead;
+        var first = Map.of("leadId",lead,"classId",classroom,"kind","SINGLE","courseId",course,
+                "clientStudentId",student,"paymentMethod","BANK","offerVersion",
+                db.queryForObject("SELECT version FROM courses WHERE id=?", Integer.class, course));
+        var id = body(send(post(path), first).andExpect(status().isCreated())).get("id").asString();
+        send(get(options), null).andExpect(status().isConflict());
+        send(get(options + "&registrationId=" + id), null).andExpect(status().isOk());
+        setStart(0);
+        send(get("/registration-options?kind=COMBO&leadId=" + alias), null).andExpect(status().isConflict());
+        var another = new HashMap<String,Object>(Map.of("leadId",lead,"classId",nextClass,"kind","SINGLE",
+                "courseId",nextCourse,"clientStudentId",student,"paymentMethod","BANK","offerVersion",
+                db.queryForObject("SELECT version FROM courses WHERE id=?", Integer.class, nextCourse)));
+        send(post(path + "/preview"), another).andExpect(status().isConflict());
+        another.put("registrationId", id);
+        send(post(path), another).andExpect(status().isConflict());
+        another.remove("registrationId");
+        another.put("leadId", alias);
+        send(post(path), another).andExpect(status().isConflict());
+        assertEquals(1, db.queryForObject("SELECT count(*) FROM enrollments WHERE student_id=?", Integer.class, student));
+        db.update("UPDATE classes SET teaching_status='COMPLETED' WHERE id=?", classroom);
+        send(get(options), null).andExpect(status().isOk());
+        send(post(path), another).andExpect(status().isCreated());
+    }
+
     @Test
     void registrationApprovalRefundAndExpenseShareOneLedger() throws Exception {
+        setStart(1);
+        var student = createStudent();
         login("SALES");
         UUID lead = UUID.randomUUID();
         db.update("""
@@ -108,7 +241,7 @@ class AccountingPostgresTests {
                 """, lead, sale);
         String salesPath = "/staff/sales/registrations";
         var registration = body(send(post(salesPath), Map.of("leadId",lead,"classId",classroom,"kind","SINGLE",
-                "courseId",course,"paymentMethod","BANK","offerVersion",
+                "courseId",course,"clientStudentId",student,"paymentMethod","BANK","offerVersion",
                 db.queryForObject("SELECT version FROM courses WHERE id=?", Integer.class, course)))
                 .andExpect(status().isCreated()));
         String id = registration.get("id").asString();
@@ -121,8 +254,43 @@ class AccountingPostgresTests {
         var approval = Map.of("version",1,"method","BANK","reference",id);
         send(post(approve), approval).andExpect(status().isNoContent());
         send(post(approve), approval).andExpect(status().isConflict());
-        send(post(ROOT + "refunds"), Map.of("id",UUID.randomUUID(),"enrollmentId",id,"method","CASH",
-                "amountVnd",1000,"reason","Test")).andExpect(status().isNoContent());
+        db.update("""
+                INSERT INTO class_assignments(class_id,assignment_number,rich_content,created_by_teacher_id)
+                VALUES (?,1,'Test',?)
+                """, classroom, teacher);
+        db.update("""
+                INSERT INTO assignment_submissions(assignment_id,enrollment_id,student_id)
+                SELECT id,?,? FROM class_assignments WHERE class_id=?
+                """, UUID.fromString(id), student, classroom);
+        assertRoster(id, true);
+        send(post(salesPath + "/" + id + "/status"), Map.of("version",2,"toStatus","CANCELLED"))
+                .andExpect(status().isConflict());
+        login("ACCOUNTANT");
+        var refund = Map.of("id",UUID.randomUUID(),"enrollmentId",id,"method","CASH",
+                "amountVnd",1000,"reason","Test");
+        send(get(path), null).andExpect(jsonPath("$.items[0].refundableVnd").value((int) tuition))
+                .andExpect(jsonPath("$.items[0].classCode").value(classroom.toString()))
+                .andExpect(jsonPath("$.items[0].startDate").value(LocalDate.now(clock).plusDays(1).toString()));
+        for (int day : List.of(0, -1)) {
+            setStart(day);
+            send(get(path), null).andExpect(jsonPath("$.items[0].refundableVnd").value(0));
+            send(post(ROOT + "refunds"), refund).andExpect(status().isConflict());
+        }
+        setStart(1);
+        db.update("UPDATE classes SET teaching_status='TEACHING' WHERE id=?", classroom);
+        send(post(ROOT + "refunds"), refund).andExpect(status().isConflict());
+        db.update("UPDATE classes SET teaching_status='UPCOMING' WHERE id=?", classroom);
+        assertEquals(0, db.queryForObject("SELECT count(*) FROM tuition_refunds", Integer.class));
+        assertRoster(id, true);
+        login("ACCOUNTANT");
+        db.update("""
+                INSERT INTO placement_queue(enrollment_id,student_id,queue_type,target_course_id)
+                VALUES (?,?,'NEW',?)
+                """, UUID.fromString(id), student, course);
+        send(post(ROOT + "refunds"), refund).andExpect(status().isNoContent());
+        send(post(ROOT + "refunds"), refund).andExpect(status().isConflict());
+        assertEquals("CANCELLED", db.queryForObject("SELECT status FROM placement_queue WHERE enrollment_id=?",
+                String.class, UUID.fromString(id)));
         send(post(ROOT + "refunds"), Map.of("id",UUID.randomUUID(),"enrollmentId",id,"method","BANK",
                 "amountVnd",tuition,"reason","Test")).andExpect(status().isConflict());
         send(get(path), null).andExpect(jsonPath("$.items.length()").value(2));
@@ -135,14 +303,39 @@ class AccountingPostgresTests {
         send(get(ROOT + "overview?month=" + month), null).andExpect(status().isOk())
                 .andExpect(jsonPath("$.products[0].income").value(tuition));
         send(get(payroll), null).andExpect(jsonPath("$.lines[?(@.role=='SALES')].revenue").value(contains((int) tuition)));
-        login("SALES");
-        send(get(salesPath + "/" + id), null).andExpect(jsonPath("$.paymentApproved").value(true));
-        send(post(salesPath + "/" + id + "/status"), Map.of("version",2,"toStatus","CANCELLED"))
-                .andExpect(status().isConflict());
+        assertRoster(id, false);
+        send(get("/registration-options?kind=SINGLE&leadId=" + lead), null).andExpect(status().isOk());
+        login("ACCOUNTANT");
+        send(post(ROOT + "refunds"), Map.of("id", UUID.randomUUID(), "enrollmentId", id, "method", "BANK",
+                "amountVnd", tuition - 1000, "reason", "Remainder")).andExpect(status().isNoContent());
+        send(get(path), null).andExpect(jsonPath("$.items.length()").value(3))
+                .andExpect(jsonPath("$.items[?(@.status=='APPROVED')].refundableVnd").value(contains(0)));
+        assertEquals(3, db.queryForObject("SELECT version FROM enrollments WHERE id=?", Integer.class, UUID.fromString(id)));
+    }
+
+    @Test
+    void inactiveBranchesAndCoursesCannotBeSelectedOrSubmitted() throws Exception {
+        db.update("UPDATE branches SET is_active=false WHERE id=?", branch);
+        db.update("UPDATE courses SET status='PAUSED' WHERE id=?", course);
+        send(get(ROOT + "overview?month=" + month), null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.branches[?(@.branchId=='" + branch + "')]").isEmpty());
+        for (String page : List.of("payments", "expenses")) {
+            send(get(ROOT + page + "?month=" + month), null).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.branches[?(@.id=='" + branch + "')]").isEmpty());
+        }
+        send(post(ROOT + "expenses"), Map.of("id", UUID.randomUUID(), "category", "OTHER", "branchId", branch,
+                "method", "CASH", "amountVnd", 1000, "description", "Test")).andExpect(status().isConflict());
+        send(get(payroll), null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.courses[?(@.id=='" + course + "')]").isEmpty());
+        var input = Map.of("teacher", Map.of(course, 400000), "academicBase", 0, "perClass", 0,
+                "salesBase", 0, "percent", 0);
+        send(put(payroll + "/rates"), Map.of("revision", revision(0,1), "apply", true, "rates", input))
+                .andExpect(status().isBadRequest());
     }
 
     @Test
     void discountedRegistrationUsesNetTuitionForReceiptAndSalesRevenue() throws Exception {
+        setStart(1);
         employee("ADMIN");
         login("ADMIN");
         var now = OffsetDateTime.now(clock);
@@ -199,6 +392,16 @@ class AccountingPostgresTests {
         send(get(payments), null).andExpect(jsonPath("$.items[0].originalVnd").value(original))
                 .andExpect(jsonPath("$.items[0].amountVnd").value(net));
         send(get(payroll), null).andExpect(jsonPath("$.lines[?(@.role=='SALES')].revenue").value(contains(net)));
+        send(post(ROOT + "refunds"), Map.of("id", UUID.randomUUID(), "enrollmentId", id, "method", "BANK",
+                "amountVnd", net, "reason", "Test")).andExpect(status().isNoContent());
+        assertEquals(0, db.queryForObject("SELECT used_count FROM promotions WHERE id=?", Integer.class, UUID.fromString(promo)));
+        db.update("UPDATE branches SET is_active=false WHERE id=?", branch);
+        db.update("UPDATE courses SET status='ARCHIVED' WHERE id=?", course);
+        send(get(ROOT + "overview?month=" + month), null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.products[0].product").value("Khoản thu khác"))
+                .andExpect(jsonPath("$.branches[?(@.income>0)].income").value(contains(net)))
+                .andExpect(jsonPath("$.branches[?(@.income>0)].refunds").value(contains(net)));
+        send(get(payments), null).andExpect(jsonPath("$.items.length()").value(2));
     }
 
     private Map<String,Integer> revision(int version, int settings) {
