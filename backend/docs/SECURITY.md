@@ -65,7 +65,7 @@ Mật khẩu mới dùng BCrypt. Với mật khẩu Unicode dài hơn 72 byte, b
 
 ## Kế toán
 
-- API #139–149 yêu cầu phiên STAFF, vai trò ACCOUNTANT, phạm vi ALL và đúng quyền finance.* của từng hành động trong [Phase 14](../../frontend/docs/api-contract/phases/phase-14-accounting.yaml). Admin cấp tài khoản, không mặc nhiên được đọc hoặc ghi tài chính.
+- API #146–156 yêu cầu phiên STAFF, vai trò ACCOUNTANT, phạm vi ALL và đúng quyền finance.* của từng hành động trong [Phase 14](../../frontend/docs/api-contract/phases/phase-14-accounting.yaml). Admin cấp tài khoản, không mặc nhiên được đọc hoặc ghi tài chính.
 - Duyệt khóa ghi danh và so phiên bản. Hoàn khóa biên lai trước khi cộng các khoản đã hoàn. Phiếu chi và hoàn dùng UUID do client sinh chống gửi lặp. Bảng lương khóa cấu hình và đối chiếu cả hai phiên bản. Không nhận số buổi, doanh thu hay tổng chi từ frontend làm căn cứ tính lương.
 - Mọi chứng từ lưu người ghi và thời điểm. Xác nhận chi chỉ ghi nhận khoản đã thanh toán ngoài hệ thống.
 

@@ -20,6 +20,12 @@ psql -X -h 127.0.0.1 -p 5432 -U postgres -d english_center_v3 -v ON_ERROR_STOP=1
 
 Flyway đọc [thư mục SQL gốc](../../database/migrations) theo mẫu `001_description.sql`. Giữ file đã áp dụng, thêm phiên bản kế tiếp khi cần thay đổi. Lịch sử nằm trong `flyway_schema_history`. Tách seed khỏi migration. Không chạy xen kẽ với `run_migrations.ps1` vì script cũ dùng bảng `_migrations` riêng.
 
+## Khi ghép Ưu đãi và Kế toán
+
+- DB mới hoặc đã dùng `015_course_promotions.sql` chạy Flyway theo thứ tự thông thường. Kế toán nằm ở `016_accounting.sql`.
+- Riêng bản thử nghiệm từng dùng `015_accounting.sql` cần sao lưu và thử nâng cấp trên DB tạm trước. Xác minh lịch sử 001–015 thành công, chưa có Ưu đãi hay 016 và nội dung migration Kế toán trùng bản 016. Dừng nếu có chênh lệch.
+- Sau khi được duyệt, chỉ đổi `version` và `script` của đúng bản ghi Kế toán thành `016` và `016_accounting.sql` trong giao dịch có khóa bảng lịch sử. Giữ nguyên checksum và thứ tự cài đặt. Bật `flyway.outOfOrder=true` riêng cho lần bổ sung 015 Ưu đãi. Chạy lại `flyway:validate` với cấu hình mặc định và đối chiếu dữ liệu. Không chạy lại SQL Kế toán hoặc seed trên DB đã có dữ liệu.
+
 ## DB có sẵn và Supabase
 
 1. Đối chiếu schema, constraint, index, trigger, lịch sử SQL và dữ liệu seed. Chỉ chọn phiên bản baseline khi đã xác minh tương đương.

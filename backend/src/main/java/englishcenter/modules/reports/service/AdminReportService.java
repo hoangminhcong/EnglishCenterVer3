@@ -99,7 +99,7 @@ public class AdminReportService {
                 new KpiItem("kpi-enrollment", "Ghi danh (" + periodText + ")", enrollmentsInPeriod, " lượt", false,
                         "indigo", "Học viên được ghi danh trong kỳ", "/reports?tab=admissions", "reports.view"),
                 new KpiItem("kpi-revenue", "Doanh thu ghi danh (" + periodText + ")", revenueInPeriodVnd, null, true,
-                        "emerald", "Tổng học phí thỏa thuận từ ghi danh trong kỳ", "/reports?tab=finance",
+                        "emerald", "Tổng học phí đã chốt sau ưu đãi từ ghi danh trong kỳ", "/reports?tab=finance",
                         "reports.view"),
                 new KpiItem("kpi-tests", "Đề thi TOEIC Online", tests.published(), "/" + tests.total(), false,
                         "amber", tests.totalAttempts() + " lượt làm bài tích lũy", "/learning/tests", "tests.view"));

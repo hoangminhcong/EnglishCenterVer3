@@ -65,7 +65,7 @@ class SecurityConfig {
                 .stream().map(name -> paths.matcher(HttpMethod.POST, "/auth/" + name)).toList();
         var consultation = paths.matcher(HttpMethod.POST, "/public/consultations");
         var website = List.of("/center-info", "/site-media", "/branches", "/courses", "/courses/{slug}", "/schedules",
-                        "/schedules/references", "/achievements", "/news", "/news/{id}", "/media/{id}").stream()
+                        "/schedules/references", "/course-prices", "/achievements", "/news", "/news/{id}", "/media/{id}").stream()
                 .map(path -> paths.matcher(HttpMethod.GET, "/public" + path)).toArray(RequestMatcher[]::new);
         RequestMatcher form = request -> request.getContentType() != null
                 && request.getContentType().split(";", 2)[0].trim().equalsIgnoreCase(MediaType.APPLICATION_JSON_VALUE)
@@ -76,6 +76,7 @@ class SecurityConfig {
         var courses = paths.matcher("/staff/courses/**");
         var combos = paths.matcher("/staff/course-combos/**");
         var accounting = paths.matcher("/staff/accounting/**");
+        var promotions = paths.matcher("/staff/promotions/**");
         var sales = paths.matcher("/staff/sales/**");
         var options = paths.matcher(HttpMethod.GET, "/registration-options");
         var training = paths.matcher(HttpMethod.GET, "/staff/training/**");
@@ -90,6 +91,7 @@ class SecurityConfig {
         var lessons = paths.matcher("/staff/academic/courses/{courseId}/sessions/**");
         var teacherDashboard = paths.matcher(HttpMethod.GET, "/staff/teacher/dashboard");
         var assigned = paths.matcher(HttpMethod.GET, "/staff/teacher/classes");
+        var classProgress = paths.matcher(HttpMethod.GET, "/staff/teacher/class-progress");
         var plans = paths.matcher(HttpMethod.GET, "/staff/teacher/teaching-plans");
         var teacherSchedule = paths.matcher(HttpMethod.GET, "/staff/teacher/schedule");
         var applications = paths.matcher(HttpMethod.POST, "/staff/teacher/teaching-requests");
@@ -114,7 +116,7 @@ class SecurityConfig {
         };
         return http
                 .csrf(csrf -> csrf.ignoringRequestMatchers(cookieAction, form, change, patch, users, cms, upload,
-                        courses, combos, sales, accounting, academicClasses, academicQueue, academicHold, academicPreview,
+                        courses, combos, promotions, sales, accounting, academicClasses, academicQueue, academicHold, academicPreview,
                         academicConfirm, academicTransfers, lessons, applications, teacherAttendance,
                         teacherAssignments, teacherGrades, toeicConversions, toeicAuthoring, studentSubmit,
                         studentRequest, studentAttempts, studentVocabulary))
@@ -143,9 +145,9 @@ class SecurityConfig {
                         .requestMatchers(paths.matcher(HttpMethod.GET, "/auth/me"), change).authenticated()
                         .requestMatchers(paths.matcher(HttpMethod.GET, "/auth/me/profile"), patch,
                                 paths.matcher(HttpMethod.GET, "/staff/roles"), users, cms, upload, courses, combos,
-                                sales, accounting, options, training, academicClasses, academicStudents, academicQueue,
+                                promotions, sales, accounting, options, training, academicClasses, academicStudents, academicQueue,
                                 academicHold, academicPreview, academicConfirm, academicTransfers, syllabi, lessons,
-                                teacherDashboard, assigned, plans, teacherSchedule, applications, teacherAttendance,
+                                teacherDashboard, assigned, classProgress, plans, teacherSchedule, applications, teacherAttendance,
                                 teacherAssignments, teacherGrades, toeicConversions, toeicAuthoring, adminDashboard,
                                 adminReports)
                         .hasAuthority("PORTAL_STAFF").anyRequest().denyAll())

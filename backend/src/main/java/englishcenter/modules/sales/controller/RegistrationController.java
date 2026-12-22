@@ -25,8 +25,9 @@ public class RegistrationController {
 
     @GetMapping("/registration-options")
     Options options(@AuthenticationPrincipal SessionPrincipal caller, @RequestParam Kind kind,
-                    @RequestParam(required = false) UUID courseId, @RequestParam(required = false) UUID comboId) {
-        return registrations.options(caller.user(), kind, courseId, comboId);
+                    @RequestParam(required = false) UUID courseId, @RequestParam(required = false) UUID comboId,
+                    @RequestParam(required = false) UUID leadId, @RequestParam(required = false) UUID registrationId) {
+        return registrations.options(caller.user(), kind, courseId, comboId, leadId, registrationId);
     }
 
     @GetMapping(REGISTRATIONS)

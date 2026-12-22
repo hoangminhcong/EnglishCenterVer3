@@ -8,6 +8,8 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import englishcenter.common.pagination.PaginationMeta;
 import englishcenter.modules.courses.dto.CourseDtos.CourseStep;
 import englishcenter.modules.courses.dto.CourseDtos.Offer;
+import englishcenter.modules.promotions.dto.PromotionDtos.Choice;
+import englishcenter.modules.promotions.dto.PromotionDtos.Quote;
 import jakarta.validation.constraints.*;
 
 public final class RegistrationDtos {
@@ -18,18 +20,22 @@ public final class RegistrationDtos {
 
     public record RegistrationRequest(@NotNull UUID leadId, @NotNull Kind kind, UUID courseId, UUID comboId,
             @NotNull UUID classId, UUID clientStudentId, @Min(1) Integer offerVersion, @Min(1) Integer version,
-            @Pattern(regexp = "BANK|CASH") String paymentMethod) {}
+            @Size(max=48) String voucherCode, @Min(1) @Max(100) Integer groupSize, UUID registrationId,
+            UUID expectedPromotionId, @Positive Integer expectedPromotionVersion, @PositiveOrZero Long expectedFinalPrice,
+            UUID selectedPromotionId, @Pattern(regexp = "BANK|CASH") String paymentMethod) {
+        public int participants() { return groupSize == null ? 1 : groupSize; }
+    }
 
     public record CancelRequest(@NotNull @Pattern(regexp = "CANCELLED") String toStatus,
             @NotNull @Min(1) Integer version) {}
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Options(List<Offer> products, UUID id, UUID courseId, UUID comboId, String name, UUID firstCourseId,
-            List<CourseStep> orderedCourses, Long listedTuitionVnd, Long priceVnd, Integer version) {
-        public static Options of(List<Offer> products, Offer item) {
-            if (item == null) return new Options(products, null, null, null, null, null, null, null, null, null);
+            List<CourseStep> orderedCourses, Long listedTuitionVnd, Long priceVnd, Integer version, List<Choice> promotions) {
+        public static Options of(List<Offer> products, Offer item, List<Choice> promotions) {
+            if (item == null) return new Options(products, null, null, null, null, null, null, null, null, null, promotions);
             return new Options(products, item.id(), item.courseId(), item.comboId(), item.name(), item.firstCourseId(),
-                    item.orderedCourses(), item.listedTuitionVnd(), item.priceVnd(), item.version());
+                    item.orderedCourses(), item.listedTuitionVnd(), item.priceVnd(), item.version(), promotions);
         }
     }
 
@@ -37,7 +43,8 @@ public final class RegistrationDtos {
     public record Preview(UUID leadId, UUID clientStudentId, String clientUsername, String fullName, String email,
             Kind kind, UUID courseId, UUID comboId, String productName, UUID classId, String classCode,
             String schedule, String teacher, int occupancy, String branch, Integer entryTestScore, Integer minEntryScore,
-            Commitment commitment, int offerVersion, long tuitionVnd, List<String> warnings) {}
+            Commitment commitment, int offerVersion, long tuitionVnd, List<String> warnings, Quote pricing,
+            boolean priceLocked) {}
 
     public record Registration(UUID id, UUID registrationId, String enrollmentCode, UUID leadId, UUID studentId,
             UUID clientStudentId, String clientUsername, String fullName, String phone, String email,

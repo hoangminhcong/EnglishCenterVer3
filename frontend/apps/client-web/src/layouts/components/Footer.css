@@ -1,0 +1,56 @@
+.ec-footer {
+  background-color: var(--ec-main);
+  color: #153753;
+  border-top: 1px solid rgb(23 76 115 / 20%);
+  overflow-wrap: anywhere;
+}
+
+.ec-footer a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+}
+
+.ec-footer-heading {
+  margin-block: 6px 18px;
+  color: #0c3153;
+  font-size: .9375rem;
+  font-weight: 800;
+  letter-spacing: .045em;
+  text-transform: uppercase;
+}
+
+.ec-footer-heading::after {
+  content: '';
+  display: block;
+  width: 44px;
+  height: 3px;
+  margin-top: 10px;
+  border-radius: 3px;
+  background: var(--ec-orange);
+}
+
+.ec-footer-panel {
+  border: 1px solid rgb(255 255 255 / 48%);
+  border-radius: 12px;
+  background: rgb(255 255 255 / 32%);
+  transition: background-color .2s, border-color .2s;
+}
+
+.ec-footer a.ec-footer-panel:is(:hover, :focus-visible) {
+  border-color: rgb(255 255 255 / 85%);
+  background-color: rgb(255 255 255 / 55%);
+}
+
+@layer components {
+  .ec-footer-icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    color: var(--ec-accent-hover);
+    background: rgb(255 255 255 / 72%);
+    transition: color .2s, background-color .2s;
+  }
+}

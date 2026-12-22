@@ -95,14 +95,15 @@ public class RegistrationRepository {
                     kind, combo_id, owner_sale_user_id, commitment_status, agreed_tuition_vnd,
                     offer_version_snapshot, registered_at, payment_method, original_price_vnd)
                 VALUES (:id,:code,:lead,:student,:classId,:course,:branch,:kind,:combo,:owner,:commitment,:tuition,:offer,:today,
-                    :method,coalesce((SELECT sum(k.listed_tuition_vnd) FROM course_combo_items i
-                        JOIN courses k ON k.id=i.course_id WHERE i.combo_id=:combo),:tuition))
+                    :method,greatest((SELECT sum(k.listed_tuition_vnd) FROM course_combo_items i
+                        JOIN courses k ON k.id=i.course_id WHERE i.combo_id=:combo),:originalPrice))
                 """ : """
                 UPDATE enrollments SET lead_id=:lead, student_id=:student, class_id=:classId, course_id=:course,
                     branch_id=:branch, kind=:kind, combo_id=:combo, commitment_status=:commitment,
                     payment_method=coalesce(:method,payment_method),
-                    original_price_vnd=coalesce((SELECT sum(k.listed_tuition_vnd) FROM course_combo_items i
-                        JOIN courses k ON k.id=i.course_id WHERE i.combo_id=:combo),:tuition),
+                    original_price_vnd=CASE WHEN :priceLocked THEN coalesce(original_price_vnd,:originalPrice)
+                        ELSE greatest((SELECT sum(k.listed_tuition_vnd) FROM course_combo_items i
+                            JOIN courses k ON k.id=i.course_id WHERE i.combo_id=:combo),:originalPrice) END,
                     agreed_tuition_vnd=:tuition, offer_version_snapshot=:offer, version=version+1
                 WHERE id=:id AND owner_sale_user_id=:owner AND registration_status='ENROLLED'
                     AND (class_id=:classId OR EXISTS (
@@ -112,6 +113,7 @@ public class RegistrationRepository {
                 .param("student", studentId).param("classId", view.classId()).param("course", view.courseId())
                 .param("branch", branchId).param("kind", view.kind().name()).param("combo", view.comboId())
                 .param("owner", owner).param("commitment", view.commitment().name()).param("tuition", view.tuitionVnd())
+                .param("originalPrice", view.pricing().originalPrice()).param("priceLocked", view.priceLocked())
                 .param("method", method).param("offer", view.offerVersion()).param("today", today).update() == 1;
     }
 

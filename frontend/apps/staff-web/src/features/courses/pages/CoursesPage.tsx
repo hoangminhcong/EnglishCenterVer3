@@ -1,5 +1,7 @@
 import type { CourseDetails } from '@english-center/contracts'
 import { CourseDetailsEditor } from './CourseDetailsEditor'
+import { Promotions, TuitionCell } from './Promotions'
+import { usePromotions } from '../api/promotionsApi'
 import { readCourseDetails } from './courseDetailsForm'
 import { coursesApi, type CourseStatus } from '../api/coursesApi'
 import { matchText, slugifyVi } from '@english-center/utils'
@@ -14,7 +16,6 @@ import { Search } from 'lucide-react'
 import {
   rows,
   text,
-  asMoney,
   type Row,
 } from '@/services/api/workflowData'
 import {
@@ -36,7 +37,8 @@ import {
 export function CoursesPage() {
   const { can } = useStaffAuth()
   const [params, setParams] = useSearchParams()
-  const tab = params.get('tab') === 'combo' ? 'combo' : 'course',
+  const [adding,setAdding] = useState(false)
+  const tab = params.get('tab') === 'promotions' ? 'promotions' : params.get('tab') === 'combo' ? 'combo' : 'course',
     [q, setQ] = useState(''),
     [status, setStatus] = useState(''),
     [page, setPage] = useState(1),
@@ -47,6 +49,9 @@ export function CoursesPage() {
     [error, setError] = useState('')
   const combo = tab === 'combo',
     states = combo ? comboStates : courseStates
+  const promo = tab === 'promotions'
+  const programs = usePromotions(can('courses.view'))
+  const prices = new Map(programs.data?.prices.map(p => [p.comboId ?? p.courseId, p.quote]))
   const catalog = useQuery({
     queryKey: ['staff', 'courses', 'catalog', 'details'],
     queryFn: () => coursesApi.listCourses(),
@@ -54,12 +59,12 @@ export function CoursesPage() {
   const combos = useQuery({
     queryKey: ['staff', 'course-combos'],
     queryFn: coursesApi.listCombos,
-    enabled: combo,
+    enabled: combo || promo,
   })
   const options = catalog.data ?? []
   const comboRows = (combos.data ?? []).map((record) => ({ ...record,
     orderedCourses: record.courseIds.map((id) => options.find((c) => c.id === id) ?? { id, name: id }) }))
-  const filtered: Row[] = (combo ? comboRows : options).filter((row) => matchText(row.name + ' ' + row.code, q) && (!status || row.status === status))
+  const filtered: Row[] = (combo ? comboRows : options).filter((row) => matchText(row.name + ' ' + row.code, q) && (status === 'PROMO' ? prices.has(row.id) : !status || row.status === status))
   const data = filtered.slice((page - 1) * 25, page * 25)
   const cache = useQueryClient()
   const save = useMutation({
@@ -166,14 +171,15 @@ export function CoursesPage() {
         title="Quản lý khóa học TOEIC"
         badge={
           <span className="count-badge section-count">
-            {filtered.length}{' '}
-            {combo ? 'combo' : 'khóa học'}
+            {promo ? programs.data?.items.length ?? 0 : filtered.length}{' '}
+            {promo ? 'ưu đãi' : combo ? 'combo' : 'khóa học'}
           </span>
         }
         actions={
           <>
-            <button className="primary staff-action-shine" disabled={!can('courses.create') || (combo && !catalog.data)} onClick={() => open()}>
-              + Thêm {combo ? 'combo' : 'khóa học'}
+            <button className="primary staff-action-shine" disabled={!can('courses.create') || (combo && !catalog.data) || (promo && !programs.data)}
+              onClick={() => promo ? setAdding(true) : open()}>
+              + Thêm {promo ? 'ưu đãi' : combo ? 'combo' : 'khóa học'}
             </button>
           </>
         }
@@ -182,16 +188,22 @@ export function CoursesPage() {
         [
           ['course', 'Khóa học'],
           ['combo', 'Combo khóa học'],
+          ['promotions', 'Ưu đãi'],
         ],
         tab,
         (v) => {
-          setParams(v === 'combo' ? { tab: v } : {})
+          setParams(v === 'course' ? {} : { tab: v })
+          setAdding(false)
           setPage(1)
           setQ('')
           setStatus('')
         },
       )}
-      <div key={tab} className="tab-panel">
+      {promo ? <>
+        {feedback(programs,catalog,combos)}
+        {programs.data && <Promotions catalog={programs.data} courses={options} combos={comboRows}
+          adding={adding} endAdd={()=>setAdding(false)} />}
+      </> : <div key={tab} className="tab-panel">
         <div className="wf-bar staff-filter-panel">
           {search(
             combo ? 'Tìm tên combo' : 'Tìm tên khóa học',
@@ -209,7 +221,7 @@ export function CoursesPage() {
               setStatus(v)
               setPage(1)
             },
-            states,
+            [...states, ['PROMO', 'Đang có ưu đãi']],
             'Tất cả',
           )}
         </div>
@@ -243,13 +255,13 @@ export function CoursesPage() {
                   ? [
                       parts.map((c) => text(c, 'name', 'courseName')).join(' → '),
                       text(parts[0] ?? {}, 'name', 'courseName') || text(r, 'firstCourseId'),
-                      <strong key="price" className="course-price">{asMoney(r.priceVnd)}</strong>,
+                      <TuitionCell key="price" price={r.priceVnd} quote={prices.get(String(r.id))}/>,
                     ]
                   : [
                       text(r, 'minEntryScore'),
                       text(r, 'passingScore'),
                       text(r, 'sessionsCount'),
-                      <strong key="price" className="course-price">{asMoney(r.listedTuitionVnd)}</strong>,
+                      <TuitionCell key="price" price={r.listedTuitionVnd} quote={prices.get(String(r.id))}/>,
                     ]),
                 translated(text(r, 'status'), states),
                 <div key="edit" className="wf-buttons">
@@ -275,7 +287,7 @@ export function CoursesPage() {
             Sau
           </button>
         </div>
-      </div>
+      </div>}
       {item &&
         dialog(
           edit && !combo ? 'Sửa khóa học · ' + text(item, 'name') : (edit ? 'Sửa ' : 'Thêm ') + (combo ? 'combo khóa học' : 'khóa học TOEIC'),

@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
   title: Phase 05 — Public Website & Consultation Form
-  version: 1.1.0
+  version: 1.2.0
   description: >
-    12 API công khai trên client-web (#11–20, #136–137 trong SYSTEM_API_OVERVIEW.md).
+    13 API công khai trên client-web (#11–20, #136–137, #145 trong SYSTEM_API_OVERVIEW.md).
     Dữ liệu từ center_info, branches, courses, classes, schedule_slots, student_achievements,
     news_posts, leads, media_assets, toeic_tests và toeic_test_versions.
 servers:
@@ -14,6 +14,27 @@ tags:
     description: Nội dung công khai và form đăng ký tư vấn cho Khách vãng lai & Học viên.
 
 paths:
+  /public/course-prices:
+    get:
+      tags: [PublicWebsite]
+      operationId: publicCoursePrices
+      summary: "#145 Học phí có ưu đãi tự động cho các khóa và lịch đang mở"
+      description: >
+        Ghép courseId khi classId trống trên trang khóa học, ghép classId trên lịch.
+        Chỉ trả giá AUTO đủ điều kiện công khai. Theo lớp có thể xét cơ sở và đăng ký sớm.
+        Không tiết lộ voucher, khách hàng hay chương trình cá nhân. Mảng rỗng khi không có ưu đãi.
+      x-permission: public
+      x-scope: PUBLIC
+      responses:
+        '200':
+          description: Giá tham khảo bằng đồng, không giữ suất.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: './phase-04-courses-combos.yaml#/components/schemas/CoursePromotionPrice'
+
   /public/site-media:
     get:
       tags: [PublicWebsite]

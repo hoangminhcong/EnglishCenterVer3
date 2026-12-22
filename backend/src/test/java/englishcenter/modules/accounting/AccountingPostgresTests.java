@@ -1,7 +1,10 @@
 package englishcenter.modules.accounting;
 
 import java.time.Clock;
+import java.time.OffsetDateTime;
 import java.time.YearMonth;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -136,6 +139,66 @@ class AccountingPostgresTests {
         send(get(salesPath + "/" + id), null).andExpect(jsonPath("$.paymentApproved").value(true));
         send(post(salesPath + "/" + id + "/status"), Map.of("version",2,"toStatus","CANCELLED"))
                 .andExpect(status().isConflict());
+    }
+
+    @Test
+    void discountedRegistrationUsesNetTuitionForReceiptAndSalesRevenue() throws Exception {
+        employee("ADMIN");
+        login("ADMIN");
+        var now = OffsetDateTime.now(clock);
+        var terms = Map.ofEntries(
+                Map.entry("name", "Ưu đãi học phí"), Map.entry("applyMode", "AUTO"),
+                Map.entry("discountType", "FIXED_AMOUNT"), Map.entry("discountValue", 100000),
+                Map.entry("priority", 0), Map.entry("minOrderAmount", 0), Map.entry("stackable", false),
+                Map.entry("targetAudience", "ALL"), Map.entry("minGroupSize", 2), Map.entry("earlyDays", 1),
+                Map.entry("scope", "COURSE"), Map.entry("status", "ACTIVE"), Map.entry("perStudentLimit", 1),
+                Map.entry("startAt", now.minusDays(1)), Map.entry("endAt", now.plusDays(1)),
+                Map.entry("courseIds", List.of(course)), Map.entry("comboIds", List.of()));
+        String promo = body(send(post("/staff/promotions"), terms)
+                .andExpect(status().isCreated()))
+                .get("id").asString();
+        int original = db.queryForObject("SELECT listed_tuition_vnd FROM courses WHERE id=?", Integer.class, course);
+        int net = original - 100000;
+        mvc.perform(get("/public/course-prices")).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].quote.finalPrice").value(net));
+
+        login("SALES");
+        UUID lead = UUID.randomUUID();
+        db.update("""
+                INSERT INTO leads(id,full_name,email,bucket,owner_user_id,entry_test_score)
+                VALUES (?,'Test','promo@example.org','MINE',?,650)
+                """, lead, sale);
+        String sales = "/staff/sales/registrations";
+        var input = new HashMap<String,Object>(Map.of("leadId", lead, "classId", classroom, "kind", "SINGLE",
+                "courseId", course, "paymentMethod", "CASH", "selectedPromotionId", promo));
+        var preview = body(send(post(sales + "/preview"), input).andExpect(status().isOk())
+                .andExpect(jsonPath("$.pricing.promotionId").value(promo))
+                .andExpect(jsonPath("$.tuitionVnd").value(net)));
+        input.put("offerVersion", preview.get("offerVersion").asInt());
+        input.put("expectedPromotionId", promo);
+        input.put("expectedPromotionVersion", preview.get("pricing").get("promotionVersion").asInt());
+        input.put("expectedFinalPrice", net);
+        String id = body(send(post(sales), input).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.tuitionVnd").value(net))).get("id").asString();
+        input.remove("selectedPromotionId");
+        input.put("version", 1);
+        input.put("paymentMethod", "BANK");
+        send(put(sales + "/" + id), input).andExpect(status().isOk())
+                .andExpect(jsonPath("$.tuitionVnd").value(net));
+        login("ADMIN");
+        send(get("/staff/promotions/" + promo + "/usages"), null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1));
+
+        login("ACCOUNTANT");
+        String payments = ROOT + "payments?month=" + month;
+        send(get(payments), null).andExpect(status().isOk()).andExpect(jsonPath("$.items[0].method").value("BANK"))
+                .andExpect(jsonPath("$.items[0].originalVnd").value(original))
+                .andExpect(jsonPath("$.items[0].amountVnd").value(net));
+        send(post(ROOT + "payments/" + id + "/approve"), Map.of("version", 2, "method", "BANK", "reference", id))
+                .andExpect(status().isNoContent());
+        send(get(payments), null).andExpect(jsonPath("$.items[0].originalVnd").value(original))
+                .andExpect(jsonPath("$.items[0].amountVnd").value(net));
+        send(get(payroll), null).andExpect(jsonPath("$.lines[?(@.role=='SALES')].revenue").value(contains(net)));
     }
 
     private Map<String,Integer> revision(int version, int settings) {

@@ -13,6 +13,17 @@ public final class TeacherDtos {
     public enum AttendanceStatus { Present, Late, Excused, Unexcused }
     public enum AssignmentGradeStatus { PASS, FAIL, COMPLETED, MISSING }
     public enum ExamCategory { MID, FINAL }
+    public enum ProgressCommitment { VALID, AT_RISK, LOST, UNDETERMINED }
+
+    public record ClassProgressSummary(UUID classId, String scheduleDays, String timeSlot,
+            int completedSessions, int totalSessions, int assignmentCount, Integer passingScore) {}
+
+    public record ClassProgressStudent(UUID enrollmentId, String fullName, String email,
+            ProgressCommitment commitmentStatus, int passedAssignments, int missingAssignments,
+            int attendedSessions, int absentSessions, Integer midScore, Integer finalScore) {}
+
+    public record ClassProgress(ClassProgressSummary summary, List<ClassProgressStudent> students,
+            int studentsToWatch) {}
 
     public record AttendanceEntry(UUID enrollmentId, UUID studentId, String studentCode, String fullName,
             String status, String note, Integer version) {}

@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
-  title: Phase 09 — Teacher Portal (Schedule, Attendance, Homework & 8-Part Grades)
-  version: 1.1.0
+  title: Phase 09 — Teacher Portal (Schedule, Attendance, Homework, Grades & Class Progress)
+  version: 1.2.0
   description: >
-    14 APIs tác nghiệp Giảng viên (#121–134 trong SYSTEM_API_OVERVIEW.md).
+    15 API tác nghiệp Giảng viên (#121–134, #139 trong SYSTEM_API_OVERVIEW.md).
     Phạm vi dữ liệu OWN: chỉ truy cập các lớp được phân công (trừ tab OPEN xin nhận lớp).
     Bảng DB chính: classes, class_sessions, teacher_class_applications, attendance_records,
     attendance_audit_logs, class_assignments, assignment_submissions, official_exam_grades, grade_audit_logs.
@@ -15,6 +15,7 @@ tags:
   - name: TeacherAttendance
   - name: TeacherAssignments
   - name: TeacherGrades
+  - name: TeacherClassProgress
 
 paths:
   /staff/teacher/dashboard:
@@ -565,12 +566,130 @@ paths:
         '409':
           $ref: './common-schemas.yaml#/components/responses/Conflict'
 
+  /staff/teacher/class-progress:
+    get:
+      tags: [TeacherClassProgress]
+      operationId: getTeacherClassProgress
+      summary: "#139 Theo dõi tiến độ và cam kết của học viên trong lớp phụ trách"
+      description: >
+        Yêu cầu phiên STAFF của Giảng viên có phạm vi OWN và đủ bốn quyền đọc lớp, điểm danh,
+        bài tập và bảng điểm. Trả số liệu từ lớp đã duyệt, chưa hủy và được phân công cho giảng viên.
+        Danh sách gồm các ghi danh ENROLLED chưa chuyển lớp. Trang lọc danh sách theo họ tên, email
+        và trạng thái cam kết trên trình duyệt. Cảnh báo cam kết được tính khi đọc dữ liệu.
+      security:
+        - bearerAuth: []
+      x-permission: teacher.classes.view
+      x-additional-permissions: [attendance.view, assignments.view, grades.view]
+      x-scope: OWN
+      parameters:
+        - name: classId
+          in: query
+          required: true
+          schema:
+            $ref: './common-schemas.yaml#/components/schemas/Uuid'
+      responses:
+        '200':
+          description: Tổng quan lớp, danh sách học viên và số học viên cần chú ý.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeacherClassProgressDto'
+        '400':
+          $ref: './common-schemas.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: './common-schemas.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './common-schemas.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './common-schemas.yaml#/components/responses/NotFound'
+
 components:
   securitySchemes:
     bearerAuth:
       $ref: './common-schemas.yaml#/components/securitySchemes/bearerAuth'
 
   schemas:
+    TeacherClassProgressDto:
+      type: object
+      required: [summary, students, studentsToWatch]
+      properties:
+        summary:
+          $ref: '#/components/schemas/TeacherClassProgressSummaryDto'
+        students:
+          type: array
+          items:
+            $ref: '#/components/schemas/TeacherClassProgressStudentDto'
+        studentsToWatch:
+          type: integer
+          minimum: 0
+          description: Số ghi danh có trạng thái AT_RISK hoặc LOST trong lớp.
+
+    TeacherClassProgressSummaryDto:
+      type: object
+      required: [classId, scheduleDays, timeSlot, completedSessions, totalSessions, assignmentCount, passingScore]
+      properties:
+        classId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        scheduleDays:
+          type: string
+        timeSlot:
+          type: string
+          example: '18:00–20:00'
+        completedSessions:
+          type: integer
+          minimum: 0
+          description: Buổi chưa hủy đã hoàn tất hoặc đã có điểm danh.
+        totalSessions:
+          type: integer
+          minimum: 0
+          description: Số buổi chưa hủy trong lịch lớp, lấy số buổi của khóa khi lớp chưa có lịch thực tế.
+        assignmentCount:
+          type: integer
+          minimum: 0
+        passingScore:
+          type: [integer, 'null']
+          description: Mốc đạt của khóa học, null khi chưa cấu hình.
+
+    TeacherClassProgressStudentDto:
+      type: object
+      required: [enrollmentId, fullName, email, commitmentStatus, passedAssignments, missingAssignments, attendedSessions, absentSessions, midScore, finalScore]
+      properties:
+        enrollmentId:
+          $ref: './common-schemas.yaml#/components/schemas/Uuid'
+        fullName:
+          type: string
+        email:
+          type: string
+          description: Email tài khoản, hồ sơ hoặc khách đã ghi danh. Chuỗi rỗng khi chưa có email.
+        commitmentStatus:
+          type: string
+          enum: [VALID, AT_RISK, LOST, UNDETERMINED]
+          description: >
+            Dùng trạng thái đã lưu. VALID hiển thị AT_RISK khi thiếu từ hai bài hoặc nghỉ hơn 15% số buổi đã được điểm danh.
+            Việc xem cảnh báo không cập nhật cam kết trong DB.
+        passedAssignments:
+          type: integer
+          minimum: 0
+          description: Số bài đã được chấm PASS.
+        missingAssignments:
+          type: integer
+          minimum: 0
+          description: Bài được ghi MISSING hoặc chưa nộp và chưa được đánh giá, kể cả khi chưa có dòng bài nộp.
+        attendedSessions:
+          type: integer
+          minimum: 0
+          description: Điểm danh Present hoặc Late của buổi chưa hủy.
+        absentSessions:
+          type: integer
+          minimum: 0
+          description: Điểm danh Excused hoặc Unexcused của buổi chưa hủy. Buổi chưa điểm danh không tính là nghỉ.
+        midScore:
+          type: [integer, 'null']
+          description: Tổng điểm TOEIC chính thức giữa khóa, null khi chưa có điểm.
+        finalScore:
+          type: [integer, 'null']
+          description: Tổng điểm TOEIC chính thức cuối khóa, null khi chưa có điểm.
+
     TeacherSessionPlanDto:
       type: object
       required: [sessionId, classId, classCode, sessionNumber, date, time, topic, content, roomLabel]

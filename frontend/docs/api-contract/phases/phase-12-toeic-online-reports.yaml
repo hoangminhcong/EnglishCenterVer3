@@ -989,6 +989,7 @@ components:
             $ref: '#/components/schemas/ChartPointDto'
         monthlyRevenueMln6M:
           type: array
+          description: Học phí ghi danh theo giá đã chốt sau ưu đãi, tính theo triệu đồng.
           items:
             $ref: '#/components/schemas/ChartPointDto'
         studentsByCourse:
@@ -1029,7 +1030,7 @@ components:
             $ref: '#/components/schemas/ChartPointDto'
         netRevenueVnd:
           type: integer
-          description: Tổng agreed_tuition_vnd của các ghi danh ENROLLED trong kỳ.
+          description: Tổng agreed_tuition_vnd sau ưu đãi của ghi danh ENROLLED trong kỳ, loại STOPPED. Chỉ tiêu này không đối soát thanh toán.
         attendanceByBranch:
           type: array
           items:

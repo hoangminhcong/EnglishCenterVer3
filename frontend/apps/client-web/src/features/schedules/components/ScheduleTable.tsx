@@ -2,6 +2,8 @@ import { formatDate } from '@/utils/format'
 import ScheduleStatusBadge from '@/features/schedules/components/ScheduleStatusBadge'
 import type { PublicScheduleItem, ScheduleReference } from '@/features/schedules/types'
 
+import PromotionPrice from '@/features/courses/components/PromotionPrice'
+
 interface ScheduleTableProps {
   items: (PublicScheduleItem | ScheduleReference)[]
   startIndex: number
@@ -61,6 +63,7 @@ export default function ScheduleTable({ items, startIndex }: ScheduleTableProps)
 
                   <td className="px-4 py-4">
                     <div className="font-bold text-[#243B53]">{item.courseName}</div>
+                    {!reference && <PromotionPrice classId={item.id}/>}
                     {item.courseSubtitle && (
                       <div className="mt-0.5 text-xs font-medium text-[#64748B]">{item.courseSubtitle}</div>
                     )}

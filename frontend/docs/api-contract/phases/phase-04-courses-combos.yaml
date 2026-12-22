@@ -1,17 +1,18 @@
 openapi: 3.1.0
 info:
   title: Phase 04 — Courses & Course Combos
-  version: 1.0.0
+  version: 1.1.0
   description: >
-    6 APIs quản trị Danh mục khóa học TOEIC và Combo khóa học theo thứ tự lộ trình
-    (#68–73 trong SYSTEM_API_OVERVIEW.md).
-    Bảng DB chính: courses, course_combos, course_combo_items.
+    11 API quản trị khóa học, combo và ưu đãi (#68–73 và #140–144).
+    Bảng chính gồm courses, course_combos, course_combo_items, promotions, promotion_courses,
+    promotion_combos và promotion_usages.
 servers:
   - url: /api/v1
 
 tags:
   - name: AdminCourses
   - name: AdminCourseCombos
+  - name: AdminPromotions
 
 paths:
   /staff/courses:
@@ -207,12 +208,225 @@ paths:
         '409':
           $ref: './common-schemas.yaml#/components/responses/Conflict'
 
+  /staff/promotions:
+    get:
+      tags: [AdminPromotions]
+      operationId: listPromotions
+      summary: "#140 Danh sách ưu đãi, giá tự động và cơ sở"
+      security: [{ bearerAuth: [] }]
+      x-permission: courses.view
+      x-scope: ALL
+      responses:
+        '200':
+          description: Danh sách ưu đãi, giá tự động và cơ sở.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PromotionCatalog' }
+        '401': { $ref: './common-schemas.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: './common-schemas.yaml#/components/responses/Forbidden' }
+    post:
+      tags: [AdminPromotions]
+      operationId: createPromotion
+      summary: "#141 Tạo hoặc nhân bản chương trình bằng mã mới"
+      security: [{ bearerAuth: [] }]
+      x-permission: courses.create
+      x-scope: ALL
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PromotionTerms' }
+      responses:
+        '201':
+          description: Tạo hoặc nhân bản chương trình bằng mã mới.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Promotion' }
+        '401': { $ref: './common-schemas.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: './common-schemas.yaml#/components/responses/Forbidden' }
+        '400': { $ref: './common-schemas.yaml#/components/responses/BadRequest' }
+        '409': { $ref: './common-schemas.yaml#/components/responses/Conflict' }
+  /staff/promotions/{id}:
+    put:
+      tags: [AdminPromotions]
+      operationId: updatePromotion
+      summary: "#142 Cập nhật ưu đãi có kiểm tra version"
+      security: [{ bearerAuth: [] }]
+      x-permission: courses.update
+      x-scope: ALL
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PromotionTerms' }
+      responses:
+        '200':
+          description: Cập nhật ưu đãi có kiểm tra version.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Promotion' }
+        '401': { $ref: './common-schemas.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: './common-schemas.yaml#/components/responses/Forbidden' }
+        '404': { $ref: './common-schemas.yaml#/components/responses/NotFound' }
+        '400': { $ref: './common-schemas.yaml#/components/responses/BadRequest' }
+        '409': { $ref: './common-schemas.yaml#/components/responses/Conflict' }
+  /staff/promotions/{id}/status:
+    patch:
+      tags: [AdminPromotions]
+      operationId: switchPromotion
+      summary: "#143 Bật hoặc tạm dừng ưu đãi"
+      security: [{ bearerAuth: [] }]
+      x-permission: courses.update
+      x-scope: ALL
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PromotionStatusChange' }
+      responses:
+        '200':
+          description: Bật hoặc tạm dừng ưu đãi.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Promotion' }
+        '401': { $ref: './common-schemas.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: './common-schemas.yaml#/components/responses/Forbidden' }
+        '404': { $ref: './common-schemas.yaml#/components/responses/NotFound' }
+        '400': { $ref: './common-schemas.yaml#/components/responses/BadRequest' }
+        '409': { $ref: './common-schemas.yaml#/components/responses/Conflict' }
+  /staff/promotions/{id}/usages:
+    get:
+      tags: [AdminPromotions]
+      operationId: listPromotionUsages
+      summary: "#144 Lịch sử dùng và hủy, mới nhất trước"
+      security: [{ bearerAuth: [] }]
+      x-permission: courses.view
+      x-scope: ALL
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Lịch sử dùng và hủy, mới nhất trước.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/PromotionUsage' } }
+        '401': { $ref: './common-schemas.yaml#/components/responses/Unauthorized' }
+        '403': { $ref: './common-schemas.yaml#/components/responses/Forbidden' }
+        '404': { $ref: './common-schemas.yaml#/components/responses/NotFound' }
+
 components:
   securitySchemes:
     bearerAuth:
       $ref: './common-schemas.yaml#/components/securitySchemes/bearerAuth'
 
   schemas:
+    PromotionTerms:
+      type: object
+      description: >
+        Nhập mã khi VOUCHER, để code rỗng khi AUTO. Dùng courseIds cho COURSE, comboIds cho COMBO,
+        cả hai cho BOTH, để hai danh sách rỗng cho ALL. Giá combo chỉ được giảm khi stackable bật.
+        Bắt buộc gửi version khi sửa. Mã, kiểu áp dụng, quà, mức và trần giảm bị khóa sau lượt đầu.
+        Giờ bắt đầu được tính, giờ kết thúc bị loại trừ. Thời gian hiển thị theo Asia/Ho_Chi_Minh.
+      required: [name, applyMode, priority, discountType, discountValue, minOrderAmount, targetAudience, minGroupSize, earlyDays, scope, stackable, startAt, endAt, perStudentLimit, status, courseIds, comboIds]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 180 }
+        description: { type: [string, "null"], maxLength: 1500 }
+        code: { type: [string, "null"], pattern: '^[a-zA-Z0-9_-]{1,48}$' }
+        applyMode: { type: string, enum: [AUTO, VOUCHER] }
+        priority: { type: integer, minimum: 0 }
+        discountType: { type: string, enum: [PERCENT, FIXED_AMOUNT, GIFT] }
+        discountValue: { type: number, minimum: 0, multipleOf: 0.01, description: "Phần trăm trên 0 đến 100, số đồng nguyên dương hoặc 0 khi tặng quà." }
+        maxDiscountAmount: { type: [integer, "null"], minimum: 1, maximum: 999999999999999 }
+        giftNote: { type: [string, "null"], maxLength: 300 }
+        minOrderAmount: { type: integer, minimum: 0, maximum: 999999999999999 }
+        targetAudience: { type: string, enum: [ALL, NEW, RETURNING, EARLY_BIRD, GROUP] }
+        minGroupSize: { type: integer, minimum: 2, maximum: 100 }
+        earlyDays: { type: integer, minimum: 1, maximum: 365 }
+        campusId: { type: [string, "null"], format: uuid }
+        scope: { type: string, enum: [ALL, COURSE, COMBO, BOTH] }
+        stackable: { type: boolean, default: false }
+        startAt: { type: string, format: date-time }
+        endAt: { type: string, format: date-time }
+        usageLimit: { type: [integer, "null"], minimum: 1 }
+        perStudentLimit: { type: integer, minimum: 1 }
+        status: { type: string, enum: [DRAFT, ACTIVE, PAUSED] }
+        courseIds: { type: array, uniqueItems: true, maxItems: 500, items: { type: string, format: uuid } }
+        comboIds: { type: array, uniqueItems: true, maxItems: 500, items: { type: string, format: uuid } }
+        version: { type: [integer, "null"], minimum: 1 }
+    PromotionStatusChange:
+      type: object
+      required: [status, version]
+      properties:
+        status: { type: string, enum: [ACTIVE, PAUSED, DRAFT] }
+        version: { type: integer, minimum: 1 }
+    Promotion:
+      type: object
+      required: [id, terms, usedCount, everUsed, state]
+      properties:
+        id: { type: string, format: uuid }
+        terms: { $ref: '#/components/schemas/PromotionTerms' }
+        usedCount: { type: integer, minimum: 0 }
+        everUsed: { type: boolean }
+        state: { type: string, enum: [RUNNING, UPCOMING, EXPIRED, EXHAUSTED, PAUSED, DRAFT] }
+    PromotionCatalog:
+      type: object
+      required: [items, prices, campuses]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Promotion' } }
+        prices: { type: array, items: { $ref: '#/components/schemas/CoursePromotionPrice' } }
+        campuses:
+          type: array
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+    CoursePromotionPrice:
+      type: object
+      required: [courseId, comboId, classId, quote]
+      properties:
+        courseId: { type: [string, "null"], format: uuid }
+        comboId: { type: [string, "null"], format: uuid }
+        classId: { type: [string, "null"], format: uuid }
+        quote: { $ref: '#/components/schemas/TuitionQuote' }
+    TuitionQuote:
+      type: object
+      required: [originalPrice, discountAmount, finalPrice, promotionId, promotionVersion, promotionName, promotionCode, giftNote, badge]
+      properties:
+        originalPrice: { type: integer, minimum: 0 }
+        discountAmount: { type: integer, minimum: 0 }
+        finalPrice: { type: integer, minimum: 0 }
+        promotionId: { type: [string, "null"], format: uuid }
+        promotionVersion: { type: [integer, "null"], minimum: 1 }
+        promotionName: { type: [string, "null"] }
+        promotionCode: { type: [string, "null"] }
+        giftNote: { type: [string, "null"] }
+        badge: { type: [string, "null"] }
+    PromotionUsage:
+      type: object
+      required: [id, enrollmentId, enrollmentCode, studentName, studentId, classCode, promotionName, promotionCode, originalPrice, discountAmount, finalPrice, giftNote, groupSize, appliedAt, cancelledAt]
+      properties:
+        id: { type: string, format: uuid }
+        enrollmentId: { type: string, format: uuid }
+        enrollmentCode: { type: string }
+        studentId: { type: [string, "null"], format: uuid }
+        studentName: { type: string }
+        classCode: { type: string }
+        promotionName: { type: string }
+        promotionCode: { type: [string, "null"] }
+        originalPrice: { type: integer, minimum: 0 }
+        discountAmount: { type: integer, minimum: 0 }
+        finalPrice: { type: integer, minimum: 0 }
+        giftNote: { type: [string, "null"] }
+        groupSize: { type: integer, minimum: 1, maximum: 100 }
+        appliedAt: { type: string, format: date-time }
+        cancelledAt: { type: [string, "null"], format: date-time }
+
     CourseStatus:
       type: string
       enum: [DRAFT, ACTIVE, PAUSED, ARCHIVED]

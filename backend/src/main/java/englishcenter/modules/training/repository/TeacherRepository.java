@@ -46,6 +46,68 @@ public class TeacherRepository {
         return jdbc.sql("SELECT EXISTS (SELECT 1 FROM classes WHERE id=?)").param(classId).query(Boolean.class).single();
     }
 
+    public ClassProgressSummary classProgressSummary(UUID classId) {
+        return jdbc.sql("""
+                SELECT c.id AS class_id, slot.study_days AS schedule_days,
+                       TO_CHAR(slot.start_time, 'HH24:MI') || '–' || TO_CHAR(slot.end_time, 'HH24:MI') AS time_slot,
+                       sessions.completed_sessions,
+                       CASE WHEN sessions.has_schedule THEN sessions.total_sessions
+                            ELSE course.sessions_count END AS total_sessions,
+                       (SELECT COUNT(*)::int FROM class_assignments WHERE class_id=c.id) AS assignment_count,
+                       course.passing_score
+                FROM classes c
+                JOIN courses course ON course.id=c.course_id
+                JOIN schedule_slots slot ON slot.id=c.schedule_slot_id
+                CROSS JOIN LATERAL (
+                    SELECT COUNT(*) > 0 AS has_schedule,
+                           COUNT(*) FILTER (WHERE s.session_status<>'cancelled')::int AS total_sessions,
+                           COUNT(*) FILTER (WHERE s.session_status<>'cancelled' AND (
+                               s.session_status='completed' OR EXISTS (
+                                   SELECT 1 FROM attendance_records a WHERE a.session_id=s.id AND a.class_id=c.id
+                               )
+                           ))::int AS completed_sessions
+                    FROM class_sessions s WHERE s.class_id=c.id
+                ) sessions
+                WHERE c.id=?
+                """).param(classId).query(ClassProgressSummary.class).single();
+    }
+
+    public List<ClassProgressStudent> classProgressStudents(UUID classId) {
+        return jdbc.sql("""
+                SELECT e.id AS enrollment_id, COALESCE(NULLIF(sp.full_name,''), NULLIF(l.full_name,''), '') AS full_name,
+                       COALESCE(NULLIF(u.email,''), NULLIF(sp.email,''), NULLIF(l.email,''), '') AS email,
+                       CASE WHEN e.commitment_status='VALID' AND (homework.missing_assignments >= 2
+                            OR attendance.absent_sessions * 100 > (attendance.attended_sessions + attendance.absent_sessions) * 15)
+                            THEN 'AT_RISK' ELSE e.commitment_status END AS commitment_status,
+                       homework.passed_assignments, homework.missing_assignments,
+                       attendance.attended_sessions, attendance.absent_sessions,
+                       mid.total_score AS mid_score, fin.total_score AS final_score
+                FROM enrollments e
+                LEFT JOIN student_profiles sp ON sp.id=e.student_id
+                LEFT JOIN user_accounts u ON u.id=sp.user_id
+                LEFT JOIN leads l ON l.id=e.lead_id
+                CROSS JOIN LATERAL (
+                    SELECT COUNT(*) FILTER (WHERE sub.grade_status='PASS')::int AS passed_assignments,
+                           COUNT(*) FILTER (WHERE sub.grade_status='MISSING'
+                               OR (COALESCE(sub.grade_status,'')='' AND NOT COALESCE(sub.has_submission,FALSE)))::int AS missing_assignments
+                    FROM class_assignments a
+                    LEFT JOIN assignment_submissions sub ON sub.assignment_id=a.id AND sub.enrollment_id=e.id
+                    WHERE a.class_id=e.class_id
+                ) homework
+                CROSS JOIN LATERAL (
+                    SELECT COUNT(*) FILTER (WHERE ar.status IN ('Present','Late'))::int AS attended_sessions,
+                           COUNT(*) FILTER (WHERE ar.status IN ('Excused','Unexcused'))::int AS absent_sessions
+                    FROM attendance_records ar
+                    JOIN class_sessions s ON s.id=ar.session_id AND s.class_id=e.class_id
+                    WHERE ar.class_id=e.class_id AND ar.enrollment_id=e.id AND s.session_status<>'cancelled'
+                ) attendance
+                LEFT JOIN official_exam_grades mid ON mid.class_id=e.class_id AND mid.enrollment_id=e.id AND mid.category='MID'
+                LEFT JOIN official_exam_grades fin ON fin.class_id=e.class_id AND fin.enrollment_id=e.id AND fin.category='FINAL'
+                WHERE e.class_id=? AND e.registration_status='ENROLLED' AND e.academic_status<>'TRANSFERRED'
+                ORDER BY full_name, e.id
+                """).param(classId).query(ClassProgressStudent.class).list();
+    }
+
     public Optional<SessionOwner> findSessionOwner(UUID sessionId) {
         return jdbc.sql("""
                 SELECT s.id AS session_id, s.class_id, c.teacher_id

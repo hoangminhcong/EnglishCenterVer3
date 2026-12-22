@@ -16,4 +16,4 @@ Phase 00 chuẩn bị môi trường Java 25, kiểm tra build, phản hồi l�
 - 03–05 triển khai CMS, Supabase Storage, khóa học và nội dung công khai.
 - 06–10 nối CRM, đăng ký, xếp lớp, giảng viên và học viên. Dùng chung dữ liệu lớp và học viên giữa các luồng.
 - 11–12 hoàn thiện soạn đề, thi và báo cáo TOEIC. 13 triển khai Vườn Từ theo tài khoản học viên.
-- 14 nối Kế toán với phân quyền, danh mục khóa, ghi danh, buổi dạy và lớp quản lý qua migration 015.
+- 14 nối Kế toán với phân quyền, danh mục khóa, ghi danh, buổi dạy và lớp quản lý qua migration 016, sau ưu đãi ở migration 015.

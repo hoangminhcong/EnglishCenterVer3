@@ -1,22 +1,36 @@
 # Tiến độ English Center V3
 
-Đã triển khai Phase 00–13. Hợp đồng đã ghi nhận **138 API**, gồm cả xác nhận email đăng ký học viên. Hai portal đọc dữ liệu nghiệp vụ qua HTTP. Dữ liệu giả lập phục vụ kiểm thử được tách riêng trong thư mục `tests` của mỗi portal.
+Đã triển khai Phase 00–14. Hợp đồng đã ghi nhận **156 API**, gồm theo dõi lớp học, ưu đãi khóa học và kế toán. Hai portal đọc dữ liệu nghiệp vụ qua HTTP. Dữ liệu giả lập phục vụ kiểm thử được tách riêng trong thư mục `tests` của mỗi portal.
 
 | Phase | Phạm vi | API đã triển khai ở backend |
 | --- | --- | ---: |
 | 01 | Xác thực và hồ sơ | 12/12 |
 | 02 | Tài khoản và vai trò | 7/7 |
 | 03 | CMS và media | 12/12 |
-| 04 | Khóa học và combo | 6/6 |
-| 05 | Website công khai | 12/12 |
+| 04 | Khóa học, combo và ưu đãi | 11/11 |
+| 05 | Website công khai | 13/13 |
 | 06 | Sales CRM | 14/14 |
 | 07 | Lớp và giáo trình | 9/9 |
 | 08 | Học viên và xếp lớp | 7/7 |
-| 09 | Portal giảng viên | 14/14 |
+| 09 | Portal giảng viên | 15/15 |
 | 10 | Portal học viên | 3/3 |
 | 11 | Cấu hình và soạn đề TOEIC | 14/14 |
 | 12 | Thi TOEIC và báo cáo | 14/14 |
 | 13 | Vườn Từ | 14/14 |
+| 14 | Kế toán | 11/11 |
+
+## Chọn ưu đãi khi ghi danh (#101, #104–106)
+
+- Ở bước 2, Sale chọn trong danh sách chương trình còn hiệu lực, còn lượt và có lớp phù hợp. Với nhóm, Sale chọn tay và nhập số người trên từng hồ sơ. Bước 3 lọc lớp và bước 4 xác nhận lại học phí. Voucher vẫn cần mã hợp lệ.
+- Cập nhật [YAML Phase 06](../../frontend/docs/api-contract/phases/phase-06-sales-crm.yaml) và [API contract](../../frontend/docs/api-contract/SYSTEM_API_OVERVIEW.md). Dùng lại schema 015 và 145 API hiện có. Không có liên kết tự động giữa các thành viên nhóm.
+- Java 25 `verify` đạt 60/60, staff 24/24 và client 32/32. Lint và build thành công. Đã kiểm tra giao diện 1440 px và 390 px, lọc ưu đãi, ghi danh hai người, kiểm tra hạn mức từng người, trả suất khi hủy trên PostgreSQL riêng.
+
+## Ưu đãi khóa học (#140–145)
+
+- Admin quản lý ưu đãi trong tab thứ ba ở Quản lý khóa học. Web công khai hiển thị giá tự động trên danh sách, chi tiết khóa và lịch khai giảng. Sale kiểm tra mã và số người trong nhóm ở bước xác nhận. Xem [quy tắc tính học phí](../../frontend/docs/api-contract/SYSTEM_API_OVERVIEW.md#học-phí-sau-ưu-đãi).
+- Migration [015](../../database/migrations/015_course_promotions.sql) bổ sung chương trình, liên kết khóa và combo, lịch sử áp dụng. Ghi danh chốt học phí sau giảm trong cùng giao dịch với giữ suất. Hủy ghi danh trả suất và giữ lịch sử. Dashboard và báo cáo cộng học phí đã chốt. Chưa theo dõi số tiền đã đóng.
+- Java 25 `verify` đạt 58/58 trên PostgreSQL riêng được tạo từ 15 migration. Kiểm tra thêm trên bản sao dữ liệu với hai yêu cầu cùng lấy suất cuối, gửi lại yêu cầu, hủy ghi danh và đối chiếu báo cáo. Client đạt 32/32 và staff đạt 24/24, lint và build thành công. Đã kiểm tra hai portal bằng Chrome và đối chiếu YAML với 145 API.
+- Đã áp dụng và xác thực migration 015 trên PostgreSQL local. Học phí của các ghi danh cũ giữ nguyên. Chưa thêm chương trình mẫu vào dữ liệu đang dùng.
 
 ## Liên kết lớp theo email Sale xác nhận
 
@@ -156,6 +170,12 @@
 - Biên dịch backend Java 25 (`-o -DskipTests compile`, 105 file nguồn), typecheck (`tsc -b`) và lint (`oxlint`, 158 file) `staff-web` đều qua với 0 lỗi, 0 cảnh báo. Chưa chạy bộ test tự động hay kiểm thử trình duyệt theo yêu cầu.
 - Không thay đổi schema trên `dbEC` (giữ nguyên `001–010`).
 
+### Theo dõi lớp học (#139)
+
+- Thêm API đọc `GET /staff/teacher/class-progress?classId=…` và màn `/teacher/progress` trên `staff-web`. Màn hình dùng #122 để chọn lớp và dùng #139 cho tiến độ, điểm danh, BTVN, cam kết và điểm MID/FINAL. API kiểm tra phiên Giảng viên, phạm vi OWN, bốn quyền đọc và phân công lớp.
+- Cảnh báo `AT_RISK` chỉ dùng khi hiển thị số liệu cam kết. Dữ liệu lấy từ schema hiện có. Đã cập nhật [YAML Phase 09](../../frontend/docs/api-contract/phases/phase-09-teacher-portal.yaml) và [bảng tổng quan 139 API](../../frontend/docs/api-contract/SYSTEM_API_OVERVIEW.md).
+- Backend đạt 51/51 test, gồm tổng hợp và phân quyền trên PostgreSQL thử nghiệm riêng. Build, lint và 24/24 test staff đạt. Đã thử đăng nhập, chọn lớp và lọc bảng trên Chrome với backend thật trong môi trường thử nghiệm. Đã kiểm tra 139 operationId và 725 tham chiếu OpenAPI.
+
 ## Phase 10 · Cổng học viên (Nộp bài tập về nhà & Yêu cầu học vụ)
 
 - Đã hoàn thiện đủ 3/3 API [#33–35](../../frontend/docs/api-contract/phases/phase-10-student-portal.yaml) trong `modules/student` (`StudentPortalController`, `StudentPortalService`, `StudentPortalRepository`, `PortalDtos`) và mở route `POST /assignments/{id}/submissions`, `POST /support-requests` cho `PORTAL_CLIENT` trong `SecurityConfig`.
@@ -215,9 +235,16 @@
 
 ## Phase 14 · Kế toán và tài chính
 
-- Đã thêm vai trò STAFF `ACCOUNTANT` với phạm vi `ALL` và 10 quyền độc lập. Admin cấp tài khoản từ trang Quản lý tài khoản. Đã nối 11/11 API [#139–149](../../frontend/docs/api-contract/phases/phase-14-accounting.yaml), cập nhật schema chung, Phase 02, Phase 06 và [tổng quan hệ thống](../../frontend/docs/api-contract/SYSTEM_API_OVERVIEW.md).
+- Đã thêm vai trò STAFF `ACCOUNTANT` với phạm vi `ALL` và 10 quyền độc lập. Admin cấp tài khoản từ trang Quản lý tài khoản. Đã nối 11/11 API [#146–156](../../frontend/docs/api-contract/phases/phase-14-accounting.yaml), cập nhật schema chung, Phase 02, Phase 06 và [tổng quan hệ thống](../../frontend/docs/api-contract/SYSTEM_API_OVERVIEW.md).
 - `staff-web` có tổng quan thu chi và xuất bảng tính Excel XML, lịch sử đóng tiền, duyệt thu đủ, biên lai, hoàn tiền, chi vận hành, quỹ tiền mặt và ngân hàng. Sale có thể khai báo hình thức thu khi ghi danh và xem trạng thái đối soát. Ghi danh có phí chưa duyệt là khoản chờ. Không chuyển lịch sử ghi danh thành doanh thu đã duyệt.
 - Bảng lương lấy tất cả khóa học cho dropdown và lưu giá mỗi buổi theo UUID khóa. Số buổi căn cứ buổi hoàn thành hoặc có điểm danh, Giáo vụ theo lớp đã duyệt do mình tạo, Sale theo phiếu thu đã duyệt. Hỗ trợ điều chỉnh từng người, in phiếu, ghi nhận lương đã chuyển khoản, khóa và mở lại kỳ. Không có tích hợp chuyển tiền ngân hàng. Chỉ số doanh thu ghi danh của Admin được giữ riêng.
-- Java 25 `mvn25.ps1 -o clean verify` qua 54/54 test gồm các ca PostgreSQL tạm. Kiểm thử Kế toán dùng `ACCOUNTING_TEST_DB_URL` trỏ đến DB tạm tên kết thúc bằng `_test` đã migrate và seed core. Build, typecheck, lint toàn frontend và 57/57 test qua (client-web 32, staff-web 25). Đọc 15 YAML, 149 operationId, 819 tham chiếu hợp lệ. Đối chiếu 11 method và đường dẫn với controller.
-- Đã đăng nhập và kiểm tra bốn màn hình bằng trình duyệt trên DB tạm, lưu hai đơn giá trong cùng một lần, đối chiếu tổng lương, duyệt phiếu và kiểm tra thực thu, quỹ ngân hàng và hoa hồng. Chưa kiểm tra bản in và mở file xuất bằng Excel.
-- Theo phê duyệt của người dùng, Flyway đã áp dụng riêng [015](../../database/migrations/015_accounting.sql) và validate đủ 15 migration trên DB thật local. Đã kiểm tra API qua proxy của hai portal. Không tạo nhân sự, không ghi chứng từ thử vào DB thật. Cần Admin cấp tài khoản Kế toán và nhập định mức trước khi chi lương.
+- Kiểm thử Kế toán dùng `ACCOUNTING_TEST_DB_URL` và kiểm thử đào tạo dùng `TRAINING_TEST_DB_URL` trỏ đến DB tạm có tên kết thúc bằng `_test`, đã migrate và seed core.
+- Trên DB tạm đã thử lưu hai đơn giá cùng lúc, đối chiếu tổng lương, duyệt phiếu và kiểm tra thực thu, quỹ ngân hàng và hoa hồng. Chưa kiểm tra bản in và mở file xuất bằng Excel.
+
+## Tích hợp Theo dõi lớp, Ưu đãi và Kế toán
+
+- Giữ #139 cho Theo dõi lớp, #140–145 cho Ưu đãi và #146–156 cho Kế toán. Dùng [015 Ưu đãi](../../database/migrations/015_course_promotions.sql) và [016 Kế toán](../../database/migrations/016_accounting.sql). Đã thử cả cài mới và [nâng cấp từ bản Kế toán cũ](DATABASE.md) trên PostgreSQL tạm.
+- Ghi danh lưu phương thức thanh toán cùng giá gốc và giá sau ưu đãi. Bài kiểm thử liên thông tạo ưu đãi, kiểm tra giá công khai, ghi danh, đổi phương thức thu, kiểm tra chỉ có một lượt sử dụng, duyệt thu và đối chiếu doanh số Sale. Giữ khóa học phí đã chốt và chặn Sale sửa hoặc hủy sau đối soát.
+- Java 25 `mvn25.ps1 -o clean verify` qua 65/65 bài, không bỏ qua bài nào. Frontend build, typecheck, lint và 57/57 bài kiểm thử đều qua (client-web 32, staff-web 25). Đã đọc 15 YAML, 156 operationId, 865 tham chiếu hợp lệ và đối chiếu 11 phương thức cùng đường dẫn Kế toán với controller.
+- Trên trình duyệt với dữ liệu giả lập, Giảng viên chuyển được giữa hai lớp, Kế toán xem được bốn màn hình và đơn giá riêng theo từng khóa, Admin tạo được ưu đãi tự động. API công khai trả đúng giá giảm 10% cho cả bốn khóa thử nghiệm.
+- Đã sao lưu DB local theo phê duyệt, kiểm tra bản sao, chuyển lịch sử Kế toán sang 016, áp dụng 015 Ưu đãi và validate đủ 16 migration. Số tài khoản, ghi danh, phiếu thu, phiếu hoàn, phiếu chi và kỳ lương không đổi. Đã kiểm tra kết nối qua cả hai portal. Không ghi nghiệp vụ thử vào DB thật khi hợp nhất.

@@ -3,7 +3,7 @@ info:
   title: Phase 14 — Kế toán và tài chính
   version: 1.0.0
   description: >
-    11 API #139–149 cho ACCOUNTANT thuộc STAFF, phạm vi ALL. Múi giờ Asia/Ho_Chi_Minh.
+    11 API #146–156 cho ACCOUNTANT thuộc STAFF, phạm vi ALL. Múi giờ Asia/Ho_Chi_Minh.
     Các trường tiền tính bằng VNĐ nguyên. Các lệnh ghi lương gửi cả version kỳ và settingsVersion
     từ lần đọc gần nhất. Khi nhận 409 cần đọc lại trước khi xác nhận.
 servers:
@@ -15,7 +15,7 @@ paths:
     get:
       tags: [Accounting]
       operationId: accountingOverview
-      summary: "#139 Tổng quan tài chính"
+      summary: "#146 Tổng quan tài chính"
       description: >-
         Thực thu theo ngày duyệt. Lợi nhuận bằng thu trừ hoàn, lương đã chi và chi vận hành. Chi chung có branchId null.
       security:
@@ -42,7 +42,7 @@ paths:
     get:
       tags: [Accounting]
       operationId: accountingPayments
-      summary: "#140 Lịch sử đóng tiền và hoàn tiền"
+      summary: "#147 Lịch sử đóng tiền và hoàn tiền"
       description: >-
         Kỳ theo ngày ghi danh với phiếu đang chờ và ngày ghi sổ với chứng từ đã duyệt hoặc đã hoàn. Mã chờ là mã ghi danh. Dùng id của phiếu chờ để duyệt và enrollmentId của biên lai để hoàn.
       security:
@@ -69,9 +69,9 @@ paths:
     post:
       tags: [Accounting]
       operationId: accountingApprove
-      summary: "#141 Duyệt thu đủ học phí"
+      summary: "#148 Duyệt thu đủ học phí"
       description: >-
-        Khóa ghi danh ENROLLED theo phiên bản, thu đủ học phí thỏa thuận dương một lần. Không ghi trùng mã giao dịch ngân hàng.
+        Khóa ghi danh ENROLLED theo phiên bản, thu đủ học phí dương sau ưu đãi một lần. Không ghi trùng mã giao dịch ngân hàng.
       security:
         - bearerAuth: []
       x-permission: finance.payments.update
@@ -100,7 +100,7 @@ paths:
     post:
       tags: [Accounting]
       operationId: accountingRefund
-      summary: "#142 Hoàn tiền theo phiếu đã duyệt"
+      summary: "#149 Hoàn tiền theo phiếu đã duyệt"
       description: >-
         UUID id do client sinh cho từng phiếu. Tổng hoàn không vượt tiền đã thu. Số tiền hoàn nhập dương. Ghi vào ngày hiện tại.
       security:
@@ -129,7 +129,7 @@ paths:
     get:
       tags: [Accounting]
       operationId: accountingExpenses
-      summary: "#143 Chi phí và số dư sổ quỹ"
+      summary: "#150 Chi phí và số dư sổ quỹ"
       description: >-
         Số dư tiền mặt và ngân hàng lũy kế đến hết tháng từ chứng từ đã ghi sổ, khởi điểm bằng 0. Danh sách chỉ gồm các khoản chi vận hành trong tháng.
       security:
@@ -154,7 +154,7 @@ paths:
     post:
       tags: [Accounting]
       operationId: accountingExpense
-      summary: "#144 Lập phiếu chi"
+      summary: "#151 Lập phiếu chi"
       description: >-
         UUID id do client sinh cho từng phiếu. Bỏ branchId hoặc gửi null nếu chi chung. Ghi vào ngày hiện tại.
       security:
@@ -183,7 +183,7 @@ paths:
     get:
       tags: [Accounting]
       operationId: accountingPayroll
-      summary: "#145 Bảng lương và danh mục toàn bộ khóa học"
+      summary: "#152 Bảng lương và danh mục toàn bộ khóa học"
       description: >-
         Danh sách courses bao gồm cả khóa chưa mở và đã lưu trữ. Một dòng cho mỗi nhân sự. Tổng theo từng khóa dạy, số lớp Giáo vụ quản lý hoặc hoa hồng trên phiếu Sale được duyệt trong tháng.
       security:
@@ -210,7 +210,7 @@ paths:
     put:
       tags: [Accounting]
       operationId: accountingConfigure
-      summary: "#146 Cập nhật định mức và đơn giá theo khóa"
+      summary: "#153 Cập nhật định mức và đơn giá theo khóa"
       description: >-
         teacher là ánh xạ UUID khóa học sang đơn giá VNĐ mỗi buổi, giữ giá cũ với khóa bỏ qua. apply=true cập nhật các dòng chưa chi trong kỳ đang mở. apply=false chỉ thay định mức cho dòng mới.
       security:
@@ -241,7 +241,7 @@ paths:
     put:
       tags: [Accounting]
       operationId: accountingEdit
-      summary: "#147 Điều chỉnh lương cá nhân"
+      summary: "#154 Điều chỉnh lương cá nhân"
       description: >-
         base là phụ cấp với giảng viên hoặc lương cứng với Giáo vụ và Sale. Gửi đủ giá cho từng khóa đang dạy, teacher rỗng với vai trò khác. Hệ thống tính lại số lượng và tổng.
       security:
@@ -275,7 +275,7 @@ paths:
     post:
       tags: [Accounting]
       operationId: accountingPay
-      summary: "#148 Xác nhận đã chuyển lương"
+      summary: "#155 Xác nhận đã chuyển lương"
       description: >-
         Kiểm tra lại tổng dương, đơn giá, kỳ và trạng thái. Xác nhận khoản đã chuyển khoản, ghi chi vào ngày hiện tại và đóng băng phiếu. Không kết nối ngân hàng.
       security:
@@ -309,7 +309,7 @@ paths:
     put:
       tags: [Accounting]
       operationId: accountingLock
-      summary: "#149 Khóa hoặc mở lại kỳ lương"
+      summary: "#156 Khóa hoặc mở lại kỳ lương"
       description: >-
         Khóa kỳ chốt dữ liệu và chặn điều chỉnh, chi trả. Mở lại giữ nguyên phiếu đã chi.
       security:
@@ -413,8 +413,18 @@ components:
         branchId: { $ref: './common-schemas.yaml#/components/schemas/Uuid' }
         branch: { type: string }
         sale: { type: string }
-        originalVnd: { type: integer, format: int64, minimum: 0 }
-        amountVnd: { type: integer, format: int64, minimum: 0 }
+        originalVnd:
+          type: integer
+          format: int64
+          minimum: 0
+          description: >
+            Giá gốc lúc ghi danh trước ưu đãi. Với combo lấy giá lớn hơn giữa tổng giá niêm yết
+            các khóa và giá combo trước ưu đãi. Ghi danh cũ thiếu giá gốc dùng học phí đã chốt.
+        amountVnd:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Học phí sau ưu đãi với phiếu chờ hoặc đã duyệt. Với phiếu hoàn là số tiền hoàn.
         refundableVnd: { type: integer, format: int64, minimum: 0 }
         method: { $ref: '#/components/schemas/NullableMethod' }
         reference: { type: string }

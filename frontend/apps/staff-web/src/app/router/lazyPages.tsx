@@ -115,6 +115,11 @@ export const TeacherGradebookPage = lazyWithRetry(() =>
     default: m.TeacherGradebookPage,
   })),
 )
+export const TeacherProgressPage = lazyWithRetry(() =>
+  import('@/features/teacher/pages/TeacherProgressPage').then((m) => ({
+    default: m.TeacherProgressPage,
+  })),
+)
 export const TeacherSchedulePage = lazyWithRetry(() =>
   import('@/features/teacher/pages/TeacherSchedulePage').then((m) => ({
     default: m.TeacherSchedulePage,

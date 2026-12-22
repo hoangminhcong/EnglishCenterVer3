@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { ArrowLeft, CalendarDays, MessageSquarePlus, Target } from 'lucide-react'
 import { SCHEDULE_PATH } from '@/config/center-info'
 import type { Course } from '@/features/courses/types'
+import PromotionPrice from './PromotionPrice'
 
 interface CourseHeroProps {
   course: Course
@@ -69,6 +70,7 @@ export default function CourseHero({ course, onConsultClick }: CourseHeroProps) 
             </p>
           )}
 
+          {course.tuitionFee > 0 && <PromotionPrice courseId={course.id} hero/>}
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3.5">
             <button
               type="button"
