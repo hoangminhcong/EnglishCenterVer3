@@ -2,7 +2,7 @@
 
 Phase 00 chuẩn bị môi trường Java 25, kiểm tra build, phản hồi lỗi, phân trang, CORS, cấu hình bảo vệ route và Flyway trên PostgreSQL local. Những chức năng cần dữ liệu nghiệp vụ được triển khai tại phase đầu tiên sử dụng chúng.
 
-## Mỗi phase từ 01 đến 13
+## Mỗi phase từ 01 đến 14
 
 1. Đọc [contract](../../frontend/docs/api-contract/phases), giao diện và SQL liên quan. Xác định request, response, quyền, phạm vi và trạng thái lỗi. Ghi lại chỗ chưa thống nhất.
 2. Triển khai theo module hiện tại, bổ sung migration nếu cần. Kiểm tra transaction, ràng buộc DB và Idempotency-Key ở các thao tác có khai báo.
@@ -16,3 +16,4 @@ Phase 00 chuẩn bị môi trường Java 25, kiểm tra build, phản hồi l�
 - 03–05 triển khai CMS, Supabase Storage, khóa học và nội dung công khai.
 - 06–10 nối CRM, đăng ký, xếp lớp, giảng viên và học viên. Dùng chung dữ liệu lớp và học viên giữa các luồng.
 - 11–12 hoàn thiện soạn đề, thi và báo cáo TOEIC. 13 triển khai Vườn Từ theo tài khoản học viên.
+- 14 nối Kế toán với phân quyền, danh mục khóa, ghi danh, buổi dạy và lớp quản lý qua migration 015.

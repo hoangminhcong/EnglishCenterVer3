@@ -7,7 +7,7 @@
 
 BEGIN;
 
--- 1. 5 Vai trò hệ thống cố định (1 Học viên + 4 Nhân sự)
+-- 1. Vai trò ban đầu (migration 015 đã tạo ACCOUNTANT và quyền Kế toán)
 INSERT INTO roles (code, label, short_badge, portal_type, default_scope_type, default_landing_route, description)
 VALUES
     ('STUDENT',  'Học viên (Student)',             'Học viên',   'CLIENT', 'CLIENT', '/student',          'Học viên sử dụng cổng học tập, Vườn Từ và thi TOEIC Online.'),

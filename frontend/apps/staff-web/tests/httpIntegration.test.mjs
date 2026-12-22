@@ -4,6 +4,7 @@ import { testAuthoringApi } from '../src/features/learning/api/testAuthoringApi.
 import { coursesApi } from '../src/features/courses/api/coursesApi.ts'
 import { cmsApi } from '../src/features/content/api/cmsApi.ts'
 import { uploadMedia } from '../src/features/content/api/mediaApi.ts'
+import { accountingApi, payrollCommands } from '../src/features/accounting/accountingApi.ts'
 import { accountsApi } from '../src/features/accounts/api/accountsApi.ts'
 import { authService } from '../src/features/auth/services/authService.ts'
 import { salesApi } from '../src/features/sales/services/salesApi.ts'
@@ -45,6 +46,33 @@ test('staff authenticates over HTTP, refreshes once on 401 and submits the displ
   await authService.logout()
   assert.equal(calls.filter(p => p.endsWith('/refresh')).length, 1)
   assert.equal(calls.at(-1), '/api/v1/auth/logout')
+})
+
+test('accountant sends course IDs and both revisions to the authorized payroll endpoints', async (t) => {
+  const user = { portalType: 'STAFF', userId: 'u2', employeeId: 'e2', username: 'finance',
+    role: 'ACCOUNTANT', scopeType: 'ALL', permissions: ['finance.payroll.view', 'finance.payroll.update'],
+    defaultLandingRoute: '/accounting/overview', fullName: 'Kế toán' }
+  const revision = { version: 3, settingsVersion: 8 }
+  const rates = { teacher: { first: 400000, second: 420000 }, academicBase: 0, perClass: 0, salesBase: 0, percent: 5 }
+  const path = '/api/v1/staff/accounting/payroll/2026-12'
+  const calls = []
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    const { pathname } = new URL(url)
+    if (pathname.endsWith('/auth/login')) return Response.json({ user, accessToken: 'sample' })
+    if (pathname.endsWith('/auth/logout')) return new Response(null, { status: 204 })
+    assert.equal(options.headers.Authorization, 'Bearer sample')
+    if (pathname.endsWith('/auth/me/profile')) return Response.json(user)
+    calls.push(options.method + ' ' + pathname)
+    if (pathname === path) return Response.json({ ...revision, courses: [], lines: [], rates, locked: false })
+    assert.deepEqual(JSON.parse(options.body), { revision, rates, apply: true })
+    return new Response(null, { status: 204 })
+  })
+  const { session } = await authService.login({ identifier: 'finance', password: 'test' })
+  assert.equal(isPermittedStaffRoute(session, '/accounting/payroll'), true)
+  const data = await accountingApi.payroll('2026-12')
+  await payrollCommands('2026-12', data).configure(data.rates, true)
+  assert.deepEqual(calls, ['GET ' + path, 'PUT ' + path + '/rates'])
+  await authService.logout()
 })
 
 test('a rejected demo login never opens an offline staff session', async (t) => {

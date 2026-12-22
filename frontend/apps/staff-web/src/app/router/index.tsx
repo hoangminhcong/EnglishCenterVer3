@@ -8,6 +8,7 @@ import {
   AcademicClassesPage,
   AcademicCourseContentPage,
   AcademicStudentsPage,
+  AccountingPage,
   AccountsPage,
   AchievementsPage,
   BranchesPage,
@@ -97,6 +98,39 @@ export const staffRouter = createBrowserRouter([
         ),
       },
 
+      { path: '/accounting', element: <Navigate to="/accounting/overview" replace /> },
+      {
+        path: '/accounting/overview',
+        element: (
+          <PermissionGuard permission="finance.dashboard.view">
+            {renderLazy(<AccountingPage page="overview" key="overview" />)}
+          </PermissionGuard>
+        ),
+      },
+      {
+        path: '/accounting/payments',
+        element: (
+          <PermissionGuard permission="finance.payments.view">
+            {renderLazy(<AccountingPage page="payments" key="payments" />)}
+          </PermissionGuard>
+        ),
+      },
+      {
+        path: '/accounting/payroll',
+        element: (
+          <PermissionGuard permission="finance.payroll.view">
+            {renderLazy(<AccountingPage page="payroll" key="payroll" />)}
+          </PermissionGuard>
+        ),
+      },
+      {
+        path: '/accounting/expenses',
+        element: (
+          <PermissionGuard permission="finance.expenses.view">
+            {renderLazy(<AccountingPage page="expenses" key="expenses" />)}
+          </PermissionGuard>
+        ),
+      },
       // ==================== ACADEMIC PORTAL ROUTES ====================
       { path: '/academic/dashboard', element: <Navigate to="/academic/students" replace /> },
       {

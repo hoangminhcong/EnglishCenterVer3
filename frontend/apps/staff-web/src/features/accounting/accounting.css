@@ -1,0 +1,64 @@
+.finance-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr));
+  gap: 14px;
+  margin-bottom: 20px;
+}
+.finance-cards article,
+.finance-panel {
+  padding: 18px;
+  border: 1px solid var(--portal-rule);
+  border-radius: 16px;
+  background: white;
+  box-shadow: 0 2px 6px #23445b08;
+  min-width: 0;
+}
+.finance-cards article {
+  display: grid;
+  gap: 7px;
+  border-top: 3px solid #3182bc;
+  font-variant-numeric: tabular-nums;
+}
+.finance-cards article:nth-child(2) { border-top-color: #d59736; }
+.finance-cards article:nth-child(3) { border-top-color: #756ec4; }
+.finance-cards article:nth-child(4) { border-top-color: #179777; }
+.finance-cards span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 650;
+}
+.finance-cards strong { font-size: 21px; overflow-wrap: anywhere; }
+.finance-cards small { color: var(--portal-meta); font-size: 13px; }
+.finance-code { display: inline-block; max-width: 13em; overflow-wrap: anywhere; white-space: normal; }
+.finance-form { display: grid; gap: 16px; }
+.finance-form legend { font-size: 15px; font-weight: 700; padding: 0 6px; }
+.finance-form .wf-field { color: var(--portal-ink); font-size: 13px; }
+.finance-pair { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 14px; }
+.finance-fields { margin: 14px 0; }
+.finance-fields > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--portal-rule);
+  gap: 8px;
+}
+.finance-fields dd { overflow-wrap: anywhere; font-weight: 600; }
+.finance .wf-buttons { flex-wrap: wrap; }
+.finance [role="status"] { margin: 10px 0; color: #166647; }
+@media (max-width: 640px) {
+  .finance-pair { grid-template-columns: 1fr; }
+  .finance-form .finance-panel { padding: 12px; }
+}
+@media print {
+  body:has(.finance-print) * { visibility: hidden; }
+  body:has(.finance-print) :has(.finance-print) {
+    position: static !important;
+    overflow: visible !important;
+    transform: none !important;
+    max-height: none !important;
+  }
+  .finance-print, .finance-print * { visibility: visible !important; }
+  .finance-print { position: absolute; inset: 0; padding: 20px; background: white; }
+}

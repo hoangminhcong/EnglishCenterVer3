@@ -387,13 +387,13 @@ export function AccountsPage() {
                           options={roles}
                           defaultValue={item?.role ?? ''}
                           onChange={setSelectedRole}
-                          className="sm:grid-cols-4"
+                          className="sm:grid-cols-3 lg:grid-cols-5"
                         />
                         <AccountOptionCards
                           label="Phạm vi dữ liệu"
                           name="scopeType"
                           key={selectedRole + (defaultScope ?? '')}
-                          options={self ? scopes.filter(([type]) => type === 'ALL') : scopes}
+                          options={self || selectedRole === 'ACCOUNTANT' ? scopes.filter(([type]) => type === 'ALL') : scopes}
                           defaultValue={defaultScope ?? ''}
                         />
                       </div>

@@ -51,6 +51,12 @@ public class AdminAccountService {
     }
 
     @Transactional(readOnly = true)
+    private static void checkScope(String role, Profile profile) {
+        if ("ACCOUNTANT".equals(role) && !"ALL".equals(profile.scope())) {
+            throw new ApiException(BAD_REQUEST, "Kế toán cần phạm vi toàn trung tâm.");
+        }
+    }
+
     public Accounts list(AuthUserSession user, Filter filter, PageQuery page) {
         require(user, "accounts.view");
         return directory.list(filter, page);
@@ -64,6 +70,7 @@ public class AdminAccountService {
         var role = admin.role(input.role());
         var profile = new Profile(input.fullName(), value(input.phone(), ""), input.branchId(), input.departmentId(),
                 value(input.scopeType(), role.defaultScopeType()), value(input.jobTitle(), ""));
+        checkScope(input.role(), profile);
         validate(profile, null);
         String email = identifierKey(input.email());
         if (accounts.identifierExists(identifierKey(input.username()), email)) {
@@ -92,6 +99,7 @@ public class AdminAccountService {
                 input.branchId() == null ? before.branchId() : input.branchId().id(),
                 input.departmentId() == null ? before.departmentId() : input.departmentId().id(),
                 scope, value(input.jobTitle(), before.jobTitle()));
+        checkScope(role, profile);
         validate(profile, before);
         admin.update(actor.userId(), id, next == null ? null : next.id(), profile);
         if (changedRole || !scope.equals(before.scopeType()) || !Objects.equals(profile.branchId(), before.branchId())) {

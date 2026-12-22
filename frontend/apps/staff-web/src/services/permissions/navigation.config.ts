@@ -1,6 +1,34 @@
 import type { AuthenticatedStaffSessionDto, PermissionCode } from '@english-center/contracts'
 export const staffPages = [
   {
+    role: 'ACCOUNTANT',
+    path: '/accounting/overview',
+    title: 'Tổng quan doanh thu',
+    icon: 'fin_overview',
+    permission: 'finance.dashboard.view',
+  },
+  {
+    role: 'ACCOUNTANT',
+    path: '/accounting/payments',
+    title: 'Lịch sử đóng tiền',
+    icon: 'fin_payments',
+    permission: 'finance.payments.view',
+  },
+  {
+    role: 'ACCOUNTANT',
+    path: '/accounting/payroll',
+    title: 'Trả lương nhân sự',
+    icon: 'fin_payroll',
+    permission: 'finance.payroll.view',
+  },
+  {
+    role: 'ACCOUNTANT',
+    path: '/accounting/expenses',
+    title: 'Chi phí & Sổ quỹ',
+    icon: 'fin_expenses',
+    permission: 'finance.expenses.view',
+  },
+  {
     role: 'ADMIN',
     path: '/dashboard',
     icon: 'dashboard',
@@ -193,6 +221,7 @@ export const roleGroup = {
   SALES: 'Tuyển sinh (Sales CRM)',
   ACADEMIC: 'Giáo vụ & Học viên',
   TEACHER: 'Giảng viên',
+  ACCOUNTANT: 'Kế toán & Tài chính',
 } as const
 type RouteWithIcon = Extract<(typeof staffPages)[number], { icon: string }>
 export type StaffNavIconName = RouteWithIcon['icon'] | 'cms_hub' | 'learning_hub'

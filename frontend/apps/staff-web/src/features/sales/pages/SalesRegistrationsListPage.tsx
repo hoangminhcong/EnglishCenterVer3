@@ -62,6 +62,7 @@ export function SalesRegistrationsListPage() {
           { label: 'Sĩ số', tone: 'support' },
           'Giảng viên',
           { label: 'Cam kết', tone: 'status' },
+          'Học phí',
           'Thao tác',
         ],
         registrations.map((r) => {
@@ -79,7 +80,8 @@ export function SalesRegistrationsListPage() {
               text(r, 'teacherName', 'teacher'),
               { VALID: 'Còn', LOST: 'Mất', UNDETERMINED: 'Chưa xác định' }[text(r, 'commitment', 'commitmentStatus')] ??
                 text(r, 'commitment', 'commitmentStatus'),
-              can('sales.registrations.update') && <div key="actions" className="wf-buttons sales-row-actions">
+              r.paymentApproved ? 'Đã duyệt' : Number(r.tuitionVnd) > 0 ? 'Chờ duyệt' : 'Miễn phí',
+              !r.paymentApproved && can('sales.registrations.update') && <div key="actions" className="wf-buttons sales-row-actions">
                 <Link className="wf-link section-row-action" to={'/sales/registrations/new?edit=' + routeId(id)}>Sửa</Link>
                 <button
                   type="button"

@@ -1,10 +1,10 @@
 openapi: 3.1.0
 info:
   title: English Center V3 — Common Schemas & Reusable Components
-  version: 1.0.0
+  version: 1.1.0
   description: >
     Tập hợp các schema, header, response lỗi và cơ chế bảo mật dùng chung cho toàn bộ
-    13 file phase OpenAPI của hệ thống English Center V3 (Base URL: /api/v1).
+    14 file phase OpenAPI của hệ thống English Center V3 (Base URL: /api/v1).
 
 paths: {}
 
@@ -86,10 +86,10 @@ components:
       enum: [CLIENT, STAFF]
     StaffRole:
       type: string
-      enum: [ADMIN, SALES, ACADEMIC, TEACHER]
+      enum: [ADMIN, SALES, ACADEMIC, TEACHER, ACCOUNTANT]
     AccountRole:
       type: string
-      enum: [STUDENT, ADMIN, SALES, ACADEMIC, TEACHER]
+      enum: [STUDENT, ADMIN, SALES, ACADEMIC, TEACHER, ACCOUNTANT]
     AccessScopeType:
       type: string
       enum: [CLIENT, OWN, TEAM, BRANCH, ALL]

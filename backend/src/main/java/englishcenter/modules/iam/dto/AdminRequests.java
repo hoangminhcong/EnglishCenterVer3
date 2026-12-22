@@ -16,7 +16,7 @@ import tools.jackson.databind.annotation.JsonDeserialize;
 public final class AdminRequests {
     private AdminRequests() {}
 
-    private static final String STAFF_ROLE = "ADMIN|SALES|ACADEMIC|TEACHER";
+    private static final String STAFF_ROLE = "ADMIN|SALES|ACADEMIC|TEACHER|ACCOUNTANT";
     private static final String STAFF_SCOPE = "ALL|BRANCH|TEAM|OWN";
 
     public record Filter(@Pattern(regexp = "STAFF|STUDENT") String accountType,

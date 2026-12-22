@@ -85,6 +85,7 @@ export function AccountOptionCards({
 const roleStyles: Record<StaffRole, string> = {
   ADMIN: 'border-sky-200/80 bg-sky-50 text-sky-700',
   SALES: 'border-amber-200/80 bg-amber-50 text-amber-800',
+  ACCOUNTANT: 'border-teal-200/80 bg-teal-50 text-teal-700',
   TEACHER: 'border-indigo-200/80 bg-indigo-50 text-indigo-700',
   ACADEMIC: 'border-emerald-200/80 bg-emerald-50 text-emerald-700',
 }

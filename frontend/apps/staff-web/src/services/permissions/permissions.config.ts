@@ -13,6 +13,7 @@ export const STAFF_ROLE_LABELS: Record<StaffRole, string> = {
   SALES: 'Tư vấn tuyển sinh (Sale)',
   ACADEMIC: 'Giáo vụ đào tạo',
   TEACHER: 'Giảng viên TOEIC',
+  ACCOUNTANT: 'Kế toán',
 }
 
 export const ACCESS_SCOPE_LABELS: Record<AccessScopeType, string> = {
@@ -72,6 +73,15 @@ export const ROLE_DEFINITIONS: readonly RoleDefinitionMeta[] = [
       'Quản lý học viên, điều phối lớp học, xếp lớp hàng tháng, duyệt hồ sơ đăng ký và xử lý yêu cầu học vụ.',
   },
   {
+    role: 'ACCOUNTANT',
+    label: STAFF_ROLE_LABELS.ACCOUNTANT,
+    shortBadge: 'Kế toán',
+    defaultScopeType: 'ALL',
+    scope: 'all',
+    defaultLandingRoute: '/accounting/overview',
+    description: 'Đối soát học phí, hoàn tiền, trả lương và quản lý sổ quỹ.',
+  },
+  {
     role: 'TEACHER',
     label: STAFF_ROLE_LABELS.TEACHER,
     shortBadge: 'Giảng viên',
@@ -94,6 +104,7 @@ type PermissionModuleGroup =
   | 'Learning Content'
   | 'TOEIC Configuration'
   | 'Reports'
+  | 'Accounting'
 
 export interface PermissionMetaItem {
   code: PermissionCode
@@ -140,6 +151,16 @@ export const PERMISSION_CATALOG: readonly PermissionMetaItem[] = [
   { code: 'sales.registrations.review', group: 'Sales', label: 'Xét duyệt hồ sơ đăng ký chuyển sang Xếp lớp (Giáo vụ)' },
 
   // 5. Accounting
+  { code: 'finance.dashboard.view', group: 'Accounting', label: 'Xem tổng quan tài chính' },
+  { code: 'finance.payments.view', group: 'Accounting', label: 'Tra cứu phiếu thu và hoàn tiền' },
+  { code: 'finance.payments.update', group: 'Accounting', label: 'Duyệt phiếu thu' },
+  { code: 'finance.refunds.create', group: 'Accounting', label: 'Lập phiếu hoàn tiền' },
+  { code: 'finance.payroll.view', group: 'Accounting', label: 'Xem bảng lương' },
+  { code: 'finance.payroll.update', group: 'Accounting', label: 'Cập nhật đơn giá và bảng lương' },
+  { code: 'finance.payroll.pay', group: 'Accounting', label: 'Xác nhận chi lương' },
+  { code: 'finance.payroll.lock', group: 'Accounting', label: 'Khóa và mở lại kỳ lương' },
+  { code: 'finance.expenses.view', group: 'Accounting', label: 'Xem chi phí và sổ quỹ' },
+  { code: 'finance.expenses.create', group: 'Accounting', label: 'Lập phiếu chi' },
 
   // 6. Academic
   { code: 'academic.dashboard.view', group: 'Academic', label: 'Xem Academic Dashboard' },
@@ -303,6 +324,18 @@ export const FIXED_ROLE_PERMISSIONS: Readonly<Record<StaffRole, readonly Permiss
     'course-content.update',
     'sales.registrations.review',
   ],
+  ACCOUNTANT: [
+    'finance.dashboard.view',
+    'finance.payments.view',
+    'finance.payments.update',
+    'finance.refunds.create',
+    'finance.payroll.view',
+    'finance.payroll.update',
+    'finance.payroll.pay',
+    'finance.payroll.lock',
+    'finance.expenses.view',
+    'finance.expenses.create',
+  ],
   TEACHER: [
     'teacher.dashboard.view',
     'teacher.classes.view',
@@ -378,6 +411,10 @@ const LANDING_ROUTE_CANDIDATES: readonly {
   path: string
   requiredPermissions: readonly PermissionCode[]
 }[] = [
+  { path: '/accounting/overview', requiredPermissions: ['finance.dashboard.view'] },
+  { path: '/accounting/payments', requiredPermissions: ['finance.payments.view'] },
+  { path: '/accounting/payroll', requiredPermissions: ['finance.payroll.view'] },
+  { path: '/accounting/expenses', requiredPermissions: ['finance.expenses.view'] },
   { path: '/dashboard', requiredPermissions: ['dashboard.view'] },
   { path: '/sales/dashboard', requiredPermissions: ['sales.dashboard.view'] },
   { path: '/teacher/dashboard', requiredPermissions: ['teacher.dashboard.view'] },

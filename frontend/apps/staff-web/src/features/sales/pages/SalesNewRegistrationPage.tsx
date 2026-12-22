@@ -40,6 +40,7 @@ function RegistrationForm({ edit, initial }: { edit: string; initial: Row }) {
     [kind, setKind] = useState(text(initial, 'kind') || 'SINGLE'),
     [product, setProduct] = useState(text(initial, 'comboId', 'courseId')),
     [cls, setCls] = useState(text(initial, 'classId')),
+    [method, setMethod] = useState(text(initial, 'paymentMethod')),
     [branch, setBranch] = useState(''),
     [schedule, setSchedule] = useState('')
   const leads = useSalesLeads('MINE', q, page, step === 0),
@@ -77,7 +78,7 @@ function RegistrationForm({ edit, initial }: { edit: string; initial: Row }) {
     attempt = useRef({ fingerprint: '', token: '' }),
     view = preview.data ?? {}
   const commit = () => {
-    const registration = { ...payload, offerVersion: view.offerVersion, clientStudentId: view.clientStudentId }
+    const registration = { ...payload, paymentMethod: method || undefined, offerVersion: view.offerVersion, clientStudentId: view.clientStudentId }
     const fingerprint = JSON.stringify(registration)
     if (fingerprint !== attempt.current.fingerprint)
       attempt.current = { fingerprint, token: crypto.randomUUID() }
@@ -315,6 +316,15 @@ function RegistrationForm({ edit, initial }: { edit: string; initial: Row }) {
                     </div>
                   ))}
                 </dl>
+                {Number(view.tuitionVnd) > 0 && (
+                  <label className="wf-field">Hình thức đóng học phí
+                    <select value={method} onChange={(e) => setMethod(e.target.value)}>
+                      <option value="">Chờ kế toán xác nhận</option>
+                      <option value="BANK">Chuyển khoản</option>
+                      <option value="CASH">Tiền mặt</option>
+                    </select>
+                  </label>
+                )}
                 {view.clientStudentId ? (
                   <p>Sau khi xác nhận ghi danh, lớp sẽ hiện trong “Khóa học của tôi” của tài khoản trên.</p>
                 ) : (

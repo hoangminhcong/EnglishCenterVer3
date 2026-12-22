@@ -296,6 +296,7 @@ export const staffRoles: Option[] = [
   ['SALES', 'Sale'],
   ['ACADEMIC', 'Giáo vụ'],
   ['TEACHER', 'Giảng viên'],
+  ['ACCOUNTANT', 'Kế toán'],
 ]
 export const courseStates: Option[] = [
   ['DRAFT', 'Bản nháp'],

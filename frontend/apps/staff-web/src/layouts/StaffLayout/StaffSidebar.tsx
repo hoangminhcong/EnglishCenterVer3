@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import {
   Award,
+  Banknote,
+  ReceiptText,
+  Wallet,
   BarChart3,
   BookMarked,
   BookOpen,
@@ -37,6 +40,10 @@ import type { StaffRole } from '@/types/rbac.types'
 
 const ICON_MAP: Record<StaffNavIconName, typeof LayoutDashboard> = {
   dashboard: LayoutDashboard,
+  fin_overview: BarChart3,
+  fin_payments: ReceiptText,
+  fin_payroll: Banknote,
+  fin_expenses: Wallet,
   accounts: Users,
   roles: KeyRound,
   courses: BookOpen,
@@ -71,6 +78,7 @@ const PORTAL_SUBTITLE_BY_ROLE: Record<StaffRole, string> = {
 
   ACADEMIC: 'Academic Portal',
   TEACHER: 'Teacher Portal',
+  ACCOUNTANT: 'Accounting Portal',
 }
 
 interface StaffSidebarProps {

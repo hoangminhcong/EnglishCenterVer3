@@ -75,6 +75,7 @@ class SecurityConfig {
         var users = paths.matcher("/staff/users/**");
         var courses = paths.matcher("/staff/courses/**");
         var combos = paths.matcher("/staff/course-combos/**");
+        var accounting = paths.matcher("/staff/accounting/**");
         var sales = paths.matcher("/staff/sales/**");
         var options = paths.matcher(HttpMethod.GET, "/registration-options");
         var training = paths.matcher(HttpMethod.GET, "/staff/training/**");
@@ -113,7 +114,7 @@ class SecurityConfig {
         };
         return http
                 .csrf(csrf -> csrf.ignoringRequestMatchers(cookieAction, form, change, patch, users, cms, upload,
-                        courses, combos, sales, academicClasses, academicQueue, academicHold, academicPreview,
+                        courses, combos, sales, accounting, academicClasses, academicQueue, academicHold, academicPreview,
                         academicConfirm, academicTransfers, lessons, applications, teacherAttendance,
                         teacherAssignments, teacherGrades, toeicConversions, toeicAuthoring, studentSubmit,
                         studentRequest, studentAttempts, studentVocabulary))
@@ -142,7 +143,7 @@ class SecurityConfig {
                         .requestMatchers(paths.matcher(HttpMethod.GET, "/auth/me"), change).authenticated()
                         .requestMatchers(paths.matcher(HttpMethod.GET, "/auth/me/profile"), patch,
                                 paths.matcher(HttpMethod.GET, "/staff/roles"), users, cms, upload, courses, combos,
-                                sales, options, training, academicClasses, academicStudents, academicQueue,
+                                sales, accounting, options, training, academicClasses, academicStudents, academicQueue,
                                 academicHold, academicPreview, academicConfirm, academicTransfers, syllabi, lessons,
                                 teacherDashboard, assigned, plans, teacherSchedule, applications, teacherAttendance,
                                 teacherAssignments, teacherGrades, toeicConversions, toeicAuthoring, adminDashboard,

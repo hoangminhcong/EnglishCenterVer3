@@ -17,7 +17,8 @@ public final class RegistrationDtos {
     public enum Commitment { VALID, LOST, UNDETERMINED }
 
     public record RegistrationRequest(@NotNull UUID leadId, @NotNull Kind kind, UUID courseId, UUID comboId,
-            @NotNull UUID classId, UUID clientStudentId, @Min(1) Integer offerVersion, @Min(1) Integer version) {}
+            @NotNull UUID classId, UUID clientStudentId, @Min(1) Integer offerVersion, @Min(1) Integer version,
+            @Pattern(regexp = "BANK|CASH") String paymentMethod) {}
 
     public record CancelRequest(@NotNull @Pattern(regexp = "CANCELLED") String toStatus,
             @NotNull @Min(1) Integer version) {}
@@ -44,7 +45,7 @@ public final class RegistrationDtos {
             UUID branchId, String schedule, String scheduleLabel, String branch, String branchName,
             int occupancy, int capacity, String teacher, String teacherName, String kind, String commitment,
             long tuitionVnd, int offerVersion, String registrationStatus, String academicStatus,
-            LocalDate registeredAt, int version, boolean canChangeClass) {}
+            LocalDate registeredAt, int version, boolean canChangeClass, String paymentMethod, boolean paymentApproved) {}
 
     public record RegistrationList(List<Registration> items, long total, PaginationMeta pagination) {}
 }

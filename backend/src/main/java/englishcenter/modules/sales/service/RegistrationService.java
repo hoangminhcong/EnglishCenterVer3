@@ -147,6 +147,9 @@ public class RegistrationService {
         SalesAccess.require(user, "sales.registrations.update");
         var previous = active(user, id, true);
         SalesAccess.checkVersion(input.version(), previous.version());
+        if (previous.paymentApproved()) {
+            throw new ApiException(CONFLICT, "Ghi danh đã đối soát. Vui lòng liên hệ Kế toán để xử lý hoàn tiền.");
+        }
         if (!previous.classId().equals(input.classId()) && !previous.canChangeClass()) {
             throw new ApiException(CONFLICT, "Chỉ có thể đổi lớp khi học viên đã được xếp lớp và chưa đến ngày khai giảng.");
         }
@@ -174,7 +177,7 @@ public class RegistrationService {
         UUID id = previous == null ? UUID.randomUUID() : previous.id();
         try {
             if (!registrations.save(user.userId(), id, view, classroom.branchId(), prepared.studentId(),
-                    LocalDate.now(clock), previous == null)) {
+                    LocalDate.now(clock), input.paymentMethod(), previous == null)) {
                 throw new ApiException(CONFLICT, "Không thể đổi lớp. Vui lòng tải lại hồ sơ đăng ký.");
             }
         } catch (DuplicateKeyException ex) {
@@ -189,6 +192,9 @@ public class RegistrationService {
         SalesAccess.require(user, "sales.registrations.update");
         var previous = active(user, id, true);
         SalesAccess.checkVersion(input.version(), previous.version());
+        if (previous.paymentApproved()) {
+            throw new ApiException(CONFLICT, "Ghi danh đã đối soát. Vui lòng liên hệ Kế toán để xử lý hoàn tiền.");
+        }
         requireNoGrades(id);
         registrations.cancel(user.userId(), id);
         return registrations.find(user.userId(), id, false).orElseThrow();

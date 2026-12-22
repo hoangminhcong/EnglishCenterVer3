@@ -94,6 +94,13 @@ export function StaffHeader({
         const count = rows({ items: tests }, 'items').filter((r) => String(r.status).toLowerCase() === 'draft').length
         if (count) items.push({ id: '/learning/tests', title: count + ' đề thi đang ở bản nháp', to: '/learning/tests' })
       }
+      if (session.role === 'ACCOUNTANT' && hasPermission(session, 'finance.dashboard.view')) {
+        const { accountingApi } = await import('@/features/accounting/accountingApi')
+        const summary = await accountingApi.overview(localDate().slice(0, 7))
+        const count = summary.branches.reduce((n, b) => n + b.pendingCount, 0)
+        if (count) items.push({ id: 'pending-payments', to: '/accounting/payments?status=PENDING',
+          title: count + ' phiếu thu chờ duyệt trong tháng' })
+      }
       if (session.role === 'SALES' && hasPermission(session, 'sales.leads.view')) {
         const { total } = await salesApi.leads({ bucket: 'WEB_UNASSIGNED', pageSize: 1 })
         if (total) items.push({ id: 'web-leads', to: '/sales/dashboard', title: total + ' khách hàng từ web chờ tư vấn' })

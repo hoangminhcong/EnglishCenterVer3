@@ -28,7 +28,8 @@ public class RegistrationRepository {
                    c.capacity, u.full_name AS teacher, u.full_name AS teacher_name, e.kind,
                    e.commitment_status AS commitment, e.agreed_tuition_vnd AS tuition_vnd,
                    e.offer_version_snapshot AS offer_version, e.registration_status, e.academic_status,
-                   e.registered_at, e.version,
+                   e.registered_at, e.version, e.payment_method,
+                   EXISTS (SELECT 1 FROM tuition_receipts tr WHERE tr.enrollment_id=e.id) AS payment_approved,
                    (e.registration_status='ENROLLED' AND e.academic_status='STUDYING'
                     AND c.start_date>:today AND c.status<>'completed' AND c.teaching_status<>'COMPLETED') AS can_change_class
             FROM enrollments e
@@ -88,15 +89,20 @@ public class RegistrationRepository {
                 """).param("id", id).query(Boolean.class).single();
     }
 
-    public boolean save(UUID owner, UUID id, Preview view, UUID branchId, UUID studentId, LocalDate today, boolean create) {
+    public boolean save(UUID owner, UUID id, Preview view, UUID branchId, UUID studentId, LocalDate today, String method, boolean create) {
         String sql = create ? """
                 INSERT INTO enrollments(id, enrollment_code, lead_id, student_id, class_id, course_id, branch_id,
                     kind, combo_id, owner_sale_user_id, commitment_status, agreed_tuition_vnd,
-                    offer_version_snapshot, registered_at)
-                VALUES (:id,:code,:lead,:student,:classId,:course,:branch,:kind,:combo,:owner,:commitment,:tuition,:offer,:today)
+                    offer_version_snapshot, registered_at, payment_method, original_price_vnd)
+                VALUES (:id,:code,:lead,:student,:classId,:course,:branch,:kind,:combo,:owner,:commitment,:tuition,:offer,:today,
+                    :method,coalesce((SELECT sum(k.listed_tuition_vnd) FROM course_combo_items i
+                        JOIN courses k ON k.id=i.course_id WHERE i.combo_id=:combo),:tuition))
                 """ : """
                 UPDATE enrollments SET lead_id=:lead, student_id=:student, class_id=:classId, course_id=:course,
                     branch_id=:branch, kind=:kind, combo_id=:combo, commitment_status=:commitment,
+                    payment_method=coalesce(:method,payment_method),
+                    original_price_vnd=coalesce((SELECT sum(k.listed_tuition_vnd) FROM course_combo_items i
+                        JOIN courses k ON k.id=i.course_id WHERE i.combo_id=:combo),:tuition),
                     agreed_tuition_vnd=:tuition, offer_version_snapshot=:offer, version=version+1
                 WHERE id=:id AND owner_sale_user_id=:owner AND registration_status='ENROLLED'
                     AND (class_id=:classId OR EXISTS (
@@ -106,7 +112,7 @@ public class RegistrationRepository {
                 .param("student", studentId).param("classId", view.classId()).param("course", view.courseId())
                 .param("branch", branchId).param("kind", view.kind().name()).param("combo", view.comboId())
                 .param("owner", owner).param("commitment", view.commitment().name()).param("tuition", view.tuitionVnd())
-                .param("offer", view.offerVersion()).param("today", today).update() == 1;
+                .param("method", method).param("offer", view.offerVersion()).param("today", today).update() == 1;
     }
 
     public void cancel(UUID owner, UUID id) {

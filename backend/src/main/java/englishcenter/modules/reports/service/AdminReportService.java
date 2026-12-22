@@ -90,7 +90,7 @@ public class AdminReportService {
                         "/" + staff.totalTeachers(), false, "sky",
                         "Tài khoản Giảng viên đang hoạt động (ACTIVE)", "/accounts", "accounts.view"),
                 new KpiItem("kpi-staff", "Nhân sự vận hành", activeNonTeacher, "/" + totalNonTeacher, false, "sky",
-                        "Admin, Sale và Giáo vụ đang hoạt động", "/accounts", "accounts.view"),
+                        "Admin, Sale, Giáo vụ và Kế toán đang hoạt động", "/accounts", "accounts.view"),
                 new KpiItem("kpi-courses", "Khóa học niêm yết", courses.active(), "/" + courses.total(), false, "sky",
                         "Đang mở tuyển sinh trên Website", "/courses", "courses.view"),
                 new KpiItem("kpi-classes", "Lớp đào tạo toàn trung tâm", classes.nonCancelled(), " lớp", false,

@@ -14,7 +14,7 @@ Mật khẩu mới dùng BCrypt. Với mật khẩu Unicode dài hơn 72 byte, b
 
 ## Quản trị tài khoản
 
-[Phase 02](../../frontend/docs/api-contract/phases/phase-02-admin-accounts-roles.yaml) dùng phiên STAFF có vai trò ADMIN, phạm vi ALL và quyền tương ứng với từng API. Ma trận 4 vai trò chỉ đọc từ PostgreSQL. Cấp vai trò ADMIN yêu cầu thêm `accounts.grant_admin`.
+[Phase 02](../../frontend/docs/api-contract/phases/phase-02-admin-accounts-roles.yaml) dùng phiên STAFF có vai trò ADMIN, phạm vi ALL và quyền tương ứng với từng API. Ma trận 5 vai trò chỉ đọc từ PostgreSQL. Cấp vai trò ADMIN yêu cầu thêm `accounts.grant_admin`.
 
 - Trang `/accounts` quản lý nhân sự và giám sát học viên. Chỉ tài khoản nhân sự mới có thể được tạo, sửa hồ sơ hoặc cấp lại mật khẩu qua trang này. Quản trị viên dùng hồ sơ cá nhân để đổi mật khẩu của mình và không thể tự khóa hoặc tự hạ quyền.
 - Mật khẩu tạm chỉ xuất hiện trong phản hồi tạo hoặc cấp lại. Giao diện giữ mật khẩu trong hộp thoại đến khi đóng. Người nhận phải đổi mật khẩu trước khi nhận phiên đăng nhập. Nếu mất mật khẩu tạm, quản trị viên cần cấp lại.
@@ -62,6 +62,12 @@ Mật khẩu mới dùng BCrypt. Với mật khẩu Unicode dài hơn 72 byte, b
 - #21–32 yêu cầu phiên CLIENT của STUDENT có phạm vi CLIENT và `student_id` hợp lệ. Các route đọc đề (#21–23) tuyệt đối không truy vấn hoặc trả về `toeic_answer_keys`. Mọi thao tác trên lượt thi (#24–32) đều lọc theo `student_id` của chính người đăng nhập, khóa dòng lượt thi (`FOR UPDATE`) khi lưu/hủy/nộp, cưỡng chế trạng thái audio phát 1 lần đơn điệu ở `toeic_attempt_audio_states` và chấm điểm hoàn toàn phía server.
 - #92–93 yêu cầu phiên STAFF của ADMIN có phạm vi ALL và quyền `dashboard.view` (#92) hoặc `reports.view` (#93).
 - #36–49 (cùng 2 helper `/students/me/vocabulary/lookup` và `/students/me/vocabulary/parse-text`) yêu cầu phiên CLIENT của STUDENT có phạm vi CLIENT, `student_id` hợp lệ và đang có ghi danh hợp lệ (`hasEnrollment`, không ở trạng thái `STOPPED`). Mọi truy vấn vườn từ, chậu từ, từ vựng, lịch sử Speed Review và chuỗi ngày học đều lọc cứng theo `student_id` để chặn IDOR, khóa dòng `vocab_pots`/`vocab_student_activity` (`FOR UPDATE`) khi cập nhật tiến độ và chống trùng Speed Review bằng ràng buộc duy nhất `(pot_id, attempt_id)`. Các khóa API Cerebras chỉ nạp qua biến môi trường hoặc `backend/.env` ở backend, không gửi xuống trình duyệt và không ghi vào log.
+
+## Kế toán
+
+- API #139–149 yêu cầu phiên STAFF, vai trò ACCOUNTANT, phạm vi ALL và đúng quyền finance.* của từng hành động trong [Phase 14](../../frontend/docs/api-contract/phases/phase-14-accounting.yaml). Admin cấp tài khoản, không mặc nhiên được đọc hoặc ghi tài chính.
+- Duyệt khóa ghi danh và so phiên bản. Hoàn khóa biên lai trước khi cộng các khoản đã hoàn. Phiếu chi và hoàn dùng UUID do client sinh chống gửi lặp. Bảng lương khóa cấu hình và đối chiếu cả hai phiên bản. Không nhận số buổi, doanh thu hay tổng chi từ frontend làm căn cứ tính lương.
+- Mọi chứng từ lưu người ghi và thời điểm. Xác nhận chi chỉ ghi nhận khoản đã thanh toán ngoài hệ thống.
 
 ## Các phase sau
 

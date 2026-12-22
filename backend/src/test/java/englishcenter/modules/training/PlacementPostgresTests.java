@@ -106,7 +106,7 @@ class PlacementPostgresTests {
                 var sales = new RegistrationService(registrations, null, null, null, null, null, null, now);
                 var owner = new AuthUserSession(id, null, id, "", "", "", "", "STAFF", "STAFF", "SALES",
                         "OWN", null, List.of("sales.registrations.update"), "", false);
-                var change = new RegistrationRequest(id, Kind.SINGLE, id, null, destination, null, 1, 1);
+                var change = new RegistrationRequest(id, Kind.SINGLE, id, null, destination, null, 1, 1, null);
                 assertThatThrownBy(() -> sales.update(owner, id, change))
                         .isInstanceOf(ApiException.class).hasMessageContaining("khai giảng");
             }
@@ -117,7 +117,9 @@ class PlacementPostgresTests {
     private void addQueueAndSalesFixture(JdbcClient db, UUID id) {
         db.sql("""
                 ALTER TABLE enrollments ADD COLUMN owner_sale_user_id uuid, ADD COLUMN enrollment_code text,
-                    ADD COLUMN offer_version_snapshot int DEFAULT 1, ADD COLUMN agreed_tuition_vnd bigint DEFAULT 0;
+                    ADD COLUMN offer_version_snapshot int DEFAULT 1, ADD COLUMN agreed_tuition_vnd bigint DEFAULT 0,
+                    ADD COLUMN payment_method text;
+                CREATE TEMP TABLE tuition_receipts (enrollment_id uuid);
                 ALTER TABLE student_profiles ADD COLUMN user_id uuid;
                 ALTER TABLE user_accounts ADD COLUMN account_type text, ADD COLUMN username text;
                 CREATE TEMP TABLE placement_queue (id uuid, enrollment_id uuid, student_id uuid,

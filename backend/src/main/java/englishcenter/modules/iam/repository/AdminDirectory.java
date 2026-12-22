@@ -58,7 +58,7 @@ public class AdminDirectory {
                 SELECT r.code, r.label, r.short_badge, r.default_scope_type, r.default_landing_route, r.description,
                        (SELECT COUNT(*) FROM user_role_assignments a WHERE a.role_id = r.id) AS account_count
                 FROM roles r WHERE r.portal_type = 'STAFF'
-                ORDER BY CASE r.code WHEN 'ADMIN' THEN 1 WHEN 'SALES' THEN 2 WHEN 'ACADEMIC' THEN 3 ELSE 4 END
+                ORDER BY CASE r.code WHEN 'ADMIN' THEN 1 WHEN 'SALES' THEN 2 WHEN 'ACADEMIC' THEN 3 WHEN 'TEACHER' THEN 4 ELSE 5 END
                 """).query((rs, i) -> new FixedRole(rs.getString("code"), rs.getString("label"),
                         rs.getString("short_badge"), rs.getString("default_scope_type"),
                         rs.getString("default_landing_route"), rs.getString("description"),

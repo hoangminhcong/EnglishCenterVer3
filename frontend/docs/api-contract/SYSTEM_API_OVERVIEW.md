@@ -1,12 +1,12 @@
 # TỔNG QUAN CHỨC NĂNG TOÀN BỘ HỆ THỐNG THEO API
 
 - **Base URL:** `/api/v1`
-- **138 API** gồm 137 API cho các luồng giao diện và API #135 để gia hạn phiên trên `client-web` và `staff-web`.
+- **149 API** gồm 148 API cho các luồng giao diện và API #135 để gia hạn phiên trên `client-web` và `staff-web`.
 - **Mục tiêu tài liệu:** Cho phép duyệt tổng quan toàn bộ hệ thống theo đúng trục **Từ đối tượng nào → Đến đối tượng nào → Chức năng là gì**, chỉ giữ lại các API phục vụ đúng các chức năng/nút bấm đang tồn tại trên giao diện và bổ sung đầy đủ các API còn thiếu.
 
 ---
 
-## 1. BẢN ĐỒ CÁC ĐỐI TƯỢNG TRONG HỆ THỐNG (6 ACTORS)
+## 1. BẢN ĐỒ CÁC ĐỐI TƯỢNG TRONG HỆ THỐNG (7 ACTORS)
 
 | Đối tượng (Actor) | Portal sử dụng | Phạm vi dữ liệu (`Scope`) | Vai trò cốt lõi trong hệ thống |
 | :--- | :--- | :--- | :--- |
@@ -15,9 +15,10 @@
 | **Admin (Quản trị hệ thống)** | `staff-web` | Toàn trung tâm (`ALL`) | Quản trị tài khoản nhân sự/học viên & ma trận role cố định, CMS Website (thông tin trung tâm, cơ sở, tin tức, vinh danh học viên), danh mục khóa học & combo khóa học, cấu hình bảng quy đổi điểm TOEIC (0–100 câu đúng), soạn thảo & xuất bản đề thi TOEIC Online, giám sát đào tạo, dashboard & báo cáo tổng hợp. |
 | **Sale (Tư vấn tuyển sinh)** | `staff-web` | Khách hàng/Hồ sơ do mình phụ trách (`OWN`), xem danh mục khóa/combo/lớp mở (`ALL`) | Quản lý khách hàng (tạo/sửa, kiểm tra trùng, nhận khách đăng ký từ website), xem lớp đang mở, xem trước & tạo/sửa/hủy hồ sơ đăng ký khóa lẻ hoặc combo khóa học. |
 | **Giáo vụ (Academic)** | `staff-web` | Toàn trung tâm (`ALL`) | Quản lý danh sách học viên, duyệt yêu cầu bảo lưu, quản lý hàng đợi xếp lớp, chỉnh sửa cam kết đầu ra, xem trước & xếp lớp / chuyển lớp, mở lớp học mới, duyệt đơn nhận lớp của Giảng viên, biên tập nội dung buổi học theo khóa. |
+| **Kế toán (Accountant)** | `staff-web` | Toàn trung tâm (`ALL`) | Đối soát ghi danh, hoàn học phí, quản lý định mức và chi lương, chi vận hành, sổ quỹ và báo cáo. |
 | **Giảng viên (Teacher)** | `staff-web` | Chỉ các lớp được phân công (`OWN`) | Xem dashboard buổi dạy hôm nay, xem kế hoạch giảng dạy, điểm danh buổi học, giao & đánh giá bài tập về nhà, nhập/sửa điểm kiểm tra giữa kỳ & cuối kỳ (8 phần TOEIC), xem lịch dạy tháng & nộp đơn nhận lớp đang mở. |
 
-> **Nguyên tắc phân quyền quan trọng:** 4 vai trò nhân sự (`ADMIN`, `SALES`, `ACADEMIC`, `TEACHER`) dùng bộ quyền cố định trong `permissions.config.ts`. `ADMIN` **không** tự động kiêm tác nghiệp của Sale, Giáo vụ hay Giảng viên.
+> **Nguyên tắc phân quyền quan trọng:** 5 vai trò nhân sự (`ADMIN`, `SALES`, `ACADEMIC`, `TEACHER`, `ACCOUNTANT`) dùng bộ quyền cố định trong `permissions.config.ts`. `ADMIN` **không** tự động kiêm tác nghiệp của Sale, Giáo vụ, Giảng viên hay Kế toán.
 
 ---
 
@@ -31,6 +32,11 @@ flowchart LR
     Sale["Sale"]
     Academic["Giáo vụ"]
     Teacher["Giảng viên"]
+    Accountant["Kế toán"]
+    Admin -->|"Tài khoản và danh mục khóa"| Accountant
+    Sale -->|"Học phí ghi danh"| Accountant
+    Teacher -->|"Buổi dạy có điểm danh"| Accountant
+    Academic -->|"Lớp quản lý"| Accountant
 
     Admin -->|"CMS, Khóa học, Đề TOEIC"| Guest
     Admin -->|"Đề TOEIC, Bảng quy đổi điểm, Khóa/Mở tài khoản"| Student
@@ -61,6 +67,8 @@ flowchart LR
 | **Học viên** | **Giáo vụ** | Gửi yêu cầu học vụ (học lại, bảo lưu, bảo lưu quay lại học, học tiếp). |
 | **Học viên** | **Chính mình** | Xem tổng quan cổng học viên (tiến độ, điểm danh, bài tập, bảng điểm), học & ôn tập từ vựng cá nhân (Vườn Từ), thi TOEIC Online & xem lịch sử bài làm. |
 | **Admin** | **Khách & Học viên** | Quản lý & xuất bản nội dung công khai (thông tin trung tâm, cơ sở, tin tức, vinh danh học viên, khóa học, đề thi TOEIC & bảng quy đổi điểm) và khóa/mở khóa tài khoản học viên. |
+| **Sale** | **Kế toán** | Ghi danh có phí vào hàng chờ. Khi duyệt, khóa chỉnh sửa và hủy ở Sale. |
+| **Giảng viên / Giáo vụ / Sale** | **Kế toán** | Công giảng dạy theo khóa, lớp quản lý, doanh số đã duyệt theo kỳ. |
 | **Admin** | **Toàn bộ Nhân sự** | Tạo/sửa tài khoản nhân sự, xem ma trận role cố định, khóa/mở khóa, đặt lại mật khẩu. |
 | **Admin** | **Sale, Giáo vụ** | Cấu hình danh mục khóa học và combo khóa học làm dữ liệu chuẩn cho tuyển sinh và đào tạo. |
 | **Sale** | **Khách hàng / Lead** | Quản lý khách hàng của mình, nhận khách đăng ký từ website (`claim`), kiểm tra trùng SĐT/email. |
@@ -72,7 +80,7 @@ flowchart LR
 
 ---
 
-## 3. CHI TIẾT TOÀN BỘ 138 API THEO ĐỐI TƯỢNG & PHÂN HỆ
+## 3. CHI TIẾT TOÀN BỘ 149 API THEO ĐỐI TƯỢNG & PHÂN HỆ
 
 
 ### Phần 1: Xác thực & Hồ sơ cá nhân — Auth (`12 APIs`)
@@ -173,7 +181,7 @@ flowchart LR
 
 | STT | Method & Endpoint | Từ đối tượng (Quyền) | Đến đối tượng / Tác động | Chức năng cụ thể |
 | :---: | :--- | :--- | :--- | :--- |
-| 50 | `GET /staff/roles` | **Admin** (`roles.view`) | Admin (chỉ đọc) | Xem ma trận 4 vai trò nhân sự cố định (`ADMIN`, `SALES`, `ACADEMIC`, `TEACHER`) và bộ quyền đi kèm (`RolesPage`). |
+| 50 | `GET /staff/roles` | **Admin** (`roles.view`) | Admin (chỉ đọc) | Xem ma trận 5 vai trò nhân sự cố định (`ADMIN`, `SALES`, `ACADEMIC`, `TEACHER`, `ACCOUNTANT`) và bộ quyền đi kèm (`RolesPage`). |
 | 51 | `GET /staff/users` | **Admin** (`accounts.view`) | Danh sách tài khoản Nhân sự & Học viên | Tra cứu danh sách tài khoản theo tab Nhân sự / Học viên, vai trò, cơ sở và trạng thái (`AccountsPage`). |
 | 52 | `POST /staff/users` | **Admin** (`accounts.create`) | **Sale / Giáo vụ / Giảng viên / Admin mới** | Tạo tài khoản nhân sự mới theo Role cố định và cấp mật khẩu tạm cho lần đăng nhập đầu tiên. |
 | 53 | `PATCH /staff/users/:id` | **Admin** (`accounts.update`) | Tài khoản nhân sự mục tiêu | Cập nhật hồ sơ nhân sự (họ tên, cơ sở, phòng ban, vai trò, phạm vi dữ liệu). |
@@ -367,9 +375,29 @@ Với khóa lẻ (`kind = SINGLE`), cột **Hình thức đăng ký** hiển th�
 
 ---
 
+### Kế toán · [Phase 14](phases/phase-14-accounting.yaml)
+
+| # | API | Vai trò và quyền (phạm vi ALL) | Chức năng |
+| :--- | :--- | :--- | :--- |
+| 139 | `GET /staff/accounting/overview` | **Kế toán** (`finance.dashboard.view`) | Tổng quan tài chính |
+| 140 | `GET /staff/accounting/payments` | **Kế toán** (`finance.payments.view`) | Lịch sử đóng tiền và hoàn tiền |
+| 141 | `POST /staff/accounting/payments/{id}/approve` | **Kế toán** (`finance.payments.update`) | Duyệt thu đủ học phí |
+| 142 | `POST /staff/accounting/refunds` | **Kế toán** (`finance.refunds.create`) | Hoàn tiền theo phiếu đã duyệt |
+| 143 | `GET /staff/accounting/expenses` | **Kế toán** (`finance.expenses.view`) | Chi phí và số dư sổ quỹ |
+| 144 | `POST /staff/accounting/expenses` | **Kế toán** (`finance.expenses.create`) | Lập phiếu chi |
+| 145 | `GET /staff/accounting/payroll/{month}` | **Kế toán** (`finance.payroll.view`) | Bảng lương và danh mục toàn bộ khóa học |
+| 146 | `PUT /staff/accounting/payroll/{month}/rates` | **Kế toán** (`finance.payroll.update`) | Cập nhật định mức và đơn giá theo khóa |
+| 147 | `PUT /staff/accounting/payroll/{month}/employees/{id}` | **Kế toán** (`finance.payroll.update`) | Điều chỉnh lương cá nhân |
+| 148 | `POST /staff/accounting/payroll/{month}/employees/{id}/pay` | **Kế toán** (`finance.payroll.pay`) | Xác nhận đã chuyển lương |
+| 149 | `PUT /staff/accounting/payroll/{month}/lock` | **Kế toán** (`finance.payroll.lock`) | Khóa hoặc mở lại kỳ lương |
+
+- Ghi danh có phí tạo một khoản chờ theo ngày đăng ký. Kế toán duyệt đủ theo số tiền trong ghi danh. Hoàn từng phần hoặc toàn bộ theo biên lai. Chứng từ ghi sổ theo ngày thực hiện tại Việt Nam. Báo cáo Admin #92–93 vẫn là doanh thu ghi danh.
+- Giảng viên nhận tổng số buổi từng khóa nhân đơn giá tương ứng và phụ cấp. Mỗi buổi không hủy đến ngày hiện tại được tính một lần nếu hoàn thành hoặc có điểm danh của giảng viên. Giáo vụ nhận lương cứng và phụ cấp theo lớp đã duyệt do mình tạo trong thời gian lớp hoạt động. Sale nhận lương cứng và phần trăm trên tổng phiếu đã duyệt trong tháng, hoàn tiền được báo cáo riêng.
+- Đơn giá bắt đầu từ 0, phải nhập giá dương trước khi chi buổi dạy. Tiền lương hạch toán ngân hàng theo ngày xác nhận đã chuyển. Sổ quỹ tính từ các giao dịch đã ghi nhận, số dư ban đầu bằng 0.
+
 ## 4. TÓM TẮT SỐ LƯỢNG API & ĐIỂM CẦN LƯU Ý KHI TÍCH HỢP BACKEND
 
-### Thống kê phân bổ 138 API
+### Thống kê phân bổ 149 API
 
 | Phân hệ / Nhóm đối tượng | Số API | Ghi chú |
 | :--- | :---: | :--- |
@@ -380,16 +408,17 @@ Với khóa lẻ (`kind = SINGLE`), cột **Hình thức đăng ký** hiển th�
 | 5. Sale (`Sales CRM`) | 14 | Khách hàng, nhận Lead Web, lớp mở, xem trước & đăng ký khóa/combo |
 | 6. Giáo vụ (`Academic`) | 13 | Lớp & duyệt GV, khung buổi học, học viên, hàng đợi xếp lớp, cam kết, bảo lưu |
 | 7. Giảng viên (`Teacher`) | 14 | Dashboard, lịch & nhận lớp, kế hoạch dạy, điểm danh, giao/sửa/chấm bài tập, bảng điểm 8 phần |
-| **Tổng cộng** | **138** | 137 API theo giao diện và 1 API gia hạn phiên |
+| 8. Kế toán (`Accountant`) | 11 | Tổng quan, thu, hoàn, chi phí, lương và khóa kỳ |
+| **Tổng cộng** | **149** | 148 API theo giao diện và 1 API gia hạn phiên |
 
 ### Điểm cần lưu ý khi nối Backend thật
 
 1. **Hiện trạng tích hợp của hai portal**
    - Phase 01 dùng HTTP cho cả 12 API xác thực và hồ sơ. Xem [cấu hình backend](../../../backend/docs/SECURITY.md).
-   - Các trang `Sales`, `Academic`, `Teacher` đã định nghĩa sẵn đúng verb + path qua `localWorkflow` (`roleWorkflows/*.mjs`); khi nối backend thật chỉ cần trỏ adapter sang HTTP client gọi đúng các endpoint trên.
+   - Sale, Giáo vụ, Giảng viên và Kế toán dùng chung phiên HTTP nhân sự. Cần migration 015 trước khi dùng API ghi danh và Kế toán của phiên bản này.
    - Quản lý khóa học và combo trên `staff-web` dùng HTTP (#68–73). Danh sách và trang chi tiết trên `client-web` đọc từ #13–14. Nội dung khóa học được lưu ở backend và dùng chung giữa hai portal.
 2. **Các màn hình / code cũ chưa mount (đã loại khỏi danh sách API):**
    - `client-web`: `/student/tuition`, `/student/learning-plan`, `/student/schedule`, `/student/profile` chưa gắn vào thanh điều hướng; `CareersPage`, `articles`, `learning-materials` chưa mount trong router.
-   - `staff-web`: `accounting`, `tuition`, `JobsPage`, `MaterialsPage` và các trang chi tiết cũ của `Sales`/`Academic`/`Teacher` đã bị gỡ khỏi router/sidebar.
+   - `staff-web`: `tuition`, `JobsPage`, `MaterialsPage` và các trang chi tiết cũ của `Sales`/`Academic`/`Teacher` đã bị gỡ khỏi router/sidebar.
 3. **Bước tiếp theo:**
-   - Khi tổng hợp OpenAPI 3.1, giữ đủ 138 endpoint từ [13 phase](phases).
+   - Khi tổng hợp OpenAPI 3.1, giữ đủ 149 endpoint từ [14 phase](phases).

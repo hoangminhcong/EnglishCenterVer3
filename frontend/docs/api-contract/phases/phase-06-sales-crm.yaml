@@ -1,10 +1,10 @@
 openapi: 3.1.0
 info:
   title: Phase 06 — Sales CRM (Leads & Course/Combo Registrations)
-  version: 1.1.0
+  version: 1.2.0
   description: >
     14 APIs nghiệp vụ Tư vấn tuyển sinh (#94–107 trong SYSTEM_API_OVERVIEW.md).
-    Bảng DB chính: leads, enrollments, courses, course_combos, course_combo_items, classes, idempotency_keys.
+    Bảng DB chính: leads, enrollments, courses, course_combos, course_combo_items, classes, idempotency_keys, tuition_receipts.
 servers:
   - url: /api/v1
 
@@ -297,6 +297,7 @@ paths:
       operationId: createSalesRegistration
       summary: "#105 Xác nhận lập hồ sơ đăng ký khóa lẻ hoặc combo (hỗ trợ Idempotency-Key)"
       description: >
+        Học phí dương sẽ vào hàng chờ Kế toán #140. Chỉ phiếu đã duyệt #141 mới tính vào thực thu.
         Kiểm tra lại clientStudentId khi xác nhận. Nếu đã có tài khoản, ghi danh xuất hiện trong Khóa học của tôi qua API #33. Nếu chưa có, giữ ghi danh chưa liên kết cho đến khi học viên đăng ký đúng email và kích hoạt qua API #138. Giữ nguyên liên kết đã có.
       security:
         - bearerAuth: []
@@ -378,6 +379,7 @@ paths:
       operationId: updateSalesRegistration
       summary: "#106 Cập nhật hồ sơ đăng ký đã lập"
       description: >
+        Trả 409 khi phiếu đã duyệt, kể cả đã hoàn tiền.
         Khi đổi classId, chỉ chấp nhận hồ sơ còn được đổi lớp và chưa phát sinh điểm.
         Từ ngày khai giảng của lớp hiện tại theo giờ Việt Nam, trả 409 nếu classId thay đổi.
         Giữ nguyên classId khi sửa thông tin khác.
@@ -411,7 +413,7 @@ paths:
     post:
       tags: [SalesRegistrations]
       operationId: cancelSalesRegistration
-      summary: "#107 Hủy hồ sơ đăng ký (toStatus=CANCELLED, chặn nếu HV đã có điểm)"
+      summary: "#107 Hủy hồ sơ đăng ký (toStatus=CANCELLED, chặn nếu HV đã có điểm hoặc phiếu đã duyệt)"
       security:
         - bearerAuth: []
       x-permission: sales.registrations.update
@@ -545,6 +547,10 @@ components:
       type: object
       required: [leadId, kind, classId]
       properties:
+        paymentMethod:
+          type: string
+          enum: [BANK, CASH]
+          description: Hình thức thu dự kiến. Bỏ qua để giữ giá trị khi sửa hoặc chờ Kế toán xác nhận khi tạo.
         leadId:
           $ref: './common-schemas.yaml#/components/schemas/Uuid'
         kind:
@@ -707,7 +713,7 @@ components:
 
     SalesRegistrationDto:
       type: object
-      required: [id, registrationId, enrollmentCode, leadId, fullName, phone, email, classId, classCode, courseId, courseName, productName, branchId, branch, schedule, occupancy, capacity, kind, commitment, tuitionVnd, offerVersion, registrationStatus, academicStatus, registeredAt, version, canChangeClass]
+      required: [id, registrationId, enrollmentCode, leadId, fullName, phone, email, classId, classCode, courseId, courseName, productName, branchId, branch, schedule, occupancy, capacity, kind, commitment, tuitionVnd, offerVersion, registrationStatus, academicStatus, registeredAt, version, canChangeClass, paymentApproved]
       properties:
         id:
           $ref: './common-schemas.yaml#/components/schemas/Uuid'
@@ -775,6 +781,12 @@ components:
         registrationStatus:
           type: string
           enum: [ENROLLED, CANCELLED]
+        paymentMethod:
+          type: [string, 'null']
+          enum: [BANK, CASH, null]
+        paymentApproved:
+          type: boolean
+          description: Đã đối soát, không cho phép Sale sửa hoặc hủy.
         canChangeClass:
           type: boolean
           description: >

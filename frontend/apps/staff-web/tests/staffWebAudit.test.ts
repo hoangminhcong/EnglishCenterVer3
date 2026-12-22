@@ -94,9 +94,9 @@ describe('Staff test workspace', () => {
 })
 
 describe('Fixed RBAC Registry & Separation of Duties', () => {
-  it('defines exactly 4 Staff roles and excludes STUDENT from Staff RBAC', () => {
+  it('defines exactly 5 Staff roles and excludes STUDENT from Staff RBAC', () => {
     const roles = Object.keys(FIXED_ROLE_PERMISSIONS).sort()
-    assert.deepEqual(roles, ['ACADEMIC', 'ADMIN', 'SALES', 'TEACHER'])
+    assert.deepEqual(roles, ['ACADEMIC', 'ACCOUNTANT', 'ADMIN', 'SALES', 'TEACHER'])
     assert.equal('STUDENT' in FIXED_ROLE_PERMISSIONS, false)
   })
 
@@ -173,6 +173,13 @@ describe('Portal Access, Route Guards & Redirect Sanitization', () => {
     assert.equal(isPermittedStaffRoute(admin, '/accounts'), true)
     assert.equal(isPermittedStaffRoute(admin, '/sales/dashboard'), false)
     assert.equal(isPermittedStaffRoute(admin, '/accounting/payments'), false)
+    const accountant = buildSubjectForRole('ACCOUNTANT')
+    assert.equal(resolveStaffDefaultHomePath(accountant), '/accounting/overview')
+    for (const section of ['overview', 'payments', 'payroll', 'expenses']) {
+      assert.equal(isPermittedStaffRoute(accountant, '/accounting/' + section), true)
+    }
+    assert.equal(isPermittedStaffRoute(accountant, '/accounts'), false)
+    assert.equal(isPermittedStaffRoute(accountant, '/sales/registrations'), false)
 
     assert.equal(isPermittedStaffRoute(academic, '/academic/placement'), true)
     assert.equal(isPermittedStaffRoute(academic, '/sales/registrations/reg-2026-0002'), true)

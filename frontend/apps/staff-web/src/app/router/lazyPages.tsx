@@ -1,5 +1,8 @@
 import { lazyWithRetry } from '@/app/router/lazyWithRetry'
 
+export const AccountingPage = lazyWithRetry(() =>
+  import('@/features/accounting/AccountingPage'),
+)
 export const StaffProfilePage = lazyWithRetry(() =>
   import('@/features/auth/pages/StaffProfilePage').then((m) => ({ default: m.StaffProfilePage })),
 )

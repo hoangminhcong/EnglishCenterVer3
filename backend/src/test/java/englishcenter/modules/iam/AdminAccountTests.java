@@ -52,10 +52,10 @@ class AdminAccountTests {
     void matrixAndLiveAccessChecks() throws Exception {
         mvc.perform(get("/staff/users")).andExpect(status().isUnauthorized());
         request(get("/staff/roles"), null).andExpect(status().isOk())
-                .andExpect(jsonPath("$.roles.length()").value(4)).andExpect(jsonPath("$.roles[0].role").value("ADMIN"))
+                .andExpect(jsonPath("$.roles.length()").value(5)).andExpect(jsonPath("$.roles[0].role").value("ADMIN"))
                 .andExpect(jsonPath("$.roles[0].accountCount").value(1))
                 .andExpect(jsonPath("$.roles[3].permissions[0]").value("grades.view"))
-                .andExpect(jsonPath("$.permissions[0].moduleGroup").value("Accounts"));
+                .andExpect(jsonPath("$.roles[4].permissions[0]").value("finance.dashboard.view"));
         db.update("DELETE FROM role_permissions WHERE permission_id IN (SELECT id FROM permissions WHERE code IN ('roles.view','accounts.grant_admin'))");
         request(get("/staff/roles"), null).andExpect(status().isForbidden());
         create("ADMIN").andExpect(status().isForbidden());
@@ -63,6 +63,15 @@ class AdminAccountTests {
         db.update("UPDATE employee_profiles SET scope_type='OWN' WHERE user_id=?", admin);
         request(get("/staff/users"), null).andExpect(status().isForbidden());
         create("SALES").andExpect(status().isForbidden());
+    }
+
+    @Test
+    void createsAccountantWithCenterWideScopeOnly() throws Exception {
+        var account = body(create("ACCOUNTANT").andExpect(status().isCreated())
+                .andExpect(jsonPath("$.account.role").value("ACCOUNTANT"))
+                .andExpect(jsonPath("$.account.scopeType").value("ALL"))).get("account");
+        request(patch("/staff/users/" + account.get("id").asString()), Map.of("version",1,"scopeType","OWN"))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

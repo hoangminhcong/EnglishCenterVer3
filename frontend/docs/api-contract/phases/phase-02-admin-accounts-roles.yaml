@@ -1,17 +1,18 @@
 openapi: 3.1.0
 info:
   title: Phase 02 — Admin Accounts & Fixed Role Matrix
-  version: 1.1.0
+  version: 1.2.0
   description: >
-    7 APIs quản trị tài khoản Nhân sự/Học viên và xem ma trận 4 Role cố định (#50–56 trong SYSTEM_API_OVERVIEW.md).
+    7 APIs quản trị tài khoản Nhân sự/Học viên và xem ma trận 5 Role cố định (#50–56 trong SYSTEM_API_OVERVIEW.md).
     Bảng DB chính: roles, permissions, role_permissions, user_accounts, user_role_assignments,
     employee_profiles, student_profiles, auth_sessions, account_audit_logs.
+    Role ACCOUNTANT yêu cầu scopeType ALL, trang mặc định /accounting/overview.
 servers:
   - url: /api/v1
 
 tags:
   - name: AdminRoles
-    description: Ma trận 4 vai trò nhân sự cố định (chỉ đọc).
+    description: Ma trận 5 vai trò nhân sự cố định (chỉ đọc).
   - name: AdminAccounts
     description: Quản lý tài khoản nhân sự và học viên.
 
@@ -20,14 +21,14 @@ paths:
     get:
       tags: [AdminRoles]
       operationId: listFixedStaffRoles
-      summary: "#50 Xem ma trận 4 vai trò nhân sự cố định & quyền tương ứng"
+      summary: "#50 Xem ma trận 5 vai trò nhân sự cố định & quyền tương ứng"
       security:
         - bearerAuth: []
       x-permission: roles.view
       x-scope: ALL
       responses:
         '200':
-          description: Danh sách 4 role cố định (ADMIN, SALES, ACADEMIC, TEACHER) kèm danh mục quyền.
+          description: Danh sách 5 role cố định (ADMIN, SALES, ACADEMIC, TEACHER, ACCOUNTANT) kèm danh mục quyền.
           content:
             application/json:
               schema:

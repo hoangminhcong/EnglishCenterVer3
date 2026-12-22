@@ -12,6 +12,7 @@ export const STAFF_ROLES = [
   'SALES',
   'ACADEMIC',
   'TEACHER',
+  'ACCOUNTANT',
 ] as const
 
 export type StaffRole = (typeof STAFF_ROLES)[number]
@@ -86,6 +87,12 @@ export const PERMISSION_CODES = [
   'sales.registrations.review',
 
   // Accounting Portal permissions
+  'finance.payroll.view',
+  'finance.payroll.update',
+  'finance.payroll.pay',
+  'finance.payroll.lock',
+  'finance.expenses.view',
+  'finance.expenses.create',
   'finance.dashboard.view',
   'finance.receivables.view',
   'finance.receivables.create',
