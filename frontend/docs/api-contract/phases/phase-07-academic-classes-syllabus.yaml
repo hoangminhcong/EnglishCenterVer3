@@ -113,6 +113,7 @@ paths:
             type: integer
         - name: availableOnly
           in: query
+          description: Chỉ lấy lớp còn chỗ và còn tuyển. Từ 00 giờ ngày khai giảng theo giờ Việt Nam, recruitmentStatus là CLOSED.
           schema:
             type: boolean
         - $ref: './common-schemas.yaml#/components/parameters/SearchQuery'
@@ -167,6 +168,7 @@ paths:
             type: string
         - name: availableOnly
           in: query
+          description: Chỉ lấy lớp còn chỗ và còn tuyển. Từ 00 giờ ngày khai giảng theo giờ Việt Nam, recruitmentStatus là CLOSED.
           schema:
             type: boolean
       responses:

@@ -502,48 +502,62 @@ export function StaffProfilePage() {
               </div>
             )}
 
-            <div className="relative">
-              <InputField
-                id="staff-current-pwd"
-                type={showCurrentPwd ? 'text' : 'password'}
-                label="Mật khẩu hiện tại *"
-                placeholder={session.role === 'ADMIN' ? undefined : "Nhập mật khẩu bạn đang sử dụng"}
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-                autoComplete="current-password"
-                required
-              />
-              <button
-                data-action-variant="secondary"
-                type="button"
-                onClick={() => setShowCurrentPwd((p) => !p)}
-                aria-label={showCurrentPwd ? 'Ẩn mật khẩu hiện tại' : 'Hiện mật khẩu hiện tại'}
-                className="absolute top-8 right-3 text-[#64748B] hover:text-[#2878B8]"
+            <div>
+              <label
+                htmlFor="staff-current-pwd"
+                className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[#243B53]"
               >
-                {showCurrentPwd ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </button>
+                Mật khẩu hiện tại *
+              </label>
+              <div className="relative">
+                <InputField
+                  id="staff-current-pwd"
+                  type={showCurrentPwd ? 'text' : 'password'}
+                  placeholder={session.role === 'ADMIN' ? undefined : "Nhập mật khẩu bạn đang sử dụng"}
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  autoComplete="current-password"
+                  className="pr-10"
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowCurrentPwd((p) => !p)}
+                  aria-label={showCurrentPwd ? 'Ẩn mật khẩu hiện tại' : 'Hiện mật khẩu hiện tại'}
+                  className="absolute inset-y-0 right-0 flex items-center px-3 text-[#64748B] hover:text-[#2878B8]"
+                >
+                  {showCurrentPwd ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
             </div>
 
-            <div className="relative">
-              <InputField
-                id="staff-new-pwd"
-                type={showNewPwd ? 'text' : 'password'}
-                label="Mật khẩu mới *"
-                placeholder={session.role === 'ADMIN' ? undefined : "Tối thiểu 8 ký tự gồm chữ Hoa, chữ thường, số và ký tự đặc biệt"}
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                autoComplete="new-password"
-                required
-              />
-              <button
-                data-action-variant="secondary"
-                type="button"
-                onClick={() => setShowNewPwd((p) => !p)}
-                aria-label={showNewPwd ? 'Ẩn mật khẩu mới' : 'Hiện mật khẩu mới'}
-                className="absolute top-8 right-3 text-[#64748B] hover:text-[#2878B8]"
+            <div>
+              <label
+                htmlFor="staff-new-pwd"
+                className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[#243B53]"
               >
-                {showNewPwd ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </button>
+                Mật khẩu mới *
+              </label>
+              <div className="relative">
+                <InputField
+                  id="staff-new-pwd"
+                  type={showNewPwd ? 'text' : 'password'}
+                  placeholder={session.role === 'ADMIN' ? undefined : "Tối thiểu 8 ký tự gồm chữ Hoa, chữ thường, số và ký tự đặc biệt"}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  autoComplete="new-password"
+                  className="pr-10"
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowNewPwd((p) => !p)}
+                  aria-label={showNewPwd ? 'Ẩn mật khẩu mới' : 'Hiện mật khẩu mới'}
+                  className="absolute inset-y-0 right-0 flex items-center px-3 text-[#64748B] hover:text-[#2878B8]"
+                >
+                  {showNewPwd ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
             </div>
 
             {/* Thanh đánh giá tiêu chuẩn mật khẩu */}
@@ -585,26 +599,33 @@ export function StaffProfilePage() {
               </ul>
             </div>
 
-            <div className="relative">
-              <InputField
-                id="staff-confirm-pwd"
-                type={showConfirmPwd ? 'text' : 'password'}
-                label="Xác nhận mật khẩu mới *"
-                placeholder={session.role === 'ADMIN' ? undefined : "Nhập lại chính xác mật khẩu mới"}
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                autoComplete="new-password"
-                required
-              />
-              <button
-                data-action-variant="secondary"
-                type="button"
-                onClick={() => setShowConfirmPwd((p) => !p)}
-                aria-label={showConfirmPwd ? 'Ẩn mật khẩu xác nhận' : 'Hiện mật khẩu xác nhận'}
-                className="absolute top-8 right-3 text-[#64748B] hover:text-[#2878B8]"
+            <div>
+              <label
+                htmlFor="staff-confirm-pwd"
+                className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[#243B53]"
               >
-                {showConfirmPwd ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </button>
+                Xác nhận mật khẩu mới *
+              </label>
+              <div className="relative">
+                <InputField
+                  id="staff-confirm-pwd"
+                  type={showConfirmPwd ? 'text' : 'password'}
+                  placeholder={session.role === 'ADMIN' ? undefined : "Nhập lại chính xác mật khẩu mới"}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  autoComplete="new-password"
+                  className="pr-10"
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmPwd((p) => !p)}
+                  aria-label={showConfirmPwd ? 'Ẩn mật khẩu xác nhận' : 'Hiện mật khẩu xác nhận'}
+                  className="absolute inset-y-0 right-0 flex items-center px-3 text-[#64748B] hover:text-[#2878B8]"
+                >
+                  {showConfirmPwd ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
             </div>
 
             <div className="flex items-center justify-end gap-2.5 pt-2">

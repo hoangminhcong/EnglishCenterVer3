@@ -75,6 +75,26 @@ test('accountant sends course IDs and both revisions to the authorized payroll e
   await authService.logout()
 })
 
+test('refund selector requests eligible receipts independently of the selected month', async (t) => {
+  const user = { portalType: 'STAFF', userId: 'u2', employeeId: 'e2', username: 'finance',
+    role: 'ACCOUNTANT', scopeType: 'ALL', permissions: ['finance.payments.view', 'finance.refunds.create'],
+    defaultLandingRoute: '/accounting/payments', fullName: 'Kế toán' }
+  const rows = [{ enrollmentId: 'a', bookedOn: '2026-10-21' }, { enrollmentId: 'b', bookedOn: '2026-11-12' }]
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    const { pathname, search } = new URL(url)
+    if (pathname.endsWith('/auth/login')) return Response.json({ user, accessToken: 'sample' })
+    if (pathname.endsWith('/auth/logout')) return new Response(null, { status: 204 })
+    if (pathname.endsWith('/auth/me/profile')) return Response.json(user)
+    assert.equal(options.headers.Authorization, 'Bearer sample')
+    assert.equal(options.method, 'GET')
+    assert.equal(pathname + search, '/api/v1/staff/accounting/refundable-payments')
+    return Response.json(rows)
+  })
+  await authService.login({ identifier: 'finance', password: 'test' })
+  assert.deepEqual(await accountingApi.refundablePayments(), rows)
+  await authService.logout()
+})
+
 test('a rejected demo login never opens an offline staff session', async (t) => {
   const network = t.mock.method(globalThis, 'fetch', async (url, options) => {
     assert.equal(new URL(url).pathname, '/api/v1/auth/login')
@@ -147,6 +167,12 @@ test('Sales uses the staff session, server pages, preview and the same key on a 
     assert.equal(options.headers.Authorization, 'Bearer staff')
     if (pathname === '/api/v1/auth/me/profile') return Response.json(user)
     if (pathname === '/api/v1/staff/sales/leads') {
+      if (searchParams.get('bucket') === 'MINE') {
+        assert.equal(searchParams.get('availableOnly'), 'true')
+        assert.equal(searchParams.get('registrationId'), 'r')
+        return Response.json({ items: [{ leadId: 'lead' }], total: 1 })
+      }
+      assert.equal(searchParams.has('availableOnly'), false)
       assert.equal(searchParams.get('bucket'), 'WEB_UNASSIGNED')
       assert.equal(searchParams.get('q'), 'An & Hà')
       assert.equal(searchParams.get('page'), '2')
@@ -173,6 +199,8 @@ test('Sales uses the staff session, server pages, preview and the same key on a 
   const page = await salesApi.leads({ bucket: 'WEB_UNASSIGNED', page: 2, q: 'An & Hà' })
   assert.equal(page.total, 23)
   assert.equal((await salesApi.claim(page.items[0].leadId)).bucket, 'MINE')
+  const editable = await salesApi.leads({ bucket: 'MINE', availableOnly: true, registrationId: 'r' })
+  assert.equal(editable.total, 1)
   const preview = await salesApi.preview(record)
   const saved = await salesApi.createRegistration(preview, 'same-key')
   assert.equal((await salesApi.createRegistration(preview, 'same-key')).registrationId, saved.registrationId)

@@ -63,12 +63,12 @@ export function createPortalAuth(baseUrl: string, portal: PortalType, expired: (
   }
 
   async function authorized<T>(method: HttpMethod, path: string, body?: unknown,
-    options?: Pick<RequestOptions, 'params' | 'headers'>): Promise<T> {
+    options?: Pick<RequestOptions, 'params' | 'headers' | 'keepalive'>): Promise<T> {
     if (!access) await refresh()
     const started = epoch
     const token = access
     const send = () => http.request<T>(method, path, {
-      body, params: options?.params, headers: { ...options?.headers, Authorization: 'Bearer ' + access },
+      body, params: options?.params, keepalive: options?.keepalive, headers: { ...options?.headers, Authorization: 'Bearer ' + access },
     })
     try {
       return await send()

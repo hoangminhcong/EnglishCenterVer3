@@ -264,3 +264,17 @@
 - Đã cập nhật tổng quan API và YAML Phase 06, 08, 10. Đã kiểm tra 15 tệp, 156 operationId và 868 tham chiếu. Không cần migration.
 - Java 25 `mvn25.ps1 -o clean verify` đạt 68/68, gồm các kiểm thử trên PostgreSQL tạm. Thử qua HTTP với hai tài khoản Sale cùng đăng ký một học viên vào hai khóa khác nhau, cả 3 lần đều nhận một 201, một 409 và chỉ có một ghi danh.
 - Frontend build, typecheck, lint và 58/58 bài kiểm thử đều qua (33 client, 25 staff). Kiểm tra form Sale và bốn nút nguyện vọng bằng Happy DOM. Chưa kiểm tra trực quan trên trình duyệt. Đã nạp lại backend local và xác nhận hai portal gọi API danh sách cơ sở thành công.
+
+## Phase 14 · Thẻ chỉ số Kế toán
+
+- Bốn trang Kế toán dùng chung `AdminKpiCard` và `AnimatedNumber`, chuyển giữa một, hai và bốn cột theo chiều rộng. Biểu đồ tỷ trọng doanh thu dùng `AdminChartCard`. Đã bỏ mô tả phụ, giữ nhãn nhập liệu, cảnh báo xác nhận và trạng thái thao tác.
+- Trang Lịch sử đóng tiền tổng hợp số phiếu và số tiền từng trạng thái trên toàn bộ kết quả theo tháng, cơ sở, hình thức và từ khóa trước khi phân trang. Trang Chi phí thêm số phiếu chi trong kỳ, trang Lương hiển thị tổng nhân sự. Giữ nguyên cách tính cũ, các API và DB.
+- Build, typecheck, lint và 58/58 bài kiểm thử frontend đều qua. Đã kiểm tra riêng 16 thẻ trên Happy DOM, xem cả bốn trang trên Edge và đối chiếu bố cục một, hai, bốn cột ở trang Tổng quan. Không thực hiện giao dịch thật.
+
+## 23/12/2026 · Tuyển sinh, thi trực tuyến và chứng từ Kế toán
+
+- Website dùng tông xanh lá nhạt cho học phí và trạng thái mở đăng ký. Website, Sale và Giáo vụ ngừng nhận học viên mới từ 00 giờ ngày khai giảng theo giờ Việt Nam. API #95 lọc học viên đã giữ chỗ hoặc đang học trước khi phân trang ở bước chọn khách hàng. Khi sửa hồ sơ, Sale vẫn chọn được chính ghi danh đó.
+- API #27 giữ mốc đồng hồ máy chủ khi tải lại phòng thi. Trình phát lưu tệp và vị trí nghe theo lượt thi trong tab. Khi trình duyệt chặn tự phát, nút Tiếp tục phần nghe cho phép mở âm thanh và chạy tiếp đồng hồ. Chỉ chuyển câu sau khi nghe hết các tệp.
+- API #157 trả biên lai đã duyệt còn số dư trên tất cả các kỳ. API #149 kiểm tra lại ngày khai giảng và chuỗi ghi danh của cùng lần mua combo trước khi hoàn. Báo cáo doanh thu xuất PDF theo kỳ và cơ sở. Biên lai và phiếu hoàn dùng tài liệu A4 riêng khi tải hoặc in.
+- Đã cập nhật tổng quan API cùng YAML Phase 05, 06, 07, 08, 12 và 14. Kiểm tra 15 tệp YAML, 157 operationId và 873 tham chiếu. Không cần migration.
+- Java 25 `mvn25.ps1 -o clean verify` đạt 72/72 với PostgreSQL tạm. Build, typecheck, lint và 59/59 kiểm thử frontend đạt (33 client, 26 staff). Đã dùng Happy DOM kiểm tra F5, tự phát và chặn âm thanh giữa các tệp. Chưa thử phát âm thanh thật trên trình duyệt. Đã dựng và xem PDF, cả biên lai và phiếu hoàn có lý do 500 ký tự đều một trang A4. Vite cảnh báo kích thước hai gói PDF và phông chữ, chỉ tải khi xuất hoặc in.

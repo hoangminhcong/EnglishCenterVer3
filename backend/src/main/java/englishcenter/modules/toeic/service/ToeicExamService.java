@@ -177,9 +177,18 @@ public class ToeicExamService {
         OffsetDateTime nextTimerPaused = attempt.timerPausedAt();
         String nextStage = input.currentStage() != null ? input.currentStage().name() : attempt.currentStage();
 
-        if ("questions".equals(nextStage) && attempt.timerPausedAt() != null) {
-            long pausedSeconds = Math.max(0L, Duration.between(attempt.timerPausedAt(), now).getSeconds());
-            nextDeadline = attempt.deadlineAt().plusSeconds(pausedSeconds);
+        boolean playbackStarted = input.audioStates() != null && input.audioStates().values().stream()
+                .anyMatch(a -> a != null && a.status() == AudioPlaybackStatus.PLAYING);
+        if (Boolean.TRUE.equals(input.pauseForReload())) {
+            // Chỉ lưu mốc giờ máy chủ. Không cộng thời gian do client khai báo, không hồi sinh lượt hết giờ.
+            if (attempt.timerPausedAt() == null && "questions".equals(attempt.currentStage())
+                    && "questions".equals(nextStage) && now.isBefore(attempt.deadlineAt())) {
+                nextTimerPaused = now;
+            }
+        } else if ("questions".equals(nextStage) && attempt.timerPausedAt() != null
+                && (input.currentStage() == AttemptStage.questions || playbackStarted)) {
+            var elapsed = Duration.between(attempt.timerPausedAt(), now);
+            if (!elapsed.isNegative()) nextDeadline = attempt.deadlineAt().plus(elapsed);
             nextTimerPaused = null;
         } else if ("part_intro".equals(nextStage) && attempt.timerPausedAt() == null) {
             nextTimerPaused = now;

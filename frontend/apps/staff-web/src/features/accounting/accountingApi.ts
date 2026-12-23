@@ -48,6 +48,9 @@ export type Payment = {
   bookedOn: string
   version: number
 }
+type RefundOption = Pick<Payment, 'enrollmentId' | 'code' | 'studentName' | 'product' | 'branch' |
+  'classCode' | 'startDate' | 'bookedOn' | 'amountVnd' | 'refundableVnd'>
+
 export const categories = {
   PRINT: 'In giáo trình',
   UTILITIES: 'Điện nước & Internet',
@@ -106,6 +109,7 @@ const write = (path: string, body: object, verb: 'POST' | 'PUT' = 'POST') =>
 export const accountingApi = {
   overview: (month: string) => read<Overview>('overview', month),
   payments: (month: string) => read<{ branches: Option[]; items: Payment[] }>('payments', month),
+  refundablePayments: () => staffRequest<RefundOption[]>('GET', root + 'refundable-payments'),
   approve: (item: Payment, method: Fund, reference: string) =>
     write('payments/' + item.id + '/approve', { version: item.version, method, reference }),
   refund: (id: string, enrollmentId: string, method: Fund, amountVnd: number, reason: string) =>
@@ -131,12 +135,12 @@ export function payrollCommands(month: string, data: Payroll) {
   }
 }
 
-export function useAccounting<T>(key: string, month: string, fetchData: (period: string) => Promise<T>) {
+export function useAccounting<T>(key: string, month: string, fetchData: (period: string) => Promise<T>, enabled = true) {
   const { session } = useStaffAuth()
   return useQuery({
     queryKey: ['staff', 'accounting', session?.user.id, key, month],
     queryFn: () => fetchData(month),
-    enabled: !!session,
+    enabled: enabled && !!session,
     retry: false,
     gcTime: 0,
     refetchOnWindowFocus: true,

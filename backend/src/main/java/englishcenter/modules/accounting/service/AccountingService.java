@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.format.DateTimeParseException;
+import java.util.List;
 import java.util.UUID;
 
 import englishcenter.common.exception.ApiException;
@@ -52,6 +53,12 @@ public class AccountingService {
     public Payments payments(AuthUserSession user, String month) {
         require(user, "payments.view");
         return repo.payments(start(month), LocalDate.now(clock));
+    }
+
+    public List<RefundOption> refundablePayments(AuthUserSession user) {
+        require(user, "payments.view");
+        require(user, "refunds.create");
+        return repo.refundablePayments(LocalDate.now(clock));
     }
 
     @Transactional

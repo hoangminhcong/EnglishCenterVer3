@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Banknote, CheckCircle2, Clock3, LockKeyhole, Settings2, UnlockKeyhole } from 'lucide-react'
+import { LockKeyhole, Settings2, UnlockKeyhole } from 'lucide-react'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { dialog, feedback, formActions, table, tabs, values } from '@/shared/workflow'
 import { useStaffAuth } from '@/features/auth/hooks/useStaffAuth'
@@ -37,7 +37,7 @@ function SettingsForm({ data, month, close, save }: FormProps) {
       <div className="finance-pair">
         <label className="wf-field">Khóa học
           <select value={course} onChange={event => setCourse(event.target.value)}>
-            <option value="">Chọn khóa học</option>
+            <option value="">{courses.length ? 'Chọn khóa học' : 'Chưa có khóa học đang hoạt động'}</option>
             {courses.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
         </label>
@@ -46,9 +46,6 @@ function SettingsForm({ data, month, close, save }: FormProps) {
             placeholder="Nhập số tiền" onChange={e => setPrices({ ...prices, [course]: e.target.value })} />
         </label>
       </div>
-      <p className="mt-2 text-xs text-slate-600">{courses.length
-        ? 'Có thể chọn lần lượt nhiều khóa trước khi lưu. Mỗi khóa giữ đơn giá riêng.'
-        : 'Chưa có khóa học đang hoạt động.'}</p>
       {courses.filter(c => prices[c.id]).map(c => (
         <div className="mt-2 flex justify-between gap-2 text-sm" key={c.id}>
           <span>{c.name}</span><strong>{money(Number(prices[c.id]))}</strong>
@@ -71,8 +68,7 @@ function SettingsForm({ data, month, close, save }: FormProps) {
     </fieldset>
     <label className="flex items-start gap-3 rounded-xl bg-sky-50 p-3 text-sm">
       <input type="checkbox" name="apply" defaultChecked className="mt-0.5 size-4 shrink-0" />
-      Áp dụng định mức cho các dòng chờ chi kỳ {dateLabel(month)}, kể cả dòng đã điều chỉnh riêng.
-      Giữ nguyên các phiếu đã chi.
+      Áp dụng cho mọi dòng chờ chi kỳ {dateLabel(month)}, kể cả dòng đã điều chỉnh riêng.
     </label>
     {feedback(save)}
     {formActions(close, save.isPending, 'Lưu cấu hình')}
@@ -159,12 +155,15 @@ export function PayrollPage({ month, picker, current }: PeriodProps) {
     {save.isSuccess && <p role="status">Đã cập nhật bảng lương.</p>}
     {data && <>
       <Kpis cards={[
-        [Banknote, 'Tổng quỹ lương', total, all.length + ' nhân sự'],
-        [CheckCircle2, 'Đã chi trả', disbursed, paid.length + ' nhân sự đã nhận lương'],
-        [Clock3, 'Chờ chi trả', total - disbursed, (all.length - paid.length) + ' nhân sự chưa chi'],
+        { label: 'Tổng quỹ lương', value: total, accentColor: 'sky' },
+        { label: 'Đã chi trả', value: disbursed, accentColor: 'emerald' },
+        { label: 'Chờ chi trả', value: total - disbursed, accentColor: 'amber' },
+        { label: 'Tổng nhân sự', value: all.length, accentColor: 'indigo', count: true },
       ]} />
-      {tabs((Object.keys(roles) as Line['role'][]).map(r => [r, roles[r] + ' (' + all.filter(l => l.role === r).length + ')']),
-        role, setRole, 'Nhóm nhân sự')}
+      <div id="finance-details">
+        {tabs((Object.keys(roles) as Line['role'][]).map(r => [r, roles[r] + ' (' + all.filter(l => l.role === r).length + ')']),
+          role, setRole, 'Nhóm nhân sự')}
+      </div>
       {table(['Nhân sự', 'Cơ sở', role === 'TEACHER' ? 'Buổi dạy × đơn giá' : 'Lương cứng',
         role === 'SALES' ? 'Thực thu × hoa hồng' : 'Phụ cấp', 'Thực nhận', 'Trạng thái', 'Thao tác'],
         all.filter(l => l.role === role).map(l => {
@@ -202,7 +201,7 @@ export function PayrollPage({ month, picker, current }: PeriodProps) {
       }}>
         {line ? <>
           <Slip line={line} month={month} />
-          <p>Chỉ xác nhận khi đã chuyển khoản. Phiếu đã chi không thể chỉnh sửa.</p>
+          <p>Phiếu đã chi không thể chỉnh sửa.</p>
         </> : <p>{modal.snapshot.locked ? 'Cho phép chỉnh sửa và chi các dòng còn chờ trong kỳ ' :
           'Tạm dừng chỉnh sửa và chi trả cho toàn bộ kỳ '}{dateLabel(month)}?</p>}
         {feedback(save)}

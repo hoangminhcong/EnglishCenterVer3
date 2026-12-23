@@ -65,7 +65,7 @@ function handleRequests(handle) {
     const path = pathname.slice('/api/v1'.length)
     if (path === '/public/courses') assert.equal(options.headers.Authorization, undefined)
     else assert.equal(options.headers.Authorization, 'Bearer test-access')
-    return handle(options.method + ' ' + path + search, options.body && JSON.parse(options.body))
+    return handle(options.method + ' ' + path + search, options.body && JSON.parse(options.body), options)
   }
 }
 
@@ -137,6 +137,15 @@ test('listening media and the 20 independent playback states come from the serve
     }
   }
   assert.equal(updates.length, 40)
+  handleRequests((route, patch, options) => {
+    assert.equal(route, 'PATCH /public/test-attempts/a1/progress')
+    assert.equal(options.keepalive, true)
+    assert.deepEqual(patch, { pauseForReload: true, currentQuestionId: questions[0].id })
+    return Response.json({ ...attempt, timerPausedAt: '2026-12-22T10:59:20Z', currentQuestionId: patch.currentQuestionId })
+  })
+  const paused = await attemptApi.pauseForReload(started.id, questions[0].id)
+  assert.equal(paused.timerPausedAt, '2026-12-22T10:59:20Z')
+  assert.equal(paused.currentQuestionId, questions[0].id)
 })
 
 test('an unpublished exam cannot reappear from a stale browser catalog', async () => {

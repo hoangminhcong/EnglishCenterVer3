@@ -1,5 +1,6 @@
 package englishcenter.modules.accounting.controller;
 
+import java.util.List;
 import java.util.UUID;
 
 import englishcenter.modules.accounting.dto.AccountingDtos.*;
@@ -33,6 +34,11 @@ public class AccountingController {
     Payments payments(@AuthenticationPrincipal SessionPrincipal caller,
             @RequestParam String month) {
         return accounts.payments(caller.user(), month);
+    }
+
+    @GetMapping("/refundable-payments")
+    List<RefundOption> refundablePayments(@AuthenticationPrincipal SessionPrincipal caller) {
+        return accounts.refundablePayments(caller.user());
     }
 
     @PostMapping("/payments/{id}/approve")

@@ -28,8 +28,10 @@ public class LeadController {
     @GetMapping("/leads")
     LeadList list(@AuthenticationPrincipal SessionPrincipal caller,
                   @RequestParam(defaultValue = "MINE") Bucket bucket, @RequestParam(required = false) String q,
+                  @RequestParam(defaultValue = "false") boolean availableOnly,
+                  @RequestParam(required = false) UUID registrationId,
                   @Valid @ModelAttribute PageQuery page) {
-        return leads.list(caller.user(), bucket, q, page);
+        return leads.list(caller.user(), bucket, q, page, availableOnly, registrationId);
     }
 
     @GetMapping("/leads/{id}")

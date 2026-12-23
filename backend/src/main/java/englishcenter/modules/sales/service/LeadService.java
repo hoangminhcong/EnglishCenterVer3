@@ -35,9 +35,14 @@ public class LeadService {
         return leads.dashboard(user.userId(), start.toOffsetDateTime(), start.plusMonths(1).toOffsetDateTime());
     }
 
-    public LeadList list(AuthUserSession user, Bucket bucket, String q, PageQuery page) {
+    public LeadList list(AuthUserSession user, Bucket bucket, String q, PageQuery page,
+                         boolean availableOnly, UUID registrationId) {
         SalesAccess.require(user, "sales.leads.view");
-        return leads.list(user.userId(), bucket, q, page);
+        if (availableOnly) {
+            SalesAccess.require(user, registrationId == null ? "sales.registrations.create" : "sales.registrations.update");
+            if (bucket != Bucket.MINE) throw new ApiException(BAD_REQUEST, "Chỉ chọn khách hàng đang phụ trách.");
+        }
+        return leads.list(user.userId(), bucket, q, page, availableOnly ? LocalDate.now(clock) : null, registrationId);
     }
 
     public Lead detail(AuthUserSession user, UUID id) {

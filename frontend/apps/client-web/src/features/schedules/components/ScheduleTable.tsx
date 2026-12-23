@@ -87,7 +87,7 @@ export default function ScheduleTable({ items, startIndex }: ScheduleTableProps)
                   </td>
 
                   <td className="px-4 py-4 text-center">
-                    {!reference && (item.status === 'cancelled' ? (
+                    {!reference && (item.status !== 'open' && item.status !== 'upcoming' ? (
                       <button type="button" disabled className="cursor-not-allowed whitespace-nowrap rounded border border-gray-200 bg-gray-100 px-4 py-1.5 text-xs font-semibold text-gray-400">
                         Đăng ký
                       </button>

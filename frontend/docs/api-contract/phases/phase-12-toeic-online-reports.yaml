@@ -198,6 +198,11 @@ paths:
     patch:
       tags: [StudentTestOnline]
       operationId: saveTestAttemptProgress
+      description: >
+        Khi tải lại trang, gửi pauseForReload cùng currentQuestionId bằng yêu cầu keepalive.
+        Máy chủ giữ mốc timerPausedAt nếu đang ở phần câu hỏi và chưa hết giờ.
+        Tiếp tục bằng currentStage=questions hoặc trạng thái PLAYING sau khi phát được âm thanh.
+        Khi nghe xong, có thể gửi LOCKED và câu kế tiếp trong một yêu cầu.
       summary: "#27 Lưu nháp đáp án (upsert từng phần), cờ xem lại, Part Intro và trạng thái audio one-shot"
       security:
         - bearerAuth: []
@@ -713,6 +718,10 @@ components:
     SaveAttemptProgressRequest:
       type: object
       properties:
+        pauseForReload:
+          type: boolean
+          default: false
+          description: Lưu mốc thời gian của máy chủ lúc tải lại hoặc khi trình duyệt chặn phát âm thanh.
         answers:
           type: object
           description: Bản đồ questionId -> optionId (upsert từng phần).

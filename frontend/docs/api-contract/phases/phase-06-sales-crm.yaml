@@ -56,6 +56,17 @@ paths:
             type: string
             enum: [MINE, WEB_UNASSIGNED]
             default: MINE
+        - name: availableOnly
+          in: query
+          description: >
+            Dùng cho bước chọn học viên của Sale với bucket MINE. Loại người đang giữ chỗ
+            hoặc đang học theo hồ sơ, học viên hoặc email chuẩn hóa trước khi phân trang.
+            Yêu cầu thêm quyền tạo ghi danh hoặc quyền cập nhật khi có registrationId.
+          schema: { type: boolean, default: false }
+        - name: registrationId
+          in: query
+          description: Khi sửa, chỉ bỏ qua chính ghi danh đang sửa của Sale ứng với hồ sơ này.
+          schema: { $ref: './common-schemas.yaml#/components/schemas/Uuid' }
         - $ref: './common-schemas.yaml#/components/parameters/SearchQuery'
         - $ref: './common-schemas.yaml#/components/parameters/PageQuery'
         - $ref: './common-schemas.yaml#/components/parameters/PageSizeQuery'
@@ -319,6 +330,7 @@ paths:
       operationId: createSalesRegistration
       summary: "#105 Xác nhận lập hồ sơ đăng ký khóa lẻ hoặc combo (hỗ trợ Idempotency-Key)"
       description: >
+        Từ 00 giờ ngày khai giảng theo giờ Việt Nam, lớp ngừng nhận ghi danh mới (409).
         Một học viên chỉ được giữ một lớp tại một thời điểm. Khóa theo học viên, khách hàng và
         email chuẩn hóa khi lưu. Trả 409 nếu đã xếp lớp hoặc vẫn đang học, kể cả khác khóa,
         combo hoặc cơ sở. Không loại trừ registrationId trong yêu cầu tạo mới.
@@ -356,6 +368,7 @@ paths:
       operationId: previewSalesRegistration
       summary: "#104 Xem trước tổng hợp đăng ký: cam kết đầu ra, học phí và liên kết tài khoản HV"
       description: >
+        Lớp nhận học viên mới phải đang tuyển và có ngày khai giảng sau hôm nay theo giờ Việt Nam.
         Hồ sơ chưa liên kết cần có email. Chỉ đối chiếu tài khoản học viên CLIENT đang hoạt động theo email, bỏ qua chữ hoa và khoảng trắng hai đầu. Nếu chưa khớp, clientStudentId để trống. Không ghép theo họ tên hoặc số điện thoại.
         Trả 409 nếu học viên đã có lớp khác đang giữ chỗ hoặc đang học như ở #101.
         Không giữ suất khi xem trước. Chỉ xét chương trình được chọn nếu có selectedPromotionId.

@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
   title: Phase 14 — Kế toán và tài chính
-  version: 1.1.0
+  version: 1.2.0
   description: >
-    11 API #146–156 cho ACCOUNTANT thuộc STAFF, phạm vi ALL. Múi giờ Asia/Ho_Chi_Minh.
+    12 API #146–157 cho ACCOUNTANT thuộc STAFF, phạm vi ALL. Múi giờ Asia/Ho_Chi_Minh.
     Các trường tiền tính bằng VNĐ nguyên. Các lệnh ghi lương gửi cả version kỳ và settingsVersion
     từ lần đọc gần nhất. Khi nhận 409 cần đọc lại trước khi xác nhận.
 servers:
@@ -48,7 +48,7 @@ paths:
       description: >-
         Kỳ theo ngày ghi danh với phiếu đang chờ và ngày ghi sổ với chứng từ đã duyệt hoặc đã hoàn. Mã chờ là mã ghi danh. Dùng id của phiếu chờ để duyệt và enrollmentId của biên lai để hoàn.
         Danh mục branches chỉ có cơ sở đang hoạt động. Chứng từ lịch sử giữ nguyên thông tin giao dịch.
-        Chỉ chọn biên lai APPROVED có refundableVnd dương để hoàn tiền.
+        Hộp thoại hoàn dùng #157 để tra cứu biên lai đủ điều kiện trên tất cả các kỳ.
       security:
         - bearerAuth: []
       x-permission: finance.payments.view
@@ -100,6 +100,32 @@ paths:
         '409':
           $ref: './common-schemas.yaml#/components/responses/Conflict'
 
+  /staff/accounting/refundable-payments:
+    get:
+      tags: [Accounting]
+      operationId: refundablePayments
+      summary: "#157 Chọn biên lai được phép hoàn trên tất cả các kỳ"
+      description: >
+        Cần cả finance.payments.view và finance.refunds.create. Chỉ trả phiếu đã duyệt
+        còn số dư, trước ngày khai giảng, chưa học khóa nào của cùng lần mua combo.
+        Không áp dụng bộ lọc tháng, cơ sở hay từ khóa của lịch sử.
+      security:
+        - bearerAuth: []
+      x-permission: finance.refunds.create
+      x-scope: ALL
+      responses:
+        '200':
+          description: Biên lai xếp theo tên học viên, ngày khai giảng và mã phiếu.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/RefundOption' }
+        '401':
+          $ref: './common-schemas.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './common-schemas.yaml#/components/responses/Forbidden'
+
   /staff/accounting/refunds:
     post:
       tags: [Accounting]
@@ -108,6 +134,8 @@ paths:
       description: >-
         UUID id do client sinh cho từng phiếu. Tổng hoàn không vượt tiền đã thu. Số tiền hoàn nhập dương. Ghi vào ngày hiện tại.
         Chỉ hoàn trước ngày khai giảng của lớp gắn với ghi danh theo giờ Việt Nam.
+        Với combo, kiểm tra lại cả chuỗi ghi danh cùng lần mua. Từ chối khi đã có khóa
+        khai giảng, đang học, đã học xong hoặc đang bảo lưu.
         Ngay lần hoàn đầu tiên, kể cả một phần, hệ thống hủy ghi danh và các yêu cầu học vụ đang chờ
         của ghi danh đó trong cùng giao dịch. Học viên rời lớp, danh sách Giảng viên và Sale được cập nhật,
         giữ nguyên biên lai và lịch sử hoàn. Có thể hoàn tiếp phần còn lại trước ngày khai giảng.
@@ -407,6 +435,20 @@ components:
       properties:
         branches: { type: array, items: { $ref: '#/components/schemas/BranchTotal' } }
         products: { type: array, items: { $ref: '#/components/schemas/ProductTotal' } }
+    RefundOption:
+      type: object
+      required: [enrollmentId, code, studentName, product, branch, classCode, startDate, bookedOn, amountVnd, refundableVnd]
+      properties:
+        enrollmentId: { $ref: './common-schemas.yaml#/components/schemas/Uuid' }
+        code: { type: string }
+        studentName: { type: string }
+        product: { type: string }
+        branch: { type: string }
+        classCode: { type: string }
+        startDate: { type: string, format: date }
+        bookedOn: { type: string, format: date }
+        amountVnd: { type: integer, format: int64, minimum: 1 }
+        refundableVnd: { type: integer, format: int64, minimum: 1 }
     Payment:
       type: object
       required: [id, enrollmentId, code, originalCode, status, studentName, phone, product, classCode, startDate, branchId, branch, sale, originalVnd, amountVnd, refundableVnd, method, reference, reason, bookedOn, version]

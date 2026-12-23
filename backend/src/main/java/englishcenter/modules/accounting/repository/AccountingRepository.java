@@ -65,7 +65,34 @@ public class AccountingRepository {
     // Một điều kiện cho cả danh sách phiếu được hoàn và bước xác nhận sau khi khóa.
     private static final String BEFORE_START = """
             c.start_date>:today AND c.teaching_status='UPCOMING' AND c.status NOT IN ('ongoing','completed')
+            AND (e.combo_id IS NULL OR NOT EXISTS (
+                WITH RECURSIVE path(id, previous_id) AS (
+                    SELECT e.id, e.previous_enrollment_id
+                    UNION
+                    SELECT x.id, x.previous_enrollment_id FROM enrollments x
+                    JOIN path p ON x.id=p.previous_id OR x.previous_enrollment_id=p.id
+                    WHERE x.combo_id=e.combo_id
+                )
+                SELECT 1 FROM path p JOIN enrollments x ON x.id=p.id JOIN classes k ON k.id=x.class_id
+                WHERE x.academic_status IN ('COMPLETED','ON_HOLD') OR
+                    (x.registration_status='ENROLLED' AND (k.start_date<=:today
+                     OR k.teaching_status<>'UPCOMING' OR k.status IN ('ongoing','completed')))
+            ))
             """;
+
+    public List<RefundOption> refundablePayments(LocalDate today) {
+        return db.sql("""
+                SELECT r.enrollment_id,r.code,r.student_name,r.product,b.name AS branch,c.class_code,
+                       c.start_date,r.booked_on,r.amount_vnd,r.amount_vnd-f.used AS refundable_vnd
+                FROM tuition_receipts r JOIN enrollments e ON e.id=r.enrollment_id
+                JOIN classes c ON c.id=e.class_id JOIN branches b ON b.id=r.branch_id
+                CROSS JOIN LATERAL (
+                    SELECT coalesce(sum(amount_vnd),0) AS used FROM tuition_refunds WHERE enrollment_id=e.id
+                ) f
+                WHERE r.amount_vnd>f.used AND (e.registration_status='ENROLLED' OR f.used>0) AND %s
+                ORDER BY r.student_name,c.start_date,r.code
+                """.formatted(BEFORE_START)).param("today", today).query(RefundOption.class).list();
+    }
 
     public Payments payments(LocalDate start, LocalDate today) {
         var items = month("""

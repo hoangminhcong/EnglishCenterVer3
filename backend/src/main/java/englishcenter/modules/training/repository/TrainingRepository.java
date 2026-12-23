@@ -1,5 +1,7 @@
 package englishcenter.modules.training.repository;
 
+import java.time.Clock;
+import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Optional;
@@ -22,11 +24,14 @@ public class TrainingRepository {
             ) seats
             CROSS JOIN LATERAL (
                 SELECT CASE WHEN c.status='open' AND seats.occupancy>=c.capacity THEN 'full'
-                            ELSE c.status END AS status
+                            ELSE c.status END AS status,
+                       CASE WHEN c.start_date<=:today OR c.teaching_status<>'UPCOMING'
+                                 OR c.status IN ('ongoing','completed','cancelled') THEN 'CLOSED'
+                            ELSE c.recruitment_status END AS recruitment_status
             ) effective
             """;
     private static final String RECRUITING = """
-            c.approval_status='APPROVED' AND c.recruitment_status='OPEN'
+            c.approval_status='APPROVED' AND effective.recruitment_status='OPEN'
             AND c.status NOT IN ('completed','cancelled') AND c.teaching_status<>'COMPLETED'
             AND k.status='ACTIVE' AND b.is_active AND s.is_active
             """;
@@ -43,7 +48,10 @@ public class TrainingRepository {
 
     private final JdbcClient jdbc;
 
-    public TrainingRepository(JdbcClient jdbc) {
+    private final Clock clock;
+
+    public TrainingRepository(JdbcClient jdbc, Clock clock) {
+        this.clock = clock;
         this.jdbc = jdbc;
     }
 
@@ -98,7 +106,7 @@ public class TrainingRepository {
                        COALESCE((SELECT avg(CASE WHEN x.has_submission THEN 100 ELSE 0 END)
                                  FROM assignment_submissions x JOIN class_assignments a ON a.id=x.assignment_id
                                  WHERE a.class_id=c.id),0) AS homework_completion_percent,
-                       effective.status, c.approval_status, c.recruitment_status, c.teaching_status,
+                       effective.status, c.approval_status, effective.recruitment_status, c.teaching_status,
                        app.id AS application_id, app.status AS request_status,
                 """ + applicationFields + """
                        (:approve AND (c.approval_status='PENDING' OR app.id IS NOT NULL)) AS can_approve,
@@ -117,6 +125,7 @@ public class TrainingRepository {
                 ) attendance
                 """ + " LEFT JOIN teacher_class_applications app ON app.class_id=c.id AND ";
         var args = new HashMap<String, Object>();
+        args.put("today", LocalDate.now(clock));
         args.put("approve", view.approvals() && view.canAct());
         if (view.applicant() != null) {
             sql += "app.teacher_id=:teacher " + TEACHER
@@ -162,7 +171,7 @@ public class TrainingRepository {
             args.put("slot", filter.scheduleId().strip());
         }
         if (filter.recruitmentStatus() != null) {
-            sql += " AND c.recruitment_status=:status";
+            sql += " AND effective.recruitment_status=:status";
             args.put("status", filter.recruitmentStatus().name());
         }
         if (filter.month() != null) {
@@ -195,7 +204,7 @@ public class TrainingRepository {
                        c.is_published_on_web AS is_published, COALESCE(NULLIF(k.level_label,''),k.name) AS class_type_label
                 """ + CLASS_ROWS + " WHERE c.is_published_on_web AND b.show_in_schedule AND " + RECRUITING
                 + " ORDER BY c.start_date, s.display_order, c.class_code";
-        return jdbc.sql(sql).query(PublicSchedule.class).list();
+        return jdbc.sql(sql).param("today", LocalDate.now(clock)).query(PublicSchedule.class).list();
     }
 
     public Optional<RegistrationClass> registrationClass(UUID id, boolean lock) {
@@ -208,8 +217,8 @@ public class TrainingRepository {
                 """ + RECRUITING + " AS recruiting " + CLASS_ROWS + """
                 LEFT JOIN employee_profiles t ON t.id=c.teacher_id
                 LEFT JOIN user_accounts u ON u.id=t.user_id
-                WHERE c.id=?
+                WHERE c.id=:id
                 """;
-        return jdbc.sql(sql).param(id).query(RegistrationClass.class).optional();
+        return jdbc.sql(sql).param("id", id).param("today", LocalDate.now(clock)).query(RegistrationClass.class).optional();
     }
 }

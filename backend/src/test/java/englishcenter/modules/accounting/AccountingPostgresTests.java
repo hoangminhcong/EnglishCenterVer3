@@ -200,7 +200,7 @@ class AccountingPostgresTests {
         var nextClass = UUID.randomUUID();
         db.update("""
                 INSERT INTO classes(id,class_code,course_id,branch_id,schedule_slot_id,start_date,approval_status,recruitment_status)
-                VALUES (?,?,?,?,'246-20',current_date+1,'APPROVED','OPEN')
+                VALUES (?,?,?,?,'246-20',current_date+2,'APPROVED','OPEN')
                 """, nextClass, nextClass.toString(), nextCourse, branch);
         login("SALES");
         setStart(1);
@@ -209,7 +209,24 @@ class AccountingPostgresTests {
         var first = Map.of("leadId",lead,"classId",classroom,"kind","SINGLE","courseId",course,
                 "clientStudentId",student,"paymentMethod","BANK","offerVersion",
                 db.queryForObject("SELECT version FROM courses WHERE id=?", Integer.class, course));
+        db.update("UPDATE branches SET show_in_schedule=true WHERE id=?", branch);
+        db.update("UPDATE classes SET is_published_on_web=true WHERE id=?", classroom);
+        String available = "/staff/training/center-classes?availableOnly=true&courseId=" + course;
+        String schedules = "/public/schedules?courseId=" + course;
+        send(get(available), null).andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(classroom.toString()));
+        setStart(0);
+        send(get(available), null).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        send(get(schedules), null).andExpect(status().isOk()).andExpect(jsonPath("$[0].status").value("ongoing"));
+        send(post(path + "/preview"), first).andExpect(status().isConflict());
+        send(post(path), first).andExpect(status().isConflict());
+        setStart(1);
         var id = body(send(post(path), first).andExpect(status().isCreated())).get("id").asString();
+        String candidates = "/staff/sales/leads?bucket=MINE";
+        send(get(candidates), null).andExpect(status().isOk()).andExpect(jsonPath("$.total").value(2));
+        send(get(candidates + "&availableOnly=true"), null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(0));
+        send(get(candidates + "&availableOnly=true&registrationId=" + id), null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1)).andExpect(jsonPath("$.items[0].leadId").value(lead.toString()));
         send(get(options), null).andExpect(status().isConflict());
         send(get(options + "&registrationId=" + id), null).andExpect(status().isOk());
         setStart(0);
@@ -227,6 +244,44 @@ class AccountingPostgresTests {
         db.update("UPDATE classes SET teaching_status='COMPLETED' WHERE id=?", classroom);
         send(get(options), null).andExpect(status().isOk());
         send(post(path), another).andExpect(status().isCreated());
+    }
+
+    @Test
+    void refundablePaymentsIncludePreviousMonthsButExcludeStartedComboSteps() throws Exception {
+        var student = createStudent();
+        setStart(2);
+        var combo = UUID.randomUUID();
+        var id = UUID.randomUUID();
+        var next = UUID.randomUUID();
+        var nextClass = UUID.randomUUID();
+        db.update("INSERT INTO course_combos(id,code,name,price_vnd) VALUES (?,?,'Combo',2000)", combo, combo.toString());
+        db.update("""
+                INSERT INTO classes(id,class_code,course_id,branch_id,schedule_slot_id,start_date,approval_status)
+                VALUES (?,?,?,?,'246-20',?,'APPROVED')
+                """, nextClass, nextClass.toString(), course, branch, LocalDate.now(clock).plusDays(4));
+        db.update("""
+                INSERT INTO enrollments(id,enrollment_code,student_id,class_id,course_id,branch_id,kind,combo_id)
+                VALUES (?,?,?,?,?,?,'COMBO',?)
+                """, id, id.toString(), student, classroom, course, branch, combo);
+        db.update("""
+                INSERT INTO tuition_receipts(enrollment_id,student_name,phone,product,branch_id,sale_id,
+                    original_vnd,amount_vnd,method,reference,booked_on,created_by)
+                VALUES (?,'Test','','Combo',?,?,2000,2000,'BANK','',?,?)
+                """, id, branch, sale, YearMonth.now(clock).minusMonths(1).atDay(1), sale);
+        String path = ROOT + "refundable-payments";
+        send(get(ROOT + "payments?month=" + month), null).andExpect(jsonPath("$.items.length()").value(0));
+        send(get(path), null).andExpect(status().isOk()).andExpect(jsonPath("$[0].enrollmentId").value(id.toString()));
+        db.update("""
+                INSERT INTO enrollments(id,enrollment_code,student_id,class_id,course_id,branch_id,kind,combo_id,previous_enrollment_id)
+                VALUES (?,?,?,?,?,?,'COMBO',?,?)
+                """, next, next.toString(), student, nextClass, course, branch, combo, id);
+        send(get(path), null).andExpect(jsonPath("$.length()").value(1));
+        db.update("UPDATE classes SET start_date=? WHERE id=?", LocalDate.now(clock), nextClass);
+        send(get(path), null).andExpect(jsonPath("$.length()").value(0));
+        send(post(ROOT + "refunds"), Map.of("id", UUID.randomUUID(), "enrollmentId", id,
+                "method", "CASH", "amountVnd", 2000, "reason", "Test")).andExpect(status().isConflict());
+        login("SALES");
+        send(get(path), null).andExpect(status().isForbidden());
     }
 
     @Test
@@ -250,6 +305,7 @@ class AccountingPostgresTests {
         String path = ROOT + "payments?month=" + month;
         send(get(path), null).andExpect(status().isOk()).andExpect(jsonPath("$.items[0].status").value("PENDING"))
                 .andExpect(jsonPath("$.items[0].method").value("BANK"));
+        send(get(ROOT + "refundable-payments"), null).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
         String approve = ROOT + "payments/" + id + "/approve";
         var approval = Map.of("version",1,"method","BANK","reference",id);
         send(post(approve), approval).andExpect(status().isNoContent());
@@ -273,6 +329,7 @@ class AccountingPostgresTests {
                 .andExpect(jsonPath("$.items[0].startDate").value(LocalDate.now(clock).plusDays(1).toString()));
         for (int day : List.of(0, -1)) {
             setStart(day);
+            send(get(ROOT + "refundable-payments"), null).andExpect(jsonPath("$.length()").value(0));
             send(get(path), null).andExpect(jsonPath("$.items[0].refundableVnd").value(0));
             send(post(ROOT + "refunds"), refund).andExpect(status().isConflict());
         }

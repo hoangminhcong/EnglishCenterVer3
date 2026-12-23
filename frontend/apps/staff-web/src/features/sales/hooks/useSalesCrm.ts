@@ -10,13 +10,18 @@ export function useSalesQuery<T>(key: readonly unknown[], fetchData: () => Promi
     enabled: enabled && !!session,
     retry: false,
     staleTime: 0,
-    refetchOnWindowFocus: ['registrations', 'registration', 'options'].includes(String(key[0])),
+    refetchOnWindowFocus: ['registrations', 'registration', 'registration-leads', 'options'].includes(String(key[0])),
     gcTime: key[0] === 'registration' || key[0] === 'preview' ? 0 : undefined,
   })
 }
 
 export function useSalesLeads(bucket: string, q: string, page: number, enabled = true) {
   return useSalesQuery(['leads', bucket, q, page], () => salesApi.leads({ bucket, q, page }), enabled)
+}
+
+export function useRegistrationLeads(q: string, page: number, edit: string, enabled: boolean) {
+  const params = { bucket: 'MINE', q, page, availableOnly: true, registrationId: edit || undefined }
+  return useSalesQuery(['registration-leads', params], () => salesApi.leads(params), enabled)
 }
 
 export function useSalesSave() {

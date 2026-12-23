@@ -1,7 +1,7 @@
 import { useState, useRef, type CSSProperties } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Pagination } from '@english-center/ui'
-import { useSalesLeads, useSalesQuery, useSalesSave } from '../hooks/useSalesCrm'
+import { useRegistrationLeads, useSalesQuery, useSalesSave } from '../hooks/useSalesCrm'
 import { trainingApi } from '@/features/training/api/trainingApi'
 import { salesApi } from '../services/salesApi'
 import { RegistrationPromotion } from './RegistrationPromotion'
@@ -45,7 +45,7 @@ function RegistrationForm({ edit, initial }: { edit: string; initial: Row }) {
     [branch, setBranch] = useState(''),
     [schedule, setSchedule] = useState('')
   const customer = { kind, leadId: lead, ...(edit ? { registrationId: edit } : {}) }
-  const leads = useSalesLeads('MINE', q, page, step === 0),
+  const leads = useRegistrationLeads(q, page, edit, step === 0),
     products = useSalesQuery(['options', customer], () => salesApi.options(customer), !!lead && step <= 1)
   const options = rows(products.data, 'products'),
     combo = kind === 'COMBO',

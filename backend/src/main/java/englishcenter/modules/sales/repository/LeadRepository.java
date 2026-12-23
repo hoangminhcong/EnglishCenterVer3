@@ -1,5 +1,6 @@
 package englishcenter.modules.sales.repository;
 
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.HashMap;
 import java.util.Optional;
@@ -8,6 +9,7 @@ import java.util.UUID;
 import englishcenter.common.pagination.PageQuery;
 import englishcenter.common.pagination.PaginationMeta;
 import englishcenter.modules.sales.dto.LeadDtos.*;
+import englishcenter.modules.training.repository.EnrollmentSql;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Sort;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -41,13 +43,18 @@ public class LeadRepository {
                 }).single();
     }
 
-    public LeadList list(UUID owner, Bucket bucket, String q, PageQuery page) {
+    public LeadList list(UUID owner, Bucket bucket, String q, PageQuery page, LocalDate availableOn, UUID registrationId) {
         var args = new HashMap<String, Object>();
         String where = " WHERE bucket=:bucket";
         args.put("bucket", bucket.name());
         if (bucket == Bucket.MINE) {
             where += " AND owner_user_id=:owner";
             args.put("owner", owner);
+            if (availableOn != null) {
+                where += " AND NOT " + EnrollmentSql.ACTIVE_FOR_LEAD;
+                args.put("today", availableOn);
+                args.put("registrationId", registrationId);
+            }
         } else {
             where += " AND owner_user_id IS NULL";
         }

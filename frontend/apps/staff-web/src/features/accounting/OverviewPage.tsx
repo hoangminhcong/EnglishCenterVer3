@@ -1,33 +1,19 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ChartNoAxesCombined, Clock3, Download, Landmark, Wallet } from 'lucide-react'
+import { revenuePdf } from './financePdf'
+import { AdminChartCard } from '@/components/ui/AdminMotionKit'
+import { useStaffAuth } from '@/features/auth/hooks/useStaffAuth'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { feedback, select, table } from '@/shared/workflow'
 import { accountingApi, dateLabel, money, useAccounting } from './accountingApi'
-import { Kpis, type PeriodProps } from './shared'
-
-// SpreadsheetML giữ nguyên kiểu số tiền và không diễn giải tên khóa học thành công thức.
-function exportExcel(month: string, rows: (string | number)[][]) {
-  const xml = rows.map(row => '<Row>' + row.map(cell => {
-    const value = String(cell).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
-    return '<Cell><Data ss:Type="' + (typeof cell === 'number' ? 'Number' : 'String') + '">' + value + '</Data></Cell>'
-  }).join('') + '</Row>').join('')
-  const namespace = 'urn:schemas-microsoft-com:office:spreadsheet'
-  const file = new Blob(['<?xml version="1.0" encoding="UTF-8"?><?mso-application progid="Excel.Sheet"?>',
-    '<Workbook xmlns="' + namespace + '" xmlns:ss="' + namespace + '"><Worksheet ss:Name="' + month +
-    '"><Table><Column ss:Width="205"/><Column ss:Width="100" ss:Span="7"/>', xml,
-    '</Table></Worksheet></Workbook>'], { type: 'application/vnd.ms-excel' })
-  const link = document.createElement('a')
-  link.href = URL.createObjectURL(file)
-  link.download = 'Tai-chinh-' + month + '.xml'
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000)
-}
+import { Kpis, PdfActions, type PeriodProps } from './shared'
 
 export function OverviewPage({ month, picker }: PeriodProps) {
   const query = useAccounting('overview', month, accountingApi.overview)
   const [branch, setBranch] = useState('')
   const navigate = useNavigate()
+  const { can } = useStaffAuth()
+  const pendingPath = '/accounting/payments?status=PENDING&month=' + month + '&branch=' + branch
   const all = query.data?.branches ?? []
   const rows = all.filter(r => !branch || r.branchId === branch)
   const total = (key: 'income' | 'receipts' | 'pending' | 'pendingCount' | 'salaries' | 'expenses' | 'refunds' | 'profit') =>
@@ -41,39 +27,40 @@ export function OverviewPage({ month, picker }: PeriodProps) {
   const headers = ['Cơ sở', 'Lượt thu', 'Thực thu', 'Chờ duyệt', 'Hoàn tiền', 'Lương đã chi', 'Vận hành', 'Lợi nhuận']
   const report = rows.map(r => [r.name, r.receipts, r.income, r.pending, r.refunds, r.salaries, r.expenses, r.profit])
   return <>
-    <PageHeader title="Tổng quan doanh thu" description="Thực thu và chi phí theo ngày ghi sổ."
-      actions={<button className="primary staff-action-shine" disabled={!query.data}
-        onClick={() => exportExcel(month, [headers, ...report, [], ['Khóa học / Combo', 'Thực thu'], ...shares])}>
-        <Download size={16} aria-hidden /> Xuất Excel
-      </button>} />
+    <PageHeader title="Tổng quan doanh thu"
+      actions={<PdfActions filename={'Doanh-thu-' + month} disabled={!query.data}
+        build={() => revenuePdf(dateLabel(month), branch ? rows[0]?.name ?? '' : 'Tất cả cơ sở', headers, report,
+          ['Tổng cộng', total('receipts'), income, total('pending'), total('refunds'), total('salaries'),
+            total('expenses'), total('profit')], shares)} />} />
     <div className="wf-bar staff-filter-panel">{picker}
       {select('Cơ sở', branch, setBranch, all.flatMap(r => r.branchId ? [[r.branchId, r.name] as [string, string]] : []), 'Tất cả cơ sở')}
-      <button onClick={() => navigate('/accounting/payments?status=PENDING&month=' + month + '&branch=' + branch)}>
+      <button onClick={() => navigate(pendingPath)}>
         {total('pendingCount')} phiếu chờ duyệt
       </button>
     </div>
     {feedback(query)}
     {query.data && <>
       <Kpis cards={[
-        [Landmark, 'Thực thu học phí', income, total('receipts') + ' lượt đóng đủ'],
-        [Clock3, 'Chờ đối soát', total('pending'), total('pendingCount') + ' phiếu chờ duyệt'],
-        [Wallet, 'Lương và vận hành', total('salaries') + total('expenses'), 'Đã chi lương ' + money(total('salaries'))],
-        [ChartNoAxesCombined, 'Lợi nhuận tạm tính', total('profit'), 'Đã trừ ' + money(total('refunds')) + ' hoàn tiền'],
+        { label: 'Thực thu học phí', value: income, accentColor: 'sky', to: '#finance-products' },
+        { label: 'Chờ đối soát', value: total('pending'), accentColor: 'amber',
+          to: can('finance.payments.view') ? pendingPath : undefined },
+        { label: 'Lương và vận hành', value: total('salaries') + total('expenses'), accentColor: 'indigo' },
+        { label: 'Lợi nhuận tạm tính', value: total('profit'), accentColor: 'emerald' },
       ]} />
-      <h2>Thu chi theo cơ sở · {dateLabel(month)}</h2>
+      <h2 id="finance-details">Thu chi theo cơ sở · {dateLabel(month)}</h2>
       {table(headers, report.map((r, i) => ({ key: String(i), cells: r.map((v, j) => j > 1 ? money(Number(v)) : v) })))}
-      <h2>Tỷ trọng doanh thu theo khóa học và combo</h2>
-      <div className="finance-panel space-y-4">
+      <AdminChartCard className="finance-chart space-y-4">
+        <h2 id="finance-products">Tỷ trọng doanh thu theo khóa học và combo</h2>
         {!shares.length && <p>Chưa có phiếu thu đã duyệt trong kỳ.</p>}
         {shares.map(([name, amount]) => (
           <div key={name}>
             <div className="flex flex-wrap justify-between gap-2"><strong>{name}</strong>
               <span>{money(amount)} · {(100 * amount / income).toFixed(1)}%</span>
             </div>
-            <progress aria-label={name} className="mt-2 block h-2 w-full accent-sky-600" max={income} value={amount} />
+            <progress aria-label={name} className="mt-2 block h-2 w-full" max={income} value={amount} />
           </div>
         ))}
-      </div>
+      </AdminChartCard>
     </>}
   </>
 }

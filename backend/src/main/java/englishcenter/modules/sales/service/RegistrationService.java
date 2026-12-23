@@ -138,6 +138,11 @@ public class RegistrationService {
         if (!offer.firstCourseId().equals(classroom.courseId())) {
             throw new ApiException(BAD_REQUEST, "Lớp không thuộc khóa học đã chọn hoặc khóa đầu của combo.");
         }
+        boolean newSeat = previous == null || !previous.classId().equals(classroom.classId())
+                || !previous.leadId().equals(input.leadId());
+        if (newSeat && !classroom.recruiting()) {
+            throw new ApiException(CONFLICT, "Lớp đã ngừng tuyển sinh. Chỉ được đăng ký trước ngày khai giảng.");
+        }
         var account = students.resolve(lead.linkedStudentId(), lead.email(), lock);
         placements.requireAvailable(account.studentId(), lead.leadId(), lead.email(),
                 previous == null ? null : previous.id(), lock);
@@ -217,8 +222,8 @@ public class RegistrationService {
         }
         var classroom = prepared.classroom();
         boolean newSeat = previous == null || !previous.classId().equals(classroom.classId());
-        if (!classroom.recruiting() || (newSeat && classroom.occupancy() >= classroom.capacity())) {
-            throw new ApiException(CONFLICT, "Lớp đã hết chỗ hoặc ngừng tuyển.");
+        if (newSeat && classroom.occupancy() >= classroom.capacity()) {
+            throw new ApiException(CONFLICT, "Lớp đã hết chỗ.");
         }
         UUID id = previous == null ? UUID.randomUUID() : previous.id();
         try {

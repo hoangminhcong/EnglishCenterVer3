@@ -200,6 +200,7 @@ paths:
     get:
       tags: [PublicWebsite]
       operationId: listPublicSchedules
+      description: Từ 00 giờ ngày khai giảng theo giờ Việt Nam, lớp không còn nhận đăng ký dù trạng thái tuyển sinh lưu trong DB vẫn mở.
       summary: "#15 Xem lịch khai giảng công khai theo cơ sở & tháng"
       x-permission: public
       x-scope: PUBLIC

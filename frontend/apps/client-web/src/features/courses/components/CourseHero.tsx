@@ -51,10 +51,11 @@ export default function CourseHero({ course, onConsultClick }: CourseHeroProps) 
             <span
               className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs ${
                 course.status === 'active'
-                  ? 'bg-emerald-50 font-extrabold text-emerald-800 shadow-xs ring-1 ring-white/30'
+                  ? 'bg-emerald-50 font-bold text-emerald-700 shadow-xs ring-1 ring-emerald-200'
                   : 'bg-amber-50 font-bold text-amber-900 ring-1 ring-white/30'
               }`}
             >
+              {course.status === 'active' && <span className="size-1.5 rounded-full bg-emerald-500" />}
               {course.status === 'active' ? 'Đang mở đăng ký' : 'Tạm ngừng nhận lớp'}
             </span>
           </div>

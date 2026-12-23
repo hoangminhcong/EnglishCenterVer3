@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Landmark, Plus, ReceiptText, Wallet } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { useStaffAuth } from '@/features/auth/hooks/useStaffAuth'
 import { dialog, feedback, formActions, select, table, values } from '@/shared/workflow'
@@ -20,7 +20,7 @@ export function ExpensesPage({ month, current, picker }: PeriodProps) {
   const list = (data?.items ?? []).filter(item => (!branch || (item.branchId ?? 'shared') === branch)
     && (!category || item.category === category) && (!method || item.method === method))
   return <>
-    <PageHeader title="Chi phí & Sổ quỹ" description="Số dư lũy kế từ các khoản đã ghi sổ đến hết kỳ."
+    <PageHeader title="Chi phí & Sổ quỹ"
       actions={can('finance.expenses.create') && <button className="primary staff-action-shine"
         disabled={!data} onClick={() => { save.reset(); setId(crypto.randomUUID()) }}>
         <Plus size={16} aria-hidden /> Tạo phiếu chi
@@ -28,11 +28,12 @@ export function ExpensesPage({ month, current, picker }: PeriodProps) {
     {feedback(query)}
     {save.isSuccess && <p role="status">Đã ghi phiếu chi kỳ {dateLabel(current)}.</p>}
     {data && <Kpis cards={[
-      [Wallet, 'Quỹ tiền mặt', data.cash, 'Tất cả cơ sở'],
-      [Landmark, 'Quỹ ngân hàng', data.bank, 'Đã trừ lương chuyển khoản'],
-      [ReceiptText, 'Chi vận hành · ' + dateLabel(month), data.items.reduce((n, i) => n + i.amountVnd, 0), 'Không gồm lương'],
+      { label: 'Quỹ tiền mặt', value: data.cash, accentColor: 'sky' },
+      { label: 'Quỹ ngân hàng', value: data.bank, accentColor: 'emerald' },
+      { label: 'Chi vận hành · ' + dateLabel(month), value: data.items.reduce((n, i) => n + i.amountVnd, 0), accentColor: 'amber' },
+      { label: 'Số phiếu chi', value: data.items.length, accentColor: 'indigo', count: true },
     ]} />}
-    <div className="wf-bar staff-filter-panel">
+    <div id="finance-details" className="wf-bar staff-filter-panel">
       {picker}
       {select('Danh mục chi', category, setCategory, Object.entries(categories), 'Tất cả danh mục')}
       {select('Cơ sở', branch, setBranch, [...options(data?.branches ?? []), ['shared', 'Chi chung']], 'Tất cả cơ sở')}
@@ -44,7 +45,7 @@ export function ExpensesPage({ month, current, picker }: PeriodProps) {
         cells: [item.code, categories[item.category], item.description, item.branchId ? locations.get(item.branchId) ?? 'Cơ sở đã ngừng hoạt động' : 'Chi chung',
           funds[item.method], <strong className="text-rose-700" key="amount">{money(-item.amountVnd)}</strong>, dateLabel(item.bookedOn)],
       })))}
-    {id && dialog('Tạo phiếu chi vận hành', close, <form className="finance-form" onSubmit={event => {
+    {id && dialog('Tạo phiếu chi vận hành · ' + dateLabel(current), close, <form className="finance-form" onSubmit={event => {
       const v = values(event)
       save.mutate(() => accountingApi.expense({
         id, category: v.category as Expense['category'], branchId: v.branch || null, amountVnd: Number(v.amount),
@@ -65,7 +66,6 @@ export function ExpensesPage({ month, current, picker }: PeriodProps) {
       <FundField />
       <label className="wf-field">Số tiền (VNĐ)<input name="amount" type="number" min={1} max={999999999999} required /></label>
       <label className="wf-field">Nội dung chi<textarea name="description" required maxLength={500} /></label>
-      <p>Ghi sổ vào kỳ {dateLabel(current)}.</p>
       {feedback(save)}
       {formActions(close, save.isPending, 'Lưu phiếu chi')}
     </form>)}

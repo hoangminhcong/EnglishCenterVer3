@@ -201,6 +201,7 @@ paths:
       operationId: previewPlacementOrTransfer
       summary: "#118 Xem trước thông tin xếp lớp hoặc chuyển lớp"
       description: >
+        Lớp đích phải còn nhận ghi danh và có ngày khai giảng sau hôm nay theo giờ Việt Nam.
         Truyền đúng một trong hai trường queueId hoặc enrollmentId cùng targetClassId.
         Với enrollmentId, chỉ cho xếp lại khi lớp hiện tại chưa khai giảng và ghi danh
         ở trạng thái ASSIGNED. Với queueId, không xếp sang lớp mới khi hồ sơ nguồn
@@ -250,8 +251,7 @@ paths:
       responses:
         '201':
           description: >
-            Ghi danh mới có trạng thái ASSIGNED nếu lớp đích chưa khai giảng,
-            STUDYING nếu lớp đang học.
+            Chỉ nhận vào lớp chưa khai giảng. Ghi danh mới có trạng thái ASSIGNED.
           content:
             application/json:
               schema:
@@ -266,7 +266,7 @@ paths:
       summary: "#120 Xếp lại lớp trước ngày khai giảng và ghi lịch sử chuyển lớp"
       description: >
         Chỉ cho phép ghi danh ENROLLED còn ở trạng thái ASSIGNED. Lớp đích phải khác
-        lớp hiện tại, cùng khóa, đang tuyển và còn chỗ. Kiểm tra lại lớp nguồn, ngày
+        lớp hiện tại, cùng khóa, chưa khai giảng, đang tuyển và còn chỗ. Kiểm tra lại lớp nguồn, ngày
         khai giảng và version khi xác nhận. Từ 00:00 ngày khai giảng theo giờ Việt Nam,
         trả 409 kể cả khi đã xem trước. Khi thành công, tính lại trạng thái theo lớp đích.
       security:

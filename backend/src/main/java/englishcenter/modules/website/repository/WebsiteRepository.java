@@ -1,5 +1,6 @@
 package englishcenter.modules.website.repository;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
@@ -17,7 +18,10 @@ public class WebsiteRepository {
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
     private final JdbcClient jdbc;
 
-    public WebsiteRepository(JdbcClient jdbc) {
+    private final Clock clock;
+
+    public WebsiteRepository(JdbcClient jdbc, Clock clock) {
+        this.clock = clock;
         this.jdbc = jdbc;
     }
 
@@ -59,7 +63,9 @@ public class WebsiteRepository {
                        s.label AS schedule_label, s.study_days, s.start_time, s.end_time,
                        c.room_label, c.capacity,
                        seats.enrolled_count,
-                       CASE WHEN c.status='open' AND seats.enrolled_count>=c.capacity THEN 'full'
+                       CASE WHEN c.status IN ('cancelled','completed') THEN c.status
+                            WHEN c.start_date<=:today OR c.teaching_status<>'UPCOMING' THEN 'ongoing'
+                            WHEN seats.enrolled_count>=c.capacity THEN 'full'
                             ELSE c.status END AS status
                 FROM classes c
                 JOIN courses k ON k.id=c.course_id AND k.status='ACTIVE'
@@ -70,12 +76,14 @@ public class WebsiteRepository {
                     WHERE e.class_id=c.id AND e.registration_status='ENROLLED'
                 ) seats
                 WHERE c.is_published_on_web AND c.approval_status='APPROVED'
+                  AND (c.recruitment_status='OPEN' OR c.start_date<=:today OR c.status IN ('ongoing','completed','cancelled'))
                 """;
         if (branchId != null) sql += " AND c.branch_id=:branchId";
         if (courseId != null) sql += " AND c.course_id=:courseId";
         if (month != null) sql += " AND EXTRACT(MONTH FROM c.start_date)=:month";
         if (year != null) sql += " AND EXTRACT(YEAR FROM c.start_date)=:year";
         var query = jdbc.sql(sql + " ORDER BY c.start_date, s.display_order, c.class_code");
+        query.param("today", LocalDate.now(clock));
         if (branchId != null) query.param("branchId", branchId);
         if (courseId != null) query.param("courseId", courseId);
         if (month != null) query.param("month", month);

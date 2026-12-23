@@ -76,6 +76,7 @@ public final class ToeicExamDtos {
             @Min(1) @Max(7) Integer currentPartNumber,
             AttemptStage currentStage,
             UUID currentQuestionId,
+            Boolean pauseForReload,
             Boolean listeningCompleted,
             Boolean listeningJustCompletedNotice) {}
 

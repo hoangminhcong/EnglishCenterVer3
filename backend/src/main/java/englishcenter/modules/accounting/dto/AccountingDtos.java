@@ -22,6 +22,8 @@ public final class AccountingDtos {
             long originalVnd, long amountVnd, long refundableVnd, String method, String reference,
             String reason, LocalDate bookedOn, int version, String classCode, LocalDate startDate) {}
     public record Payments(List<Option> branches, List<Payment> items) {}
+    public record RefundOption(UUID enrollmentId, String code, String studentName, String product,
+            String branch, String classCode, LocalDate startDate, LocalDate bookedOn, long amountVnd, long refundableVnd) {}
     public record Approval(@NotNull @Positive Integer version, @NotNull Method method,
             @Size(max=100) String reference) {}
     public record Refund(@NotNull UUID id, @NotNull UUID enrollmentId, @NotNull Method method,

@@ -28,6 +28,7 @@ export interface ApiClientConfig {
 }
 
 export interface RequestOptions {
+  keepalive?: boolean
   params?: QueryParams
   body?: unknown
   headers?: Record<string, string>
@@ -158,6 +159,7 @@ export function createApiClient(config: ApiClientConfig): ApiClientInstance {
               ? (options.body as FormData)
               : JSON.stringify(options.body),
         signal: controller.signal,
+        keepalive: options?.keepalive,
       })
       if (response.status !== 204 && response.status !== 205) {
         const text = await response.text()

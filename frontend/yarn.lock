@@ -24,13 +24,13 @@
   dependencies:
     tslib "^2.4.0"
 
-"@english-center/api-client@0.0.0", "@english-center/api-client@file:D:\\Web\\EnglishCenterVer3\\frontend\\packages\\api-client":
+"@english-center/api-client@0.0.0", "@english-center/api-client@file:D:\\EnglishCenterV3\\frontend\\packages\\api-client":
   version "0.0.0"
   resolved "file:packages/api-client"
   dependencies:
     "@english-center/contracts" "0.0.0"
 
-"@english-center/client-web@file:D:\\Web\\EnglishCenterVer3\\frontend\\apps\\client-web":
+"@english-center/client-web@file:D:\\EnglishCenterV3\\frontend\\apps\\client-web":
   version "0.0.0"
   resolved "file:apps/client-web"
   dependencies:
@@ -47,11 +47,11 @@
     tesseract.js "6.0.1"
     tesseract.js-core "6.1.2"
 
-"@english-center/contracts@0.0.0", "@english-center/contracts@file:D:\\Web\\EnglishCenterVer3\\frontend\\packages\\contracts":
+"@english-center/contracts@0.0.0", "@english-center/contracts@file:D:\\EnglishCenterV3\\frontend\\packages\\contracts":
   version "0.0.0"
   resolved "file:packages/contracts"
 
-"@english-center/staff-web@file:D:\\Web\\EnglishCenterVer3\\frontend\\apps\\staff-web":
+"@english-center/staff-web@file:D:\\EnglishCenterV3\\frontend\\apps\\staff-web":
   version "0.0.0"
   resolved "file:apps/staff-web"
   dependencies:
@@ -61,17 +61,18 @@
     "@english-center/utils" "0.0.0"
     "@tanstack/react-query" "^5.108.0"
     lucide-react "^1.73.0"
+    pdfmake "^0.3.16"
     react "^19.3.1"
     react-dom "^19.3.1"
     react-router-dom "^7.18.5"
 
-"@english-center/ui@0.0.0", "@english-center/ui@file:D:\\Web\\EnglishCenterVer3\\frontend\\packages\\ui":
+"@english-center/ui@0.0.0", "@english-center/ui@file:D:\\EnglishCenterV3\\frontend\\packages\\ui":
   version "0.0.0"
   resolved "file:packages/ui"
   dependencies:
     lucide-react "^1.73.0"
 
-"@english-center/utils@0.0.0", "@english-center/utils@file:D:\\Web\\EnglishCenterVer3\\frontend\\packages\\utils":
+"@english-center/utils@0.0.0", "@english-center/utils@file:D:\\EnglishCenterV3\\frontend\\packages\\utils":
   version "0.0.0"
   resolved "file:packages/utils"
 
@@ -114,6 +115,16 @@
   dependencies:
     "@tybys/wasm-util" "^0.10.3"
 
+"@noble/ciphers@^2.4.0":
+  version "2.5.0"
+  resolved "https://registry.npmjs.org/@noble/ciphers/-/ciphers-2.5.0.tgz"
+  integrity sha512-8GB6VZwFrAex77/Mu3UBHhoTKxod8lc0yXxoGyhhyp9uXDLBVE4LoIQCJyOcQInmU7s7GcT0jqa3Vm7aTu7Xww==
+
+"@noble/hashes@^2.4.0":
+  version "2.5.1"
+  resolved "https://registry.npmjs.org/@noble/hashes/-/hashes-2.5.1.tgz"
+  integrity sha512-mhnBGOEFngMqupzVZ3fN0kiDrb5SMM9mXnG3FE4FlUSR+wRlaUr1P5GGvTc7aaiZfW5ZtDwPMILuy7IyNpIE4g==
+
 "@oxc-project/types@=0.156.0":
   version "0.156.0"
   resolved "https://registry.npmjs.org/@oxc-project/types/-/types-0.156.0.tgz"
@@ -123,6 +134,11 @@
   version "1.94.0"
   resolved "https://registry.npmjs.org/@oxlint/binding-win32-x64-msvc/-/binding-win32-x64-msvc-1.94.0.tgz"
   integrity sha512-I3eZdd4bemIJQDNv9XDV/FEofDxIoN32tzCv98wIgLdW05EqxZb5hF4AwPrRzHD/dQhl0n7KgPy5AQPfM0HWrA==
+
+"@pdfmake/svg-to-pdfkit@~0.2.0":
+  version "0.2.0"
+  resolved "https://registry.npmjs.org/@pdfmake/svg-to-pdfkit/-/svg-to-pdfkit-0.2.0.tgz"
+  integrity sha512-wDfCqF2XQXyWIEOLZZcZSGGmeWw+idJaaBS6jRHUZsak3nMtotniNBbkDj9GNeOmLM34Ewktm45vzHnWuZTSBQ==
 
 "@rolldown/binding-win32-x64-msvc@1.2.19":
   version "1.2.19"
@@ -215,6 +231,21 @@
   dependencies:
     undici-types ">=7.24.0 <7.24.7"
 
+"@types/pdfkit@*":
+  version "0.17.7"
+  resolved "https://registry.npmjs.org/@types/pdfkit/-/pdfkit-0.17.7.tgz"
+  integrity sha512-VMOZDWw7HtNtLbjIuHIhVArm9PlV0gxpz32jAl1IuXWlIgbr1lKFoTsrtvEzY8a9BIpQJEE5DwNPKD50otTs6g==
+  dependencies:
+    "@types/node" "*"
+
+"@types/pdfmake@^0.3.6":
+  version "0.3.6"
+  resolved "https://registry.npmjs.org/@types/pdfmake/-/pdfmake-0.3.6.tgz"
+  integrity sha512-nyWKZ4dnhipg/9uhBmh8GQy+Q4NU61ur8bgPFoZdwfHMf6bms8KQWTNTQjcCsvHxe7CSjiCb1Tw6Ssbnew2MOQ==
+  dependencies:
+    "@types/node" "*"
+    "@types/pdfkit" "*"
+
 "@types/react-dom@^19.3.0":
   version "19.3.0"
   resolved "https://registry.npmjs.org/@types/react-dom/-/react-dom-19.3.0.tgz"
@@ -256,6 +287,11 @@ bmp-js@^0.1.0:
   resolved "https://registry.npmjs.org/bmp-js/-/bmp-js-0.1.0.tgz"
   integrity sha512-vHdS19CnY3hwiNdkaqk93DvjVLfbEcI8mys4UjuWrlX1haDmroo8o4xCzh4wD6DGV6HxRCyauwhHRqMTfERtjw==
 
+brotli@^2.2.0:
+  version "2.2.0"
+  resolved "https://registry.npmjs.org/brotli/-/brotli-2.2.0.tgz"
+  integrity sha512-rgAdFn9g2B2bY1zSaojrjamA6aa7zrt8iFfGr4rziJv6aCg2CT5beDXo15vXv+tM3qRI6kiOPfZOUtfaLCK/8w==
+
 buffer-image-size@^0.6.4:
   version "0.6.4"
   resolved "https://registry.npmjs.org/buffer-image-size/-/buffer-image-size-0.6.4.tgz"
@@ -278,6 +314,11 @@ detect-libc@^2.0.3:
   resolved "https://registry.npmjs.org/detect-libc/-/detect-libc-2.1.2.tgz"
   integrity sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ==
 
+dfa@^2.0.0:
+  version "2.0.0"
+  resolved "https://registry.npmjs.org/dfa/-/dfa-2.0.0.tgz"
+  integrity sha512-4Z/ig4JY/6CyXaPvkjuJu7q5+6SikugixA/1wf/52A9Z+WOJr8NFKd60pv6KCwsdVdDmCCE3JrGwPFYxNcw8xw==
+
 enhanced-resolve@^5.24.5:
   version "5.27.0"
   resolved "https://registry.npmjs.org/enhanced-resolve/-/enhanced-resolve-5.27.0.tgz"
@@ -295,6 +336,23 @@ fdir@^6.5.0:
   version "6.5.0"
   resolved "https://registry.npmjs.org/fdir/-/fdir-6.5.0.tgz"
   integrity sha512-tIbYtZbucOs0BRGqPJkshJUYdL+SDH7dVM8gjy+ERp3WAUjLEFJE+02kanyHtwjWOnwrKYBiwAmM0p4kLJAnXg==
+
+fflate@^0.8.3, fflate@^0.8.4:
+  version "0.8.4"
+  resolved "https://registry.npmjs.org/fflate/-/fflate-0.8.4.tgz"
+  integrity sha512-31zLjOeUJqsPvFbeH42HtJbWsD1yuoqmx8qkBr34rC7FbWbN8R8wdFydoXLcT2zM+LjOdXZxUQ6e7lcub5vuoQ==
+
+fontkit@^3.0.0:
+  version "3.1.1"
+  resolved "https://registry.npmjs.org/fontkit/-/fontkit-3.1.1.tgz"
+  integrity sha512-ztxqBijRfmdAWqz2hNaPxQizUei5PiSBX/wuE9zbBpreOmyUMIyemE74PVjO7uxK5Dly4kTIpddC2fqIwqt+OA==
+  dependencies:
+    brotli "^2.2.0"
+    dfa "^2.0.0"
+    fflate "^0.8.4"
+    restructure "^3.0.2"
+    unicode-properties "^2.0.2"
+    unicode-trie "^3.0.0"
 
 graceful-fs@^4.2.4:
   version "4.2.12"
@@ -358,6 +416,13 @@ lightningcss@^1.33.0, lightningcss@1.33.0:
     lightningcss-win32-arm64-msvc "1.33.0"
     lightningcss-win32-x64-msvc "1.33.0"
 
+linebreak@^2.0.0, linebreak@^2.1.0:
+  version "2.2.0"
+  resolved "https://registry.npmjs.org/linebreak/-/linebreak-2.2.0.tgz"
+  integrity sha512-9Unc1KSp/iHJ1coR/CXVTuu99AoEjsnYq3W1Yn1Vevlq+m3DETyvD2aBbZquzzAl5hzBhlUY1GG5z9bi6UiQBQ==
+  dependencies:
+    unicode-trie "^3.0.0"
+
 lucide-react@^1.73.0:
   version "1.73.0"
   resolved "https://registry.npmjs.org/lucide-react/-/lucide-react-1.73.0.tgz"
@@ -412,6 +477,29 @@ oxlint@^1.90.0:
     "@oxlint/binding-win32-ia32-msvc" "1.94.0"
     "@oxlint/binding-win32-x64-msvc" "1.94.0"
 
+pdfkit@^0.21.0:
+  version "0.21.0"
+  resolved "https://registry.npmjs.org/pdfkit/-/pdfkit-0.21.0.tgz"
+  integrity sha512-AMqXGfsLVac+x/OwXY7cGcRMbztphIYm1MZ4kIerVUKU9fja6pA2pxOm2bwKisutu7Gg/4YT2thz2OrNNFYmzg==
+  dependencies:
+    "@noble/ciphers" "^2.4.0"
+    "@noble/hashes" "^2.4.0"
+    fflate "^0.8.3"
+    fontkit "^3.0.0"
+    linebreak "^2.0.0"
+    png-js "^3.0.0"
+
+pdfmake@^0.3.16:
+  version "0.3.16"
+  resolved "https://registry.npmjs.org/pdfmake/-/pdfmake-0.3.16.tgz"
+  integrity sha512-wrdckurUpvIl8xcROjIoC1bCN5/t8+sezUR2yeKYqS+QE7HDWFom5acWmWEKZ5V1sIq5k/jCc68qvg+G1qzI/w==
+  dependencies:
+    "@noble/hashes" "^2.4.0"
+    "@pdfmake/svg-to-pdfkit" "~0.2.0"
+    linebreak "^2.1.0"
+    pdfkit "^0.21.0"
+    xmldoc "^2.0.3"
+
 picocolors@^1.1.1:
   version "1.1.1"
   resolved "https://registry.npmjs.org/picocolors/-/picocolors-1.1.1.tgz"
@@ -421,6 +509,13 @@ picocolors@^1.1.1:
   version "4.0.7"
   resolved "https://registry.npmjs.org/picomatch/-/picomatch-4.0.7.tgz"
   integrity sha512-qcJu88Q2IWqJsDD529JKMdwGm/dvInW4HvQnRwiH9JtihJvzGOscDtHE3x1pBKeUOTysQ8kVmLnJ2kJu7yhcGA==
+
+png-js@^3.0.0:
+  version "3.2.0"
+  resolved "https://registry.npmjs.org/png-js/-/png-js-3.2.0.tgz"
+  integrity sha512-lIzLljIegb24uAu6BSvetgOpkzCRCi7P80R7CYQpdywbjR3/PDxi7mCode4+e5gLx4Bw1RxycMHNVAVHe9NmHQ==
+  dependencies:
+    fflate "^0.8.3"
 
 postcss@^8.5.32:
   version "8.5.33"
@@ -463,6 +558,11 @@ regenerator-runtime@^0.13.3:
   resolved "https://registry.npmjs.org/regenerator-runtime/-/regenerator-runtime-0.13.11.tgz"
   integrity sha512-kY1AZVr2Ra+t+piVaJ4gxaFaReZVH40AKNo7UCX6W+dEwBo/2oZJzqfuN1qLq1oL45o56cPaTXELwrTh8Fpggg==
 
+restructure@^3.0.2:
+  version "3.0.2"
+  resolved "https://registry.npmjs.org/restructure/-/restructure-3.0.2.tgz"
+  integrity sha512-gSfoiOEA0VPE6Tukkrr7I0RBdE0s7H1eFCDBk05l1KIQT1UIKNc5JZy6jdyW6eYH3aR3g5b3PuL77rq0hvwtAw==
+
 rolldown@~1.2.18:
   version "1.2.19"
   resolved "https://registry.npmjs.org/rolldown/-/rolldown-1.2.19.tgz"
@@ -487,6 +587,11 @@ rolldown@~1.2.18:
     "@rolldown/binding-wasm32-wasi" "1.2.19"
     "@rolldown/binding-win32-arm64-msvc" "1.2.19"
     "@rolldown/binding-win32-x64-msvc" "1.2.19"
+
+sax@^1.4.3:
+  version "1.8.1"
+  resolved "https://registry.npmjs.org/sax/-/sax-1.8.1.tgz"
+  integrity sha512-eeTfYeNqx5qwVmnVcjreqzKR0tI7o/eTIKSEUjD3Wwje1jnjM0tJSvt4uCgn3HuXbBe7gC58sGhMklF6uCSOpQ==
 
 scheduler@^0.28.0:
   version "0.28.0"
@@ -580,6 +685,20 @@ typescript@~7.0.2:
   resolved "https://registry.npmjs.org/undici-types/-/undici-types-7.24.6.tgz"
   integrity sha512-WRNW+sJgj5OBN4/0JpHFqtqzhpbnV0GuB+OozA9gCL7a993SmU+1JBZCzLNxYsbMfIeDL+lTsphD5jN5N+n0zg==
 
+unicode-properties@^2.0.2:
+  version "2.0.2"
+  resolved "https://registry.npmjs.org/unicode-properties/-/unicode-properties-2.0.2.tgz"
+  integrity sha512-7MWOxBC6aT/+xeMKjdnp3GEuAMLmu0uRGD3jAN3PrGnjKynnellVkvQ6OYdeSIBwSdo67+zvgs1//7Qenb9iSA==
+  dependencies:
+    unicode-trie "^3.0.0"
+
+unicode-trie@^3.0.0:
+  version "3.0.0"
+  resolved "https://registry.npmjs.org/unicode-trie/-/unicode-trie-3.0.0.tgz"
+  integrity sha512-Cy+7EIpopVQ7ZCVZ8dFo1fmTk1lHMNxY62SeEhxsVEmISZEryEGgKSLzz6z6pquJXXopamfpi2AzsDCJ7KmAOA==
+  dependencies:
+    fflate "^0.8.3"
+
 "vite@^5.2.0 || ^6 || ^7 || ^8", vite@^8.0.0, vite@^8.3.6:
   version "8.3.8"
   resolved "https://registry.npmjs.org/vite/-/vite-8.3.8.tgz"
@@ -620,6 +739,13 @@ ws@^8.21.0:
   version "8.23.1"
   resolved "https://registry.npmjs.org/ws/-/ws-8.23.1.tgz"
   integrity sha512-1rzWDSN0NOi3tpwgHsQExjWRoKUGtjCkJ2gZRaaRtzhYLboMytOI9pj9PU7yCgY37auqdd4OyLofZDbkeuZmPA==
+
+xmldoc@^2.0.3:
+  version "2.0.3"
+  resolved "https://registry.npmjs.org/xmldoc/-/xmldoc-2.0.3.tgz"
+  integrity sha512-6gRk4NY/Jvg67xn7OzJuxLRsGgiXBaPUQplVJ/9l99uIugxh4FTOewYz5ic8WScj7Xx/2WvhENiQKwkK9RpE4w==
+  dependencies:
+    sax "^1.4.3"
 
 zlibjs@^0.3.1:
   version "0.3.1"

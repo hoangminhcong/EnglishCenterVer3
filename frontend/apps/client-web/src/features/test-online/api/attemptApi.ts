@@ -188,6 +188,14 @@ export const attemptApi = {
     }
   },
 
+  async pauseForReload(attemptId: string, currentQuestionId?: string): Promise<TestAttempt> {
+    const dto = await clientRequest<ApiAttemptDto>(
+      'PATCH', '/public/test-attempts/' + encodeURIComponent(attemptId) + '/progress',
+      { pauseForReload: true, currentQuestionId }, { keepalive: true },
+    )
+    return mapApiAttempt(dto)
+  },
+
   async saveAttemptProgress(
     attemptId: string,
     patch: Partial<
@@ -202,7 +210,7 @@ export const attemptApi = {
         | 'listeningCompleted'
         | 'listeningJustCompletedNotice'
       >
-    >,
+    > & { audioStates?: Record<string, Pick<AudioGroupState, 'audioGroupId' | 'status'>> },
   ): Promise<TestAttempt> {
     const updated = await clientRequest<ApiAttemptDto>(
       'PATCH',

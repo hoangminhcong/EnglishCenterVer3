@@ -38,7 +38,7 @@ class TeachingSchedulePostgresTests {
 
     private void checkSchedule(JdbcClient db) {
         var academic = new AcademicRepository(db);
-        var training = new TrainingRepository(db);
+        var training = new TrainingRepository(db, Clock.systemUTC());
         var service = new AcademicService(training, academic, new SyllabusRepository(db), Clock.systemUTC());
         var userId = db.sql("""
                 INSERT INTO user_accounts(username,email,password_hash,full_name,account_type,portal_type)

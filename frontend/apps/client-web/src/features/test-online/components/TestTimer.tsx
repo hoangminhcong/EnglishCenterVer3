@@ -20,7 +20,7 @@ export default function TestTimer({ timer }: TestTimerProps) {
     <div
       title={
         isPaused
-          ? 'Đang ở màn hình giới thiệu Part (Chưa tính giờ làm bài cho đến khi bạn nhấn Bắt đầu)'
+          ? 'Đồng hồ đang tạm dừng'
           : isDangerOneMinute
             ? 'Còn dưới 1 phút! Hệ thống sẽ tự động thu bài khi hết giờ.'
             : isWarningFiveMinutes

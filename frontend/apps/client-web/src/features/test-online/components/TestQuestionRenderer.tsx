@@ -25,6 +25,8 @@ interface TestQuestionRendererProps {
   answers: Record<string, string>
   flaggedQuestionIds: string[]
   audioGroupState?: AudioGroupState
+  attemptId?: string
+  onAudioBlocked?: () => void
   mode: 'exam' | 'review'
   reviewsMap?: Record<string, QuestionReviewDetail>
   onSelectAnswer: (questionId: string, optionId: string) => void
@@ -91,6 +93,8 @@ export default function TestQuestionRenderer({
   answers,
   flaggedQuestionIds,
   audioGroupState,
+  attemptId,
+  onAudioBlocked,
   mode,
   reviewsMap,
   onSelectAnswer,
@@ -376,6 +380,8 @@ export default function TestQuestionRenderer({
           mode="exam_strict_once"
           tracks={leftAudios}
           state={audioGroupState}
+          attemptId={attemptId}
+          onBlocked={onAudioBlocked}
           onPlayStarted={onAudioPlayStarted}
           onPlayCompleted={onAudioPlayCompleted}
         />

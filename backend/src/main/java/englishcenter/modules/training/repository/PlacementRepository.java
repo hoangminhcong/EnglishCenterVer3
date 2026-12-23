@@ -8,6 +8,8 @@ import java.util.Optional;
 import java.util.TreeSet;
 import java.util.UUID;
 
+import static englishcenter.modules.training.repository.EnrollmentSql.OTHER_ACTIVE;
+
 import englishcenter.common.pagination.PageQuery;
 import englishcenter.common.pagination.PaginationMeta;
 import englishcenter.modules.training.dto.PlacementDtos.*;
@@ -29,21 +31,6 @@ public class PlacementRepository {
                     ELSE 'STUDYING'
                 END AS academic_status
             ) learning
-            """;
-
-    // Cùng tiêu chí cho Sale, xếp lớp và khả năng thao tác trên hàng đợi.
-    // Các biểu thức truyền cho formatted là tên cột hoặc tham số SQL cố định.
-    private static final String OTHER_ACTIVE = """
-            EXISTS (
-                SELECT 1 FROM enrollments other JOIN classes oc ON oc.id=other.class_id
-                LEFT JOIN leads ol ON ol.id=other.lead_id
-                LEFT JOIN student_profiles os ON os.id=other.student_id
-                WHERE other.id IS DISTINCT FROM %s AND other.registration_status='ENROLLED'
-                  AND other.academic_status='STUDYING' AND oc.status NOT IN ('completed','cancelled')
-                  AND oc.teaching_status<>'COMPLETED' AND (oc.end_date IS NULL OR oc.end_date>=:today)
-                  AND (other.student_id=%s OR other.lead_id=%s
-                       OR nullif(lower(btrim(%s)),'') IN (lower(btrim(ol.email)),lower(btrim(os.email))))
-            )
             """;
 
     private static final String STUDENT_SELECT = """
@@ -366,8 +353,8 @@ public class PlacementRepository {
                         WHERE e.class_id=c.id AND e.registration_status='ENROLLED') AS occupancy,
                        c.capacity,
                        (c.approval_status='APPROVED' AND c.recruitment_status='OPEN'
-                        AND c.status NOT IN ('completed','cancelled') AND c.teaching_status<>'COMPLETED'
-                        AND (c.end_date IS NULL OR c.end_date>=?)
+                        AND c.status NOT IN ('ongoing','completed','cancelled') AND c.teaching_status='UPCOMING'
+                        AND c.start_date>?
                         AND k.status='ACTIVE' AND b.is_active AND s.is_active) AS recruiting
                 FROM classes c
                 JOIN courses k ON k.id=c.course_id

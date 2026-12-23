@@ -51,12 +51,14 @@ export default function TestTakingPage() {
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null)
   const [selectedQuestionId, setSelectedQuestionId] = useState<string | null>(null)
   const [submitModalOpen, setSubmitModalOpen] = useState(false)
+  const [resumeFailed, setResumeFailed] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [exitModalOpen, setExitModalOpen] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [navDrawerOpen, setNavDrawerOpen] = useState(false)
 
   const allowLeaveRef = useRef(false)
+  const pendingPause = useRef<Promise<TestAttempt> | null>(null)
 
   const attempt =
     localAttempt && localAttempt.id === session?.attempt.id
@@ -175,7 +177,7 @@ export default function TestTakingPage() {
     handleAutoExpire,
     attempt?.currentStage === 'part_intro'
       ? (attempt.timerPausedAt ?? attempt.startedAt)
-      : undefined,
+      : attempt?.timerPausedAt,
   )
 
   const currentPart = useMemo(() => {
@@ -221,15 +223,15 @@ export default function TestTakingPage() {
       targetQuestionId?: string,
       options?: {
         withListeningDoneNotice?: boolean
-        overrideAttempt?: TestAttempt
+        completedAudio?: string
         skipIntroIfReading?: boolean
       },
     ) => {
-      const effectiveAttempt = options?.overrideAttempt ?? attempt
+      const effectiveAttempt = attempt
       if (!effectiveAttempt) return
 
       // Chặn nhảy vào Reading khi chưa nghe xong Listening
-      if (targetPart.section === 'reading' && !effectiveAttempt.listeningCompleted) {
+      if (targetPart.section === 'reading' && !effectiveAttempt.listeningCompleted && !options?.completedAudio) {
         return
       }
 
@@ -258,10 +260,9 @@ export default function TestTakingPage() {
       const hasSeenIntro = nextIntroduced.includes(targetPart.partNumber)
       const nextStage: TestAttempt['currentStage'] = hasSeenIntro ? 'questions' : 'part_intro'
 
-      setSelectedGroupId(targetGroup.id)
-      setSelectedQuestionId(qId)
-
+      const completed = options?.completedAudio
       const updated = await attemptApi.saveAttemptProgress(effectiveAttempt.id, {
+        audioStates: completed ? { [completed]: { audioGroupId: completed, status: 'LOCKED' } } : undefined,
         introducedParts: nextIntroduced,
         currentPartNumber: targetPart.partNumber,
         currentStage: nextStage,
@@ -269,6 +270,8 @@ export default function TestTakingPage() {
         listeningCompleted: effectiveAttempt.listeningCompleted,
         listeningJustCompletedNotice: Boolean(options?.withListeningDoneNotice),
       })
+      setSelectedGroupId(targetGroup.id)
+      setSelectedQuestionId(qId)
       setLocalAttempt(updated)
     },
     [attempt],
@@ -316,6 +319,7 @@ export default function TestTakingPage() {
   const handleAudioPlayStarted = useCallback(
     async (audioGroupId: string) => {
       if (!attempt) return
+      await pendingPause.current?.catch(() => {})
       const updated = await attemptApi.updateAudioStatus(attempt.id, audioGroupId, 'PLAYING')
       if (updated) setLocalAttempt(updated)
     },
@@ -377,19 +381,12 @@ export default function TestTakingPage() {
       } = stepContextRef.current
 
       if (!latestAttempt || !latestPart) return
-      const updated = await attemptApi.updateAudioStatus(
-        latestAttempt.id,
-        audioGroupId,
-        'LOCKED',
-      )
-      if (!updated) return
-      setLocalAttempt(updated)
-
+      // Khóa audio và lưu câu tiếp theo trong cùng giao dịch để F5 không rơi vào câu đã khóa.
       const nextStep = latestSteps[latestIdx + 1]
       if (!nextStep) {
-        if (updated.listeningCompleted) {
-          setSubmitModalOpen(true)
-        }
+        const updated = await attemptApi.updateAudioStatus(latestAttempt.id, audioGroupId, 'LOCKED')
+        if (updated) setLocalAttempt(updated)
+        if (updated?.listeningCompleted) setSubmitModalOpen(true)
         return
       }
 
@@ -402,7 +399,7 @@ export default function TestTakingPage() {
         nextStep.firstQuestionId,
         {
           withListeningDoneNotice: isTransitionToReading,
-          overrideAttempt: updated,
+          completedAudio: audioGroupId,
         },
       )
     },
@@ -430,7 +427,41 @@ export default function TestTakingPage() {
     return gMedia.audios.length > 0 ? (currentGroup.audioGroupId ?? currentGroup.id) : ''
   }, [currentGroup, currentStep])
 
-  const isListeningWithAudio = isListeningSection && Boolean(currentStepAudioKey)
+  const currentAudioState = currentStepAudioKey ? attempt?.audioStates[currentStepAudioKey] : undefined
+  const isListeningWithAudio = isListeningSection && Boolean(currentAudioState) &&
+    currentAudioState?.status !== 'LOCKED' && currentAudioState?.status !== 'COMPLETED'
+  const inQuestions = attempt?.currentStage === 'questions' && isExamInProgress
+  // Tránh ghi đè bước vừa chuyển nếu yêu cầu lưu khi rời trang đến muộn.
+  const unsavedQuestion = activeQuestionId && activeQuestionId !== attempt?.currentQuestionId
+    ? activeQuestionId : undefined
+
+  useEffect(() => {
+    if (!inQuestions) return
+    const checkpoint = (event: PageTransitionEvent) => {
+      if (!event.persisted && !allowLeaveRef.current) {
+        void attemptApi.pauseForReload(attemptId, unsavedQuestion).catch(() => {})
+      }
+    }
+    window.addEventListener('pagehide', checkpoint)
+    return () => window.removeEventListener('pagehide', checkpoint)
+  }, [attemptId, unsavedQuestion, inQuestions])
+
+  // Phần nghe tiếp tục tính giờ sau khi play() thành công. Câu không có audio tiếp tục ngay.
+  useEffect(() => {
+    if (!inQuestions || isListeningWithAudio || !attempt?.timerPausedAt) return
+    let active = true
+    void attemptApi.saveAttemptProgress(attemptId, { currentStage: 'questions' })
+      .then(updated => { if (active) setLocalAttempt(updated) })
+      .catch(() => { if (active) setResumeFailed(true) })
+    return () => { active = false }
+  }, [attemptId, inQuestions, isListeningWithAudio, attempt?.timerPausedAt])
+
+  const handleAudioBlocked = () => {
+    if (!inQuestions || attempt?.timerPausedAt || pendingPause.current) return
+    const pause = attemptApi.pauseForReload(attemptId, unsavedQuestion)
+    pendingPause.current = pause
+    void pause.then(setLocalAttempt).catch(() => {}).finally(() => { pendingPause.current = null })
+  }
 
   // Ở phần Reading (Part 5, 6, 7): cho phép chuyển qua lại tự do giữa các câu và các cụm câu thuộc Reading (nhưng không lùi ngược vào Listening)
   const canGoPrevStep = useMemo(() => {
@@ -570,6 +601,10 @@ export default function TestTakingPage() {
     )
   }
 
+  if (resumeFailed) {
+    return <ErrorBlock message="Không thể khôi phục thời gian làm bài." onRetry={() => window.location.reload()} />
+  }
+
   if (error) {
     return (
       <div className="mx-auto max-w-7xl px-4 py-12">
@@ -588,10 +623,6 @@ export default function TestTakingPage() {
       </div>
     )
   }
-
-  const currentAudioState = currentStepAudioKey
-    ? attempt.audioStates[currentStepAudioKey]
-    : undefined
 
   return (
     <div className="ec-reading-font min-h-screen bg-[#F5FAFE] pb-16">
@@ -817,6 +848,8 @@ export default function TestTakingPage() {
                   answers={attempt.answers}
                   flaggedQuestionIds={attempt.flaggedQuestionIds}
                   audioGroupState={currentAudioState}
+                  attemptId={attemptId}
+                  onAudioBlocked={handleAudioBlocked}
                   mode="exam"
                   onSelectAnswer={handleSelectAnswer}
                   onToggleFlag={handleToggleFlag}

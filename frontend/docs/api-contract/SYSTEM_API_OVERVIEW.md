@@ -1,7 +1,7 @@
 # TỔNG QUAN CHỨC NĂNG TOÀN BỘ HỆ THỐNG THEO API
 
 - **Base URL:** `/api/v1`
-- **156 API** gồm 155 API cho các luồng giao diện và API #135 để gia hạn phiên trên `client-web` và `staff-web`.
+- **157 API** gồm 156 API cho các luồng giao diện và API #135 để gia hạn phiên trên `client-web` và `staff-web`.
 - **Mục tiêu tài liệu:** Cho phép duyệt tổng quan toàn bộ hệ thống theo đúng trục **Từ đối tượng nào → Đến đối tượng nào → Chức năng là gì**, chỉ giữ lại các API phục vụ đúng các chức năng/nút bấm đang tồn tại trên giao diện và bổ sung đầy đủ các API còn thiếu.
 
 ---
@@ -80,7 +80,7 @@ flowchart LR
 
 ---
 
-## 3. CHI TIẾT TOÀN BỘ 156 API THEO ĐỐI TƯỢNG & PHÂN HỆ
+## 3. CHI TIẾT TOÀN BỘ 157 API THEO ĐỐI TƯỢNG & PHÂN HỆ
 
 
 ### Phần 1: Xác thực & Hồ sơ cá nhân — Auth (`12 APIs`)
@@ -115,7 +115,7 @@ flowchart LR
 | 13 | `GET /public/courses` | Khách / Học viên (`public`) | Website công khai (nguồn từ Admin Courses) | Lấy danh sách khóa học `ACTIVE` cho thẻ khóa học và form tư vấn. Hỗ trợ lọc `featured`. Danh sách không kèm `details`. |
 | 14 | `GET /public/courses/:slug` | Khách / Học viên (`public`) | Website công khai | Nút **Xem chi tiết** tải khóa `ACTIVE` theo `slug`, kèm `details` nếu đã lưu. Trả 404 khi khóa không tồn tại hoặc không hoạt động. |
 | 145 | `GET /public/course-prices` | Công khai | Khóa học, chi tiết, lịch khai giảng | Giá tự động theo khóa hoặc lớp đã công bố. Không trả mã voucher. |
-| 15 | `GET /public/schedules` | Khách / Học viên (`public`) | Website công khai (nguồn từ Giáo vụ mở lớp) | Xem lịch khai giảng công khai theo cơ sở & tháng (`SchedulePage`). |
+| 15 | `GET /public/schedules` | Khách / Học viên (`public`) | Website công khai (nguồn từ Giáo vụ mở lớp) | Xem lịch khai giảng công khai theo cơ sở & tháng (`SchedulePage`). Từ 00 giờ ngày khai giảng theo giờ Việt Nam, lớp ngừng tuyển sinh trên website, Sale và Giáo vụ. |
 | 16 | `GET /public/schedules/references` | Khách / Học viên / Giáo vụ (`public`) | Website công khai & form tạo lớp Giáo vụ | Lấy danh mục ca học / khung lịch chuẩn (VD: `246-18`, `246-20`, `357-18`, `357-20`) phục vụ bảng lịch tham khảo và form mở lớp mới. |
 | 17 | `GET /public/achievements` | Khách / Học viên (`public`) | Website công khai (nguồn từ Admin CMS) | Lấy danh sách học viên điểm cao / vinh danh đã xuất bản (`/hoc-vien`). |
 | 18 | `GET /public/news` | Khách / Học viên (`public`) | Website công khai (nguồn từ Admin CMS) | Lấy danh sách tin tức & thông báo đã xuất bản (`/about/news`). |
@@ -134,7 +134,7 @@ flowchart LR
 | 24 | `GET /public/test-attempts/in-progress` | **Học viên** (`CLIENT`) | Chính người thi | Kiểm tra xem có lượt thi đang làm dở cho `testSlug` hay không để hiện hộp thoại tiếp tục hoặc hủy. |
 | 25 | `POST /public/test-attempts/start` | **Học viên** (`CLIENT`) | Hệ thống thi → Chính người thi | Bắt đầu lượt thi TOEIC mới (full test hoặc chọn từng Part & thời lượng tùy chỉnh). |
 | 26 | `GET /public/test-attempts/:id` | **Học viên** (đúng chủ sở hữu) | Chính người thi | Lấy trạng thái, đáp án đã chọn, câu gắn cờ và trạng thái audio của lượt thi. |
-| 27 | `PATCH /public/test-attempts/:id/progress` | **Học viên** (đúng chủ sở hữu) | Hệ thống thi (lưu tiến độ tự động) | Lưu nháp đáp án, cờ đánh dấu câu hỏi, xác nhận hướng dẫn Part, trạng thái phát audio one-shot và thời gian còn lại. |
+| 27 | `PATCH /public/test-attempts/:id/progress` | **Học viên** (đúng chủ sở hữu) | Hệ thống thi (lưu tiến độ tự động) | Lưu nháp đáp án, cờ đánh dấu câu hỏi, xác nhận hướng dẫn Part, trạng thái audio và câu hiện tại. Khi tải lại dùng `pauseForReload` để giữ thời gian theo đồng hồ máy chủ, tiếp tục khi phát được audio hoặc trở lại câu không có audio. |
 | 28 | `POST /public/test-attempts/:id/submit` | **Học viên** (đúng chủ sở hữu) | Hệ thống chấm điểm → Chính người thi & Admin (báo cáo) | Nộp bài thi TOEIC (thủ công hoặc hết giờ); server chấm điểm bằng đáp án chuẩn và quy đổi thang điểm TOEIC. |
 | 29 | `POST /public/test-attempts/:id/discard` | **Học viên** (đúng chủ sở hữu) | Lượt thi hiện tại | Hủy bỏ lượt thi đang làm dở từ hộp thoại tiếp tục bài thi. |
 | 30 | `GET /public/test-attempts/:id/result` | **Học viên** (đúng chủ sở hữu) | Chính người thi | Xem kết quả chi tiết sau khi nộp bài trên `TestResultPage`. |
@@ -275,7 +275,7 @@ Xem [schema CourseDetails và ví dụ cập nhật ở Phase 04](phases/phase-0
 | STT | Method & Endpoint | Từ đối tượng (Quyền) | Đến đối tượng / Tác động | Chức năng cụ thể |
 | :---: | :--- | :--- | :--- | :--- |
 | 94 | `GET /staff/sales/dashboard` | **Sale** (`sales.dashboard.view`, `OWN`) | Chính nhân sự Sale (`SalesDashboardPage`) | Xem chỉ số hiệu suất trong tháng (khách hàng trong tháng, số khách đã đăng ký, tỉ lệ chuyển đổi). |
-| 95 | `GET /staff/sales/leads` | **Sale** (`sales.leads.view`, `OWN`) | Danh sách khách hàng (`SalesDashboardPage` & `StaffHeader`) | Xem danh sách khách hàng theo `bucket=MINE` (của mình) hoặc `bucket=WEB_UNASSIGNED` (khách mới từ website chưa có Sale nhận), hỗ trợ tìm kiếm `q`. |
+| 95 | `GET /staff/sales/leads` | **Sale** (`sales.leads.view`, `OWN`) | Danh sách khách hàng (`SalesDashboardPage` & `StaffHeader`) | Khi đăng ký, `availableOnly=true` ẩn học viên đang giữ chỗ hoặc đang học trước khi phân trang. Khi sửa gửi thêm `registrationId`. Xem danh sách khách hàng theo `bucket=MINE` (của mình) hoặc `bucket=WEB_UNASSIGNED` (khách mới từ website chưa có Sale nhận), hỗ trợ tìm kiếm `q`. |
 | 96 | `GET /staff/sales/leads/:id` | **Sale** (`sales.leads.view`, `OWN`) | Chi tiết 1 khách hàng | Tải thông tin chi tiết khách hàng kèm `version` trước khi mở form sửa. |
 | 97 | `GET /staff/sales/leads/duplicates` | **Sale** (`sales.leads.create/update`) | Sale (kiểm tra trước khi lưu) | Kiểm tra trùng lặp khách hàng theo `phone`, `email`, `excludeLeadId`. |
 | 98 | `POST /staff/sales/leads` | **Sale** (`sales.leads.create`) | Hệ thống CRM (tạo khách hàng mới) | Tạo hồ sơ khách hàng mới thủ công từ nút "+ Thêm khách hàng". |
@@ -396,7 +396,7 @@ Với khóa lẻ (`kind = SINGLE`), cột **Hình thức đăng ký** hiển th�
 | 146 | `GET /staff/accounting/overview` | **Kế toán** (`finance.dashboard.view`) | Tổng quan tài chính |
 | 147 | `GET /staff/accounting/payments` | **Kế toán** (`finance.payments.view`) | Lịch sử đóng tiền và hoàn tiền |
 | 148 | `POST /staff/accounting/payments/{id}/approve` | **Kế toán** (`finance.payments.update`) | Duyệt thu đủ học phí |
-| 149 | `POST /staff/accounting/refunds` | **Kế toán** (`finance.refunds.create`) | Hoàn học phí trước ngày khai giảng và hủy ghi danh |
+| 149 | `POST /staff/accounting/refunds` | **Kế toán** (`finance.refunds.create`) | Kiểm tra lại điều kiện #157, hoàn học phí trước ngày khai giảng và hủy ghi danh |
 | 150 | `GET /staff/accounting/expenses` | **Kế toán** (`finance.expenses.view`) | Chi phí và số dư sổ quỹ |
 | 151 | `POST /staff/accounting/expenses` | **Kế toán** (`finance.expenses.create`) | Lập phiếu chi |
 | 152 | `GET /staff/accounting/payroll/{month}` | **Kế toán** (`finance.payroll.view`) | Bảng lương và danh mục khóa học đang hoạt động |
@@ -404,6 +404,7 @@ Với khóa lẻ (`kind = SINGLE`), cột **Hình thức đăng ký** hiển th�
 | 154 | `PUT /staff/accounting/payroll/{month}/employees/{id}` | **Kế toán** (`finance.payroll.update`) | Điều chỉnh lương cá nhân |
 | 155 | `POST /staff/accounting/payroll/{month}/employees/{id}/pay` | **Kế toán** (`finance.payroll.pay`) | Xác nhận đã chuyển lương |
 | 156 | `PUT /staff/accounting/payroll/{month}/lock` | **Kế toán** (`finance.payroll.lock`) | Khóa hoặc mở lại kỳ lương |
+| 157 | `GET /staff/accounting/refundable-payments` | **Kế toán** (`finance.payments.view` và `finance.refunds.create`) | Chọn tất cả biên lai đã duyệt còn số dư, không giới hạn kỳ. Khóa lẻ phải chưa khai giảng, combo phải chưa bắt đầu bất kỳ khóa nào trong cùng lần mua. |
 
 - Ghi danh có phí tạo một khoản chờ theo ngày đăng ký. Kế toán duyệt đủ theo số tiền sau ưu đãi trong ghi danh. Chỉ hoàn một phần hoặc toàn bộ trước ngày khai giảng theo giờ Việt Nam. Lần hoàn đầu hủy đúng ghi danh, giải phóng chỗ và loại khỏi lớp của Học viên, danh sách Giảng viên và danh sách đăng ký của Sale. Nếu còn tiền, có thể hoàn tiếp đến trước ngày khai giảng. Chứng từ ghi sổ theo ngày thực hiện tại Việt Nam. Báo cáo Admin #92–93 vẫn là doanh thu ghi danh.
 - Giảng viên nhận tổng số buổi từng khóa nhân đơn giá tương ứng và phụ cấp. Mỗi buổi không hủy đến ngày hiện tại được tính một lần nếu hoàn thành hoặc có điểm danh của giảng viên. Giáo vụ nhận lương cứng và phụ cấp theo lớp đã duyệt do mình tạo trong thời gian lớp hoạt động. Sale nhận lương cứng và phần trăm trên tổng phiếu đã duyệt trong tháng, hoàn tiền được báo cáo riêng.
@@ -421,7 +422,7 @@ Với khóa lẻ (`kind = SINGLE`), cột **Hình thức đăng ký** hiển th�
 - Gửi lại `expectedPromotionId`, `expectedPromotionVersion`, `expectedFinalPrice` từ #104. Nếu giá hoặc suất thay đổi, tải lại báo giá. Hủy ghi danh chưa đối soát trả suất. Sau khi duyệt phiếu thu, Sale không thể sửa hoặc hủy ghi danh. Khi sửa cùng khách hàng, lớp và gói, số tiền đã chốt không đổi. Muốn đổi các mục này cho đơn có ưu đãi phải hủy và lập lại.
 - #33, #92 và #93 dùng `enrollments.agreed_tuition_vnd` đã trừ ưu đãi, không tính lại theo chương trình hiện tại. Doanh thu ghi danh chưa đối soát số tiền đã đóng. Dữ liệu trước migration giữ nguyên.
 
-### Thống kê phân bổ 156 API
+### Thống kê phân bổ 157 API
 
 | Phân hệ / Nhóm đối tượng | Số API | Ghi chú |
 | :--- | :---: | :--- |
@@ -432,8 +433,8 @@ Với khóa lẻ (`kind = SINGLE`), cột **Hình thức đăng ký** hiển th�
 | 5. Sale (`Sales CRM`) | 14 | Khách hàng, nhận Lead Web, lớp mở, xem trước & đăng ký khóa/combo |
 | 6. Giáo vụ (`Academic`) | 13 | Lớp & duyệt GV, khung buổi học, học viên, hàng đợi xếp lớp, cam kết, bảo lưu |
 | 7. Giảng viên (`Teacher`) | 15 | Dashboard, lịch & nhận lớp, kế hoạch dạy, điểm danh, bài tập, bảng điểm, theo dõi lớp |
-| 8. Kế toán (`Accountant`) | 11 | Tổng quan, thu, hoàn, chi phí, lương và khóa kỳ |
-| **Tổng cộng** | **156** | 155 API theo giao diện và 1 API gia hạn phiên |
+| 8. Kế toán (`Accountant`) | 12 | Tổng quan, thu, hoàn, chi phí, lương và khóa kỳ |
+| **Tổng cộng** | **157** | 156 API theo giao diện và 1 API gia hạn phiên |
 
 ### Điểm cần lưu ý khi nối Backend thật
 
@@ -445,4 +446,4 @@ Với khóa lẻ (`kind = SINGLE`), cột **Hình thức đăng ký** hiển th�
    - `client-web`: `/student/tuition`, `/student/learning-plan`, `/student/schedule`, `/student/profile` chưa gắn vào thanh điều hướng; `CareersPage`, `articles`, `learning-materials` chưa mount trong router.
    - `staff-web`: `tuition`, `JobsPage`, `MaterialsPage` và các trang chi tiết cũ của `Sales`/`Academic`/`Teacher` đã bị gỡ khỏi router/sidebar.
 3. **Bước tiếp theo:**
-   - Khi tổng hợp OpenAPI 3.1, giữ đủ 156 endpoint từ [14 phase](phases).
+   - Khi tổng hợp OpenAPI 3.1, giữ đủ 157 endpoint từ [14 phase](phases).
