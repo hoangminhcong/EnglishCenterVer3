@@ -278,3 +278,8 @@
 - API #157 trả biên lai đã duyệt còn số dư trên tất cả các kỳ. API #149 kiểm tra lại ngày khai giảng và chuỗi ghi danh của cùng lần mua combo trước khi hoàn. Báo cáo doanh thu xuất PDF theo kỳ và cơ sở. Biên lai và phiếu hoàn dùng tài liệu A4 riêng khi tải hoặc in.
 - Đã cập nhật tổng quan API cùng YAML Phase 05, 06, 07, 08, 12 và 14. Kiểm tra 15 tệp YAML, 157 operationId và 873 tham chiếu. Không cần migration.
 - Java 25 `mvn25.ps1 -o clean verify` đạt 72/72 với PostgreSQL tạm. Build, typecheck, lint và 59/59 kiểm thử frontend đạt (33 client, 26 staff). Đã dùng Happy DOM kiểm tra F5, tự phát và chặn âm thanh giữa các tệp. Chưa thử phát âm thanh thật trên trình duyệt. Đã dựng và xem PDF, cả biên lai và phiếu hoàn có lý do 500 ký tự đều một trang A4. Vite cảnh báo kích thước hai gói PDF và phông chữ, chỉ tải khi xuất hoặc in.
+
+## 25/12/2026 · Nghe tiếp sau khi tải lại Test Online
+
+- Web học viên tự phát tiếp từ đúng tệp và vị trí đã lưu trong cùng tab, theo lượt thi và nhóm câu hỏi. Khi trình duyệt chặn tự phát, học viên có thể chạm, nhấp hoặc nhấn phím trên trang để nghe tiếp. Đã bỏ nút “Tiếp tục phần nghe”. Giữ nguyên API và cơ sở dữ liệu.
+- Build, typecheck, lint và 62/62 kiểm thử frontend đạt (36 client, 26 staff). Trên trình duyệt tích hợp, thử trình phát với tệp WAV im lặng và tải lại hai lần khi bị chặn tự phát. Vị trí vẫn ở giây 2,39 và chạy tiếp khi nhấn phím. Chưa thử trực tiếp trên từng trình duyệt hoặc trên lượt thi thật.

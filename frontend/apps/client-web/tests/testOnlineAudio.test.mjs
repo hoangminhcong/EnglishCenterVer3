@@ -70,9 +70,9 @@ test('Part 1 directions autoplay with hidden controls and pause before starting 
   }
 })
 
-test('F5 resumes the same track at the actual offset even if autoplay needs permission', async () => {
+async function setupListening(t) {
   const browser = new Window({ url: 'http://localhost:5173' })
-  for (const key of ['window','document','navigator','HTMLElement','Element','Node']) {
+  for (const key of ['window', 'document', 'navigator', 'HTMLElement', 'Element', 'Node']) {
     Object.defineProperty(globalThis, key, { configurable: true, value: browser[key] })
   }
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
@@ -80,62 +80,147 @@ test('F5 resumes the same track at the actual offset even if autoplay needs perm
   const { createRoot } = await import('react-dom/client')
   const { default: Player } = await import('../src/features/test-online/components/AudioPlayer.tsx')
   const root = createRoot(document.body)
-  const state = { audioGroupId: 'group', status: 'PLAYING', startedAt: new Date(Date.now() - 9000).toISOString() }
   const events = [], offsets = []
-  const props = { mode: 'exam_strict_once', attemptId: 'attempt', onBlocked: () => events.push('blocked'), tracks: [{ url: '/one.mp3' }, { url: '/two.mp3' }], state,
-    onPlayStarted: async id => events.push('start/' + id), onPlayCompleted: async id => events.push('lock/' + id) }
-  try {
-    let deny = false
-    const mount = async () => {
-      await act(async () => root.render(createElement(Player, props)))
-      const audio = document.querySelector('audio')
-      Object.defineProperties(audio, {
-        readyState: { value: 1 }, duration: { get: () => audio.src.endsWith('one.mp3') ? 4 : 15 },
-        play: { value: async () => {
-          if (deny) throw new Error('NotAllowedError')
-          offsets.push(audio.currentTime)
-        } },
-      })
-      return audio
+  const state = { audioGroupId: 'group', status: 'PLAYING', startedAt: new Date(Date.now() - 90000).toISOString() }
+  const props = {
+    mode: 'exam_strict_once', attemptId: 'attempt', state,
+    tracks: [{ url: '/one.mp3' }, { url: '/two.mp3' }],
+    onBlocked: () => events.push('blocked'),
+    onPlayStarted: async id => events.push('start/' + id),
+    onPlayCompleted: async id => events.push('lock/' + id),
+  }
+  const render = () => act(async () => root.render(createElement(Player, props)))
+  const clear = () => act(async () => root.render(null))
+  const audio = () => document.querySelector('audio')
+  const emit = (name, target = audio()) => act(async () => { target.dispatchEvent(new browser.Event(name)) })
+  const reload = async () => {
+    await emit('pagehide', browser)
+    await clear()
+    await render()
+  }
+  const policy = { deny: false }
+  const media = browser.HTMLMediaElement.prototype
+  Object.defineProperty(media, 'duration', { configurable: true, get() { return this.src.endsWith('one.mp3') ? 4 : 15 } })
+  media.play = async function () {
+    if (policy.deny) throw new DOMException('User activation required', 'NotAllowedError')
+    if (this.loadedFile !== this.src) {
+      this.loadedFile = this.src
+      this.currentTime = 0
+      this.dispatchEvent(new browser.Event('loadedmetadata'))
     }
-    let audio = await mount()
-    const dispatch = name => act(async () => { audio.dispatchEvent(new browser.Event(name)) })
-    await dispatch('loadedmetadata')
-    assert.match(audio.src, /one\.mp3$/)
-    assert.deepEqual(offsets, [0])
-    audio.currentTime = 2
-    browser.dispatchEvent(new browser.Event('pagehide'))
-    await act(async () => root.render(null))
-    deny = true
-    audio = await mount()
-    await dispatch('loadedmetadata')
-    assert.match(audio.src, /one\.mp3$/)
-    assert.deepEqual(events, ['start/group', 'blocked'])
-    deny = false
-    await act(async () => document.querySelector('button').click())
-    assert.deepEqual(offsets, [0, 2])
-    await dispatch('ended')
-    assert.match(audio.src, /two\.mp3$/)
-    deny = true
-    await dispatch('loadedmetadata')
-    deny = false
-    await act(async () => document.querySelector('button').click())
-    assert.deepEqual(events, ['start/group', 'blocked', 'start/group', 'blocked', 'start/group'])
-    audio.currentTime = 6.25
-    await dispatch('timeupdate')
-    await act(async () => root.render(null))
-    audio = await mount()
-    await dispatch('loadedmetadata')
-    assert.match(audio.src, /two\.mp3$/)
-    assert.equal(offsets.at(-1), 6.25)
-    assert.equal(document.querySelector('button'), null)
-    await dispatch('ended')
-    assert.deepEqual(events.slice(-2), ['start/group', 'lock/group'])
-    assert.equal(events.filter(event => event === 'lock/group').length, 1)
-    await act(async () => root.render(createElement(Player, { ...props, state: { ...state, status: 'LOCKED' } })))
-    assert.equal(document.querySelector('audio'), null)
-  } finally {
+    offsets.push(this.currentTime)
+  }
+  t.after(async () => {
     await act(async () => root.unmount())
     await browser.happyDOM.close()
+  })
+  return { events, offsets, props, render, clear, reload, audio, emit, browser, policy }
+}
+
+test('F5 automatically resumes the actual track and offset, ignoring wall time and answer updates', async t => {
+  const { events, offsets, props, render, reload, audio, emit, browser } = await setupListening(t)
+  await render()
+  assert.match(audio().src, /one\.mp3$/)
+  assert.deepEqual(offsets, [0])
+  audio().currentTime = 2
+  await reload()
+  assert.match(audio().src, /one\.mp3$/)
+  assert.deepEqual(offsets, [0, 2])
+  assert.equal(document.querySelector('button'), null)
+  await emit('ended')
+  assert.match(audio().src, /two\.mp3$/)
+  audio().currentTime = 6.25
+  await emit('timeupdate')
+  await reload()
+  assert.match(audio().src, /two\.mp3$/)
+  assert.equal(offsets.at(-1), 6.25)
+  props.state = { ...props.state }
+  props.tracks = [...props.tracks]
+  await render()
+  await emit('click', browser)
+  assert.deepEqual(offsets, [0, 2, 0, 6.25])
+  await emit('ended')
+  assert.deepEqual(events, ['start/group', 'start/group', 'start/group', 'lock/group'])
+  assert.equal(browser.sessionStorage.getItem('ec:audio:attempt:group'), null)
+  props.state = { ...props.state, status: 'LOCKED' }
+  await render()
+  assert.equal(audio(), null)
+})
+
+test('denied autoplay keeps the offset through repeated F5 and resumes on a normal interaction, without a button', async t => {
+  const { events, offsets, render, reload, audio, emit, browser, policy } = await setupListening(t)
+  await render()
+  audio().currentTime = 2.75
+  policy.deny = true
+  await reload()
+  await emit('timeupdate')
+  await reload()
+  assert.equal(document.querySelector('button'), null)
+  assert.ok(document.querySelector('[role="status"]'))
+  assert.deepEqual(events, ['start/group', 'blocked', 'blocked'])
+  policy.deny = false
+  await emit('click', document.body)
+  assert.equal(document.querySelector('[role="status"]'), null)
+  assert.deepEqual(offsets, [0, 2.75])
+  policy.deny = true
+  await emit('ended')
+  assert.match(audio().src, /two\.mp3$/)
+  policy.deny = false
+  await emit('touchend', browser)
+  await emit('click', browser)
+  assert.deepEqual(offsets, [0, 2.75, 0])
+  audio().currentTime = 9
+  policy.deny = true
+  await reload()
+  policy.deny = false
+  await emit('keydown', browser)
+  assert.equal(offsets.at(-1), 9)
+  await emit('ended')
+  assert.deepEqual(events.slice(-3), ['blocked', 'start/group', 'lock/group'])
+  assert.equal(events.filter(e => e === 'lock/group').length, 1)
+})
+
+test('the same audio element serves successive questions, with independent progress and clean listener teardown', async t => {
+  const { props, events, offsets, render, clear, audio, emit, browser, policy } = await setupListening(t)
+  await render()
+  const element = audio()
+  element.currentTime = 3
+  await emit('timeupdate')
+  props.state = { ...props.state, audioGroupId: 'other' }
+  props.tracks = [{ url: '/other.mp3' }]
+  await render()
+  assert.equal(audio(), element)
+  assert.deepEqual(offsets, [0, 0])
+  props.state = { ...props.state, audioGroupId: 'group' }
+  props.attemptId = 'different-attempt'
+  policy.deny = true
+  await render()
+  policy.deny = false
+  await emit('click', browser)
+  assert.equal(offsets.at(-1), 0)
+  policy.deny = true
+  await emit('error')
+  await clear()
+  policy.deny = false
+  await emit('click', browser)
+  await emit('online', browser)
+  assert.equal(events.at(-1), 'blocked')
+  assert.equal(offsets.length, 3)
+})
+
+test('a connection failure at the end retries saving without replaying the audio', async t => {
+  const { events, offsets, render, props, emit, browser } = await setupListening(t)
+  props.tracks = [{ url: '/one.mp3' }]
+  let saved = false
+  props.onPlayCompleted = async () => {
+    if (!saved) throw new Error('network offline')
+    events.push('saved')
   }
+  await render()
+  await emit('ended')
+  saved = true
+  await emit('online', browser)
+  await emit('click', browser)
+  assert.equal(events.at(-1), 'saved')
+  assert.deepEqual(offsets, [0])
 })

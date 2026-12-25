@@ -18,123 +18,171 @@ type ReviewProps = {
   durationSeconds?: number
 }
 
-function ListeningAudio({ tracks, state, attemptId, onBlocked, onPlayStarted, onPlayCompleted }: ExamProps) {
-  const audioRef = useRef<HTMLAudioElement>(null)
-  const retryPlayback = useRef<() => void>(() => {})
-  const callbacks = useRef({ onPlayStarted, onPlayCompleted, onBlocked })
-  const [retry, setRetry] = useState(false)
-  useEffect(() => { callbacks.current = { onPlayStarted, onPlayCompleted, onBlocked } }, [onPlayStarted, onPlayCompleted, onBlocked])
+const notices = {
+  blocked: 'Trình duyệt đã tạm dừng âm thanh. Chạm vào trang hoặc nhấn một phím để nghe.',
+  media: 'Chưa tải được âm thanh. Kiểm tra kết nối và chạm vào trang để thử lại.',
+  sync: 'Chưa lưu được tiến độ. Kiểm tra kết nối và chạm vào trang để thử lại.',
+}
 
-  // Only the media clock measures how much was actually heard.
-  const initial = useRef({ tracks, state, attemptId })
+function readPosition(key: string | undefined, trackCount: number) {
+  if (key) {
+    try {
+      const saved = JSON.parse(window.sessionStorage.getItem(key) ?? 'null')
+      if (Number.isInteger(saved?.index) && saved.index >= 0 && saved.index < trackCount &&
+          Number.isFinite(saved.offset) && saved.offset >= 0) {
+        return { index: Number(saved.index), offset: Number(saved.offset) }
+      }
+    } catch { /* Storage may be unavailable in private browsing. */ }
+  }
+  return { index: 0, offset: 0 }
+}
+
+function ListeningAudio(props: ExamProps) {
+  const audioRef = useRef<HTMLAudioElement>(null)
+  const latest = useRef(props)
+  const [notice, setNotice] = useState('')
+  const { attemptId, state: { audioGroupId: group } } = props
+  useEffect(() => { latest.current = props }, [props])
+
+  // Keep the same media element across questions. A new answer or a PLAYING update
+  // must not reload the source or seek back to the previous checkpoint.
   useEffect(() => {
     const audio = audioRef.current
     if (!audio) return
-    const { tracks, state, attemptId } = initial.current
-    const group = state.audioGroupId
+    const { tracks } = latest.current
     const key = attemptId && `ec:audio:${attemptId}:${group}`
-    let index = 0, offset = 0, cancelled = false, finished = false
-    if (key) {
-      try {
-        const saved = JSON.parse(window.sessionStorage.getItem(key) ?? 'null')
-        if (Number.isInteger(saved?.index) && tracks[saved.index] && Number.isFinite(saved.offset)) {
-          index = saved.index
-          offset = Math.max(0, saved.offset)
-        }
-      } catch { /* Storage may be disabled. Start at the current question. */ }
-    }
+    let { index, offset } = readPosition(key, tracks.length)
+    let cancelled = false, finished = false, playing = false
+    let retry: keyof typeof notices | null = null
+    let started: Promise<void> | undefined
+    let playId = 0
+
     function rememberPosition() {
       if (!key || finished) return
       try { window.sessionStorage.setItem(key, JSON.stringify({ index, offset })) } catch { /* optional */ }
     }
     function checkpoint() {
-      if (audio && audio.readyState >= 1 && !audio.ended) offset = audio.currentTime
+      // Loading, seeking or a denied autoplay can report 0 on repeated reloads.
+      if (!playing || !audio || audio.ended || audio.seeking || !Number.isFinite(audio.currentTime)) return
+      offset = audio.currentTime
       rememberPosition()
     }
-    let started: Promise<void> | undefined
-    function blocked() {
-      if (cancelled) return
-      // A later track can also be blocked. Notify the server again on successful retry.
-      started = undefined
-      setRetry(true)
-      callbacks.current.onBlocked?.()
+    function restore() {
+      if (!audio || offset <= 0) return
+      if (Number.isFinite(audio.duration)) offset = Math.min(offset, Math.max(0, audio.duration - 0.05))
+      audio.currentTime = offset
     }
-    function recordStart() {
-      if (!started) started = Promise.resolve(callbacks.current.onPlayStarted?.(group)).catch(error => {
-        started = undefined
-        throw error
-      })
-      return started
+    function waitForRetry(reason: keyof typeof notices) {
+      if (cancelled || finished || retry) return
+      playId++
+      playing = false
+      retry = reason
+      setNotice(notices[reason])
+      latest.current.onBlocked?.()
+    }
+    function mediaError() { waitForRetry('media') }
+    async function play() {
+      if (!audio || cancelled || finished) return
+      const id = ++playId
+      try {
+        // Ask for playback immediately. Some browsers defer preload until play().
+        await audio.play()
+      } catch (error) {
+        if (!cancelled && id === playId) {
+          waitForRetry(error instanceof Error && error.name === 'NotSupportedError' ? 'media' : 'blocked')
+        }
+        return
+      }
+      if (cancelled || id !== playId || finished) return
+      playing = true
+      setNotice('')
+      try {
+        started ??= Promise.resolve(latest.current.onPlayStarted?.(group))
+        await started
+      } catch {
+        if (cancelled || id !== playId || finished) return
+        checkpoint()
+        audio.pause()
+        waitForRetry('sync')
+      }
+    }
+    function loadTrack() {
+      if (!audio || !tracks[index]) return
+      audio.src = tracks[index].url
+      void play()
     }
     async function complete() {
       if (finished || cancelled) return
       finished = true
       try {
-        await recordStart()
-        if (!cancelled) await callbacks.current.onPlayCompleted?.(group)
+        await started
+        if (cancelled) return
+        await latest.current.onPlayCompleted?.(group)
         if (key) {
           try { window.sessionStorage.removeItem(key) } catch { /* optional */ }
         }
       } catch {
         finished = false
-        if (!cancelled) setRetry(true)
+        waitForRetry('sync')
       }
     }
     function ended() {
-      if (cancelled || finished || !audio) return
+      if (cancelled || finished || retry) return
+      playing = false
       index++
       offset = 0
       if (tracks[index]) {
         rememberPosition()
-        audio.src = tracks[index].url
+        loadTrack()
       } else void complete()
     }
-    async function play() {
-      if (cancelled || finished || !audio) return
-      if (!tracks[index]) { void complete(); return }
-      try {
-        if (offset && offset < audio.duration) audio.currentTime = offset
-        await audio.play()
-        if (cancelled) return
-        await recordStart()
-        if (!cancelled) setRetry(false)
-      } catch {
-        if (!cancelled) {
-          audio.pause()
-          blocked()
-        }
+    function resume(event: Event) {
+      if (!retry || cancelled || finished) return
+      if (event.type === 'online' && retry === 'blocked') return
+      const reason = retry
+      retry = null
+      started = undefined
+      if (!tracks[index]) {
+        void complete()
+        return
       }
-    }
-    audio.addEventListener('loadedmetadata', play)
-    audio.addEventListener('ended', ended)
-    audio.addEventListener('error', blocked)
-    audio.addEventListener('timeupdate', checkpoint)
-    window.addEventListener('pagehide', checkpoint)
-    retryPlayback.current = () => {
-      if (audio.error) audio.load()
+      // play() must be called synchronously inside the user gesture, before any API call.
+      if (reason === 'media') loadTrack()
       else void play()
     }
-    if (tracks[index]) audio.src = tracks[index].url
+    function onVisibilityChange() {
+      if (document.visibilityState === 'hidden') checkpoint()
+    }
+
+    const gestures = ['click', 'touchend', 'keydown', 'online']
+    for (const event of gestures) window.addEventListener(event, resume, true)
+    audio.addEventListener('loadedmetadata', restore)
+    audio.addEventListener('ended', ended)
+    audio.addEventListener('error', mediaError)
+    audio.addEventListener('timeupdate', checkpoint)
+    window.addEventListener('pagehide', checkpoint)
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    loadTrack()
     return () => {
       cancelled = true
-      retryPlayback.current = () => {}
-      audio.removeEventListener('loadedmetadata', play)
+      for (const event of gestures) window.removeEventListener(event, resume, true)
+      audio.removeEventListener('loadedmetadata', restore)
       audio.removeEventListener('ended', ended)
-      audio.removeEventListener('error', blocked)
+      audio.removeEventListener('error', mediaError)
       audio.removeEventListener('timeupdate', checkpoint)
       window.removeEventListener('pagehide', checkpoint)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
       audio.pause()
     }
-  }, [])
+  }, [attemptId, group])
   return <>
-    <audio ref={audioRef} preload="auto" className="hidden" />
-    {retry && <button type="button" className="rounded-xl bg-sky-700 px-5 py-3 font-bold text-white hover:bg-sky-800"
-      onClick={() => retryPlayback.current()}>Tiếp tục phần nghe</button>}
+    <audio ref={audioRef} preload="auto" hidden />
+    {notice && <p role="status" className="mb-3 rounded-lg bg-sky-50 px-4 py-3 text-sm text-sky-900">{notice}</p>}
   </>
 }
 
 export default function TestAudioPlayer(props: ExamProps | ReviewProps) {
   if (props.mode === 'review') return <SharedAudioPlayer src={props.src} showLabel labelText="Âm thanh:" defaultDurationSeconds={props.durationSeconds ?? 5} />
   if (props.state.status === 'LOCKED' || props.state.status === 'COMPLETED') return null
-  return <ListeningAudio key={props.state.audioGroupId} {...props} />
+  return <ListeningAudio {...props} />
 }
