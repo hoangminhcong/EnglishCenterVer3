@@ -34,9 +34,9 @@ export function OverviewPage({ month, picker }: PeriodProps) {
             total('expenses'), total('profit')], shares)} />} />
     <div className="wf-bar staff-filter-panel">{picker}
       {select('Cơ sở', branch, setBranch, all.flatMap(r => r.branchId ? [[r.branchId, r.name] as [string, string]] : []), 'Tất cả cơ sở')}
-      <button onClick={() => navigate(pendingPath)}>
+      {can('finance.payments.view') && <button onClick={() => navigate(pendingPath)}>
         {total('pendingCount')} phiếu chờ duyệt
-      </button>
+      </button>}
     </div>
     {feedback(query)}
     {query.data && <>

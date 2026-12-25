@@ -1,3 +1,5 @@
+import { studentHome } from '@/app/router/clientAccess';
+import { useStudentCourseAccess } from '@/features/student-portal/hooks/useStudentPortal';
 import { useState, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { CheckCircle2, Loader2 } from 'lucide-react';
@@ -7,6 +9,7 @@ import { useAuth } from '../hooks/useAuth';
 
 export function ChangePasswordPage() {
   const navigate = useNavigate();
+  const { hasEnrollment } = useStudentCourseAccess();
   const { isAuthenticated, isStudent } = useAuth();
 
   const [currentPassword, setCurrentPassword] = useState('');
@@ -168,7 +171,7 @@ export function ChangePasswordPage() {
             <div className="flex items-center gap-2.5 pt-2">
               <button
                 type="button"
-                onClick={() => navigate(-1)}
+                onClick={() => navigate(studentHome(hasEnrollment), { replace: true })}
                 className="inline-flex h-[42px] flex-1 items-center justify-center rounded-[10px] border border-[#DCEAF3] bg-[#F5FAFE] px-4 text-[14px] font-semibold text-[#243B53] transition-colors hover:bg-[#EAF6FD]"
               >
                 Hủy

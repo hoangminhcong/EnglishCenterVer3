@@ -501,6 +501,16 @@ class AccountingPostgresTests {
     }
 
     @Test
+    void payrollRejectsEveryOtherStaffRole() throws Exception {
+        send(get(payroll), null).andExpect(status().isOk());
+        employee("ADMIN");
+        for (var role : List.of("SALES", "TEACHER", "ACADEMIC", "ADMIN")) {
+            login(role);
+            send(get(payroll), null).andExpect(status().isForbidden());
+        }
+    }
+
+    @Test
     void requiresTheRoleScopeAndLivePermission() throws Exception {
         mvc.perform(get(payroll)).andExpect(status().isUnauthorized());
         send(get(ROOT + "overview?month=2026-13"), null).andExpect(status().isBadRequest());

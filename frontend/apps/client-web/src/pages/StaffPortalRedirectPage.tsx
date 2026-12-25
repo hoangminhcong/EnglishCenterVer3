@@ -1,13 +1,9 @@
-import { Link, useLocation } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { ExternalLink, ShieldCheck } from 'lucide-react'
 import { resolveSafeClientPortalRedirectUrl } from '@/services/portal/portalResolver'
 
 export default function StaffPortalRedirectPage() {
-  const location = useLocation()
-  const targetSubPath = location.pathname === '/staff' ? '/login' : location.pathname
-  const safeStaffUrl =
-    resolveSafeClientPortalRedirectUrl('STAFF', targetSubPath) ??
-    resolveSafeClientPortalRedirectUrl('STAFF', '/login')
+  const safeStaffUrl = resolveSafeClientPortalRedirectUrl('STAFF', '/login')
 
   return (
     <div className="mx-auto max-w-xl px-4 py-16">

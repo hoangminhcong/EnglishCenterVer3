@@ -109,7 +109,7 @@ export const router = createBrowserRouter([
       { path: '/forgot-password', element: <ForgotPasswordPage /> },
       { path: '/reset-password', element: <ResetPasswordPage /> },
       { path: '/verify-email', element: <VerifyEmailPage /> },
-      { path: '/change-password', element: <ChangePasswordPage /> },
+      { path: '/change-password', element: <RequireStudent><ChangePasswordPage /></RequireStudent> },
 
       { path: '/contact', element: <ContactPage /> },
       { path: '/about/branches', element: <BranchesPage /> },

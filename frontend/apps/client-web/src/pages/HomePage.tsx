@@ -1,3 +1,4 @@
+import { useAuth } from '@/features/auth/hooks/useAuth'
 import { Link } from 'react-router-dom'
 import { Award, ChevronRight, Compass, Users } from 'lucide-react'
 import { EmptyBlock, ErrorBlock, LoadingBlock } from '@/components/ui/StateViews'
@@ -28,6 +29,7 @@ const features = [
 ]
 
 export default function HomePage() {
+  const { user } = useAuth()
   const { data: centerInfo } = useCenterInfo()
   const { data: media } = useSiteMedia()
   const { data, loading, error, retry } = useCourses({ featured: true })
@@ -71,7 +73,8 @@ export default function HomePage() {
 
           {media?.assets['home-test'] && media.testSlug && <div className="lg:col-span-6">
             <Link
-              to={`/test-online/${encodeURIComponent(media.testSlug)}`}
+              to={user ? `/test-online/${encodeURIComponent(media.testSlug)}` : '/login'}
+              state={user ? undefined : { from: `/test-online/${encodeURIComponent(media.testSlug)}` }}
               className="block overflow-hidden rounded-3xl border-4 border-white shadow-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#2878B8]"
             >
               <img

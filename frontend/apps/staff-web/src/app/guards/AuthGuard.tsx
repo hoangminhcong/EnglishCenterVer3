@@ -33,7 +33,7 @@ export function AuthGuard({ children }: { children: ReactNode }) {
       cleanPath === '/404'
     const safeFrom = isSystemOrRoot
       ? undefined
-      : sanitizeInternalRoutePath(`${location.pathname}${location.search}`, '/')
+      : sanitizeInternalRoutePath(`${location.pathname}${location.search}${location.hash}`, '/')
     return <Navigate to="/login" state={safeFrom ? { from: safeFrom } : null} replace />
   }
 

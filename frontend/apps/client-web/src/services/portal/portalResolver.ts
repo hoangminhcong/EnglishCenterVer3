@@ -1,3 +1,4 @@
+import { internalPath } from '@english-center/utils'
 import type { AccountType, PortalType } from '@english-center/contracts'
 import { CLIENT_APP_URL, STAFF_APP_URL } from '@/services/api/apiConfig'
 
@@ -21,15 +22,8 @@ export function sanitizeClientInternalPath(
   candidate: string | undefined | null,
   fallback = '/test-online',
 ): string {
-  if (!candidate) return fallback
-  const trimmed = candidate.trim()
-  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.includes('://')) {
-    return fallback
-  }
-  if (trimmed === '/login' || trimmed === '/register') {
-    return fallback
-  }
-  return trimmed
+  const path = internalPath(candidate)
+  return !path || /^\/(login|register)\/*(?:[?#]|$)/i.test(path) ? fallback : path
 }
 
 export function resolveSafeClientPortalRedirectUrl(

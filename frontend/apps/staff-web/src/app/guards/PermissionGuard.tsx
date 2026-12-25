@@ -1,56 +1,38 @@
-import type { ReactNode } from 'react'
+import { useState } from 'react'
+import { Navigate, Outlet, useLocation, useMatches } from 'react-router-dom'
 import { ForbiddenPage } from '@/components/StaffSystemPages'
-import {
-  hasAllPermissions,
-  hasAnyPermission,
-  hasPermission,
-} from '@/services/permissions/permissions.config'
 import { useStaffAuth } from '@/features/auth/hooks/useStaffAuth'
-import type { PermissionCode } from '@/types/rbac.types'
+import {
+  isPermittedStaffRoute,
+  resolveStaffDefaultHomePath,
+  staffAccessKey,
+} from '@/services/permissions/permissions.config'
 
-interface PermissionGuardProps {
-  permission?: PermissionCode
-  requiredPermissions?: readonly PermissionCode[]
-  anyPermissions?: readonly PermissionCode[]
-  children: ReactNode
-}
-
-export function PermissionGuard({
-  permission,
-  requiredPermissions,
-  anyPermissions,
-  children,
-}: PermissionGuardProps) {
+export function PermissionGuard() {
   const { session } = useStaffAuth()
-
-  if (anyPermissions && anyPermissions.length > 0) {
-    if (!hasAnyPermission(session, anyPermissions)) {
-      return (
-        <ForbiddenPage
-          missingPermission={anyPermissions[0]}
-          missingPermissions={anyPermissions}
-        />
-      )
-    }
-    return <>{children}</>
+  const { pathname, search, hash } = useLocation()
+  const matches = useMatches()
+  const handle = matches.at(-1)?.handle
+  const system = handle === 'system' || handle === 'no-access'
+  const path = pathname + search + hash
+  const access = session ? staffAccessKey(session) : ''
+  const permitted = isPermittedStaffRoute(session, path)
+  const [previous, setPrevious] = useState({ access, path: permitted ? path : undefined })
+  const changed = previous.access !== access
+  const home = resolveStaffDefaultHomePath(session)
+  const back = !changed ? previous.path : undefined
+  const redirect = (!permitted && changed && !system) || (handle === 'no-access' && home !== '/no-access')
+  if (redirect) return <Navigate to={home} replace />
+  if (changed || (permitted && path !== previous.path)) {
+    setPrevious({ access, path: permitted ? path : undefined })
   }
-
-  const requiredList =
-    requiredPermissions && requiredPermissions.length > 0
-      ? requiredPermissions
-      : permission
-        ? [permission]
-        : []
-
-  if (!hasAllPermissions(session, requiredList)) {
-    const missing = requiredList.filter((code) => !hasPermission(session, code))
+  if (!system && !permitted) {
     return (
-      <ForbiddenPage
-        missingPermission={missing[0] ?? requiredList[0]}
-        missingPermissions={missing.length > 0 ? missing : requiredList}
-      />
+      <main className="grid min-h-screen place-items-center bg-[#F5FAFE] px-4 py-10">
+        <ForbiddenPage backTo={back} />
+      </main>
     )
   }
-
-  return <>{children}</>
+  // Drop page-local forms and cached layout state on account or scope changes.
+  return <Outlet key={access} />
 }

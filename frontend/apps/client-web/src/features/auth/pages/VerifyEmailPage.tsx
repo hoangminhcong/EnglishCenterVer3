@@ -1,3 +1,5 @@
+import { studentHome } from '@/app/router/clientAccess'
+import { useStudentCourseAccess } from '@/features/student-portal/hooks/useStudentPortal'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { AlertCircle, CheckCircle2, Loader2 } from 'lucide-react'
@@ -22,6 +24,8 @@ export function VerifyEmailPage() {
   const token = searchParams.get('token') ?? ''
 
   const [status, setStatus] = useState<'verifying' | 'success' | 'error'>(token ? 'verifying' : 'error')
+  const { user, checking, hasEnrollment } = useStudentCourseAccess(status === 'success')
+  const destination = user ? studentHome(hasEnrollment) : '/login'
   const [message, setMessage] = useState(
     token ? 'Đang xác nhận email và kích hoạt khóa học của bạn...' : 'Liên kết xác nhận email không hợp lệ.',
   )
@@ -29,16 +33,12 @@ export function VerifyEmailPage() {
   useEffect(() => {
     if (!token) return
     let active = true
-    let timer: number | undefined
 
     void getVerificationPromise(token).then((result) => {
       if (!active) return
       if (result.success) {
         setStatus('success')
         setMessage(result.message)
-        timer = window.setTimeout(() => {
-          navigate('/student/dashboard', { replace: true })
-        }, 900)
       } else {
         setStatus('error')
         setMessage(result.message)
@@ -47,9 +47,14 @@ export function VerifyEmailPage() {
 
     return () => {
       active = false
-      if (timer) window.clearTimeout(timer)
     }
-  }, [token, navigate])
+  }, [token])
+
+  useEffect(() => {
+    if (status !== 'success' || checking) return
+    const timer = window.setTimeout(() => navigate(destination, { replace: true }), 900)
+    return () => window.clearTimeout(timer)
+  }, [checking, status, destination, navigate])
 
   return (
     <div className="ec-reading-font bg-[#F5FAFE] py-12 md:py-16">
@@ -68,12 +73,12 @@ export function VerifyEmailPage() {
               <CheckCircle2 className="mx-auto h-10 w-10 text-[#059669]" />
               <h1 className="text-[20px] font-bold text-[#243B53]">Kích hoạt tài khoản thành công</h1>
               <p className="text-[13.5px] text-[#065F46]">{message}</p>
-              <Link
-                to="/student/dashboard"
+              {!checking && <Link
+                to={destination}
                 className="inline-flex h-[42px] items-center justify-center rounded-[10px] bg-[#2878B8] px-5 text-[14px] font-semibold text-white hover:bg-[#1F6399]"
               >
-                Vào khóa học của tôi
-              </Link>
+                Về trang học viên
+              </Link>}
             </div>
           )}
 

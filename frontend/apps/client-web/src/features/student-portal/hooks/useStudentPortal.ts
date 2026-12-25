@@ -1,3 +1,4 @@
+import { ApiClientError } from '@english-center/api-client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CLIENT_QUERY_KEYS } from '@/services/api/queryKeys';
 import { useAuth } from '@/features/auth/hooks/useAuth';
@@ -22,7 +23,7 @@ export function useStudentCourseAccess(enabled = true) {
     checking: Boolean(user && enabled && portal.isPending),
     hasEnrollment: Boolean(user && portal.isSuccess && portal.data.hasEnrollment &&
       portal.data.student.id === user.id),
-    error: portal.isError,
+    error: portal.isError && !(portal.error instanceof ApiClientError && portal.error.status === 403),
     retry: portal.refetch,
   };
 }

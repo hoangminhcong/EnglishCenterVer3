@@ -1,3 +1,4 @@
+import { useAuth } from '@/features/auth/hooks/useAuth'
 import { useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { ChevronDown, Menu, Phone, Search, X } from 'lucide-react'
@@ -10,6 +11,7 @@ const navBase =
 const colorOf = (active: boolean) => (active ? 'text-[#F26522]' : 'text-white')
 
 export default function Header() {
+  const { user } = useAuth()
   const { data: centerInfo } = useCenterInfo()
   const [open, setOpen] = useState(false)
   const { pathname } = useLocation()
@@ -119,7 +121,8 @@ export default function Header() {
               <Search className="h-5 w-5" />
             </Link>
             <Link
-              to="/test-online"
+              to={user ? '/test-online' : '/login'}
+              state={user ? undefined : { from: '/test-online' }}
               className="shrink-0 whitespace-nowrap rounded bg-[var(--ec-orange)] px-2 py-2.5 text-xs font-bold uppercase tracking-wide text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-[#d95314] min-[480px]:px-4 sm:px-5 sm:text-sm"
             >
               Test online

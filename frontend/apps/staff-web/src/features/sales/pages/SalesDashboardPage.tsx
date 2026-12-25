@@ -1,3 +1,4 @@
+import { useSearchParams } from 'react-router-dom'
 import { useStaffAuth } from '@/features/auth/hooks/useStaffAuth'
 import { AdminKpiCard, AnimatedNumber } from '@/components/ui/AdminMotionKit'
 import { PageHeader } from '@/shared/components/PageHeader'
@@ -24,11 +25,14 @@ const customerMetrics = [
 
 export function SalesDashboardPage() {
   const { can } = useStaffAuth()
-  const [bucket, setBucket] = useState('MINE'),
-    [item, setItem] = useState<Row | null>(null),
+  const [params, setParams] = useSearchParams()
+  const canViewLeads = can('sales.leads.view')
+  const bucket = canViewLeads && params.get('bucket') === 'WEB_UNASSIGNED' ? 'WEB_UNASSIGNED' : 'MINE'
+  const setBucket = (next: string) => setParams({ bucket: next }, { replace: true })
+  const [item, setItem] = useState<Row | null>(null),
     [page, setPage] = useState(1),
     [q, setQ] = useState('')
-  const list = useSalesLeads(bucket, q, page),
+  const list = useSalesLeads(bucket, q, page, canViewLeads),
     stats = useSalesQuery(['dashboard'], salesApi.dashboard, can('sales.dashboard.view')),
     save = useSalesSave()
   const detail = useMutation({ mutationFn: salesApi.lead, onSuccess: setItem })
@@ -82,7 +86,7 @@ export function SalesDashboardPage() {
         })}
       </div>
 
-      {tabs(
+      {canViewLeads && tabs(
         [
           ['WEB_UNASSIGNED', 'Khách hàng tiềm năng từ web'],
           ['MINE', 'Khách hàng của tôi'],
@@ -97,7 +101,7 @@ export function SalesDashboardPage() {
         },
         'Nhóm khách hàng',
       )}
-      <div key={bucket} className="tab-panel">
+      {canViewLeads && <div key={bucket} className="tab-panel">
         <div className="wf-bar staff-filter-panel">
           {search('Tìm kiếm khách hàng', q, (value) => { setQ(value); setPage(1) }, {
             placeholder: 'Họ tên, số điện thoại hoặc email',
@@ -187,7 +191,7 @@ export function SalesDashboardPage() {
           }),
         )}
         <Pagination page={page} totalPages={list.data?.pagination.totalPages ?? 0} onChange={setPage} />
-      </div>
+      </div>}
       {item &&
         dialog(
           keyOf(item, 'leadId') ? 'Sửa thông tin khách hàng' : 'Thêm khách hàng',

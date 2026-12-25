@@ -1,5 +1,5 @@
 import { useState, type SyntheticEvent } from 'react'
-import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { Navigate, useLocation, useSearchParams } from 'react-router-dom'
 import {
   AlertCircle,
   ExternalLink,
@@ -15,19 +15,10 @@ import { Button, InputField, Modal } from '@english-center/ui'
 import { evaluatePasswordPolicy } from '@/config/passwordPolicy'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { StaffApiClientError } from '@/services/api/httpClient'
-import {
-  isPermittedStaffRoute,
-  resolveStaffDefaultHomePath,
-} from '@/services/permissions/permissions.config'
-import {
-  resolveStaffAppPortalAccess,
-  sanitizeInternalRoutePath,
-} from '@/services/portal/portalResolver'
+import { loginReturnPath } from '@english-center/utils'
+import { staffDestination } from '@/services/permissions/permissions.config'
+import { resolveStaffAppPortalAccess } from '@/services/portal/portalResolver'
 import { useStaffAuth } from '@/features/auth/hooks/useStaffAuth'
-
-interface LocationRedirectState {
-  from?: string
-}
 
 interface LoginErrorBannerState {
   kind: 'auth' | 'network' | 'server'
@@ -36,8 +27,7 @@ interface LoginErrorBannerState {
 
 export function StaffLoginPage() {
   useDocumentTitle('Đăng nhập nhân sự')
-  const { session, isAuthenticated, login, completeFirstLoginPassword } = useStaffAuth()
-  const navigate = useNavigate()
+  const { session, isAuthenticated, isInitializing, login, completeFirstLoginPassword } = useStaffAuth()
   const location = useLocation()
   const [searchParams] = useSearchParams()
 
@@ -62,22 +52,12 @@ export function StaffLoginPage() {
   const [confirmNewPassword, setConfirmNewPassword] = useState('')
   const [showNewPassword, setShowNewPassword] = useState(false)
 
-  const redirectState = location.state as LocationRedirectState | null
   const sessionExpiredReason = searchParams.get('reason') === 'session_expired'
   const switchedFromClient = searchParams.get('portal_notice') === 'staff_required'
 
-  const resolveDestinationAfterAuth = (
-    activeSession: NonNullable<typeof session>,
-  ): string => {
-    const defaultLanding = resolveStaffDefaultHomePath(activeSession)
-    const rawFrom = redirectState?.from
-    if (!rawFrom) return defaultLanding
-    const safeCandidate = sanitizeInternalRoutePath(rawFrom, defaultLanding)
-    return isPermittedStaffRoute(activeSession, safeCandidate) ? safeCandidate : defaultLanding
-  }
-
+  if (isInitializing) return <p role="status">Đang xác minh phiên đăng nhập...</p>
   if (isAuthenticated && session && session.portal === 'STAFF') {
-    return <Navigate to={resolveDestinationAfterAuth(session)} replace />
+    return <Navigate to={staffDestination(session, loginReturnPath(location.state, location.search))} replace />
   }
 
   const classifyError = (err: unknown): LoginErrorBannerState => {
@@ -122,8 +102,6 @@ export function StaffLoginPage() {
         return
       }
 
-      const resolvedLanding = resolveDestinationAfterAuth(outcome.session)
-      navigate(resolvedLanding, { replace: true, state: null })
     } catch (err) {
       setErrorBanner(classifyError(err))
     } finally {
@@ -137,14 +115,13 @@ export function StaffLoginPage() {
     setErrorBanner(null)
     setSubmitting(true)
     try {
-      const activatedSession = await completeFirstLoginPassword({
+      await completeFirstLoginPassword({
         challengeId: resetChallenge.challengeId,
         currentPassword: resetChallenge.currentPassword,
         newPassword,
         confirmPassword: confirmNewPassword,
       })
       setResetChallenge(null)
-      navigate(resolveDestinationAfterAuth(activatedSession), { replace: true, state: null })
     } catch (err) {
       setErrorBanner(classifyError(err))
     } finally {

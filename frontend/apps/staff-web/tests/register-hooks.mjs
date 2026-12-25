@@ -1,3 +1,4 @@
+import { transformSync } from 'rolldown/utils'
 import fs from 'node:fs'
 import { registerHooks } from 'node:module'
 import path from 'node:path'
@@ -42,6 +43,7 @@ const staffWebRoot = path.resolve(testsDir, '..')
 const repoRoot = path.resolve(staffWebRoot, '../..')
 
 const workspacePackageMap = new Map([
+  ['@english-center/ui', path.join(repoRoot, 'packages/ui/src/index.ts')],
   ['@english-center/contracts', path.join(repoRoot, 'packages/contracts/src/index.ts')],
   ['@english-center/utils', path.join(repoRoot, 'packages/utils/src/index.ts')],
   ['@english-center/api-client', path.join(repoRoot, 'packages/api-client/src/index.ts')],
@@ -95,6 +97,15 @@ registerHooks({
     return nextResolve(specifier, context)
   },
   load(url, context, nextLoad) {
+    if (url.endsWith('.tsx')) {
+      return {
+        format: 'module',
+        shortCircuit: true,
+        source: transformSync(fileURLToPath(url), fs.readFileSync(fileURLToPath(url), 'utf8'), {
+          jsx: { runtime: 'automatic' },
+        }).code,
+      }
+    }
     const loaded = nextLoad(url, context)
     if (url.endsWith('.ts') && loaded.source) {
       const text =

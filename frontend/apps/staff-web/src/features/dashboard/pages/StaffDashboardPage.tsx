@@ -7,7 +7,7 @@ import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { useStaffAuth } from '@/features/auth/hooks/useStaffAuth'
 import { useStaffDashboard } from '@/features/dashboard/hooks/useStaffDashboard'
 import type { DashboardPeriod } from '@/features/dashboard/types/dashboard.types'
-import { STAFF_ROLE_LABELS, hasPermission } from '@/services/permissions/permissions.config'
+import { STAFF_ROLE_LABELS, hasPermission, isPermittedStaffRoute } from '@/services/permissions/permissions.config'
 import { PageHeader } from '@/shared/components/PageHeader'
 import {
   AreaLineChart,
@@ -62,7 +62,7 @@ export function StaffDashboardPage() {
             key={kpi.id}
             label={kpi.label}
             accentColor={kpi.accentColor}
-            to={hasPermission(user, kpi.requiredPermission) ? kpi.targetPath : undefined}
+            to={hasPermission(user, kpi.requiredPermission) && isPermittedStaffRoute(user, kpi.targetPath) ? kpi.targetPath : undefined}
             valueNode={<AnimatedNumber value={kpi.value} suffix={kpi.suffix} formatCurrency={kpi.formatCurrency} />}
           />
         ))}

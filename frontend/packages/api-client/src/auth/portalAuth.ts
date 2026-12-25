@@ -27,30 +27,38 @@ export function createPortalAuth(baseUrl: string, portal: PortalType, expired: (
     refreshing = undefined
   }
 
-  function accept(data: AuthSessionResponse, started: number) {
+  function accept(data: AuthSessionResponse, started: number, synchronize = false) {
     if (epoch !== started) throw new Error('Phiên đã thay đổi.')
     if (data.user.portalType !== portal || (!data.accessToken && !data.user.mustChangePassword)) {
       throw new Error('Phiên đăng nhập không hợp lệ.')
     }
     if (owner && owner !== data.user.userId) {
       clear()
-      expired()
-      throw new Error('Tài khoản đã thay đổi. Vui lòng tải lại trang.')
+      // Only an explicit session check may adopt a different cookie owner.
+      // A 401 from an old tab must never replay a mutation as the new account.
+      if (!synchronize) {
+        expired()
+        throw new Error('Tài khoản đã thay đổi. Vui lòng đăng nhập lại.')
+      }
     }
     owner = data.user.userId
     access = data.user.mustChangePassword ? '' : data.accessToken
     return data.user
   }
 
-  function refresh(): Promise<User> {
+  function withCookieLock<T>(run: () => Promise<T>): Promise<T> {
+    const locks = globalThis.navigator?.locks
+    return locks ? locks.request('ec-refresh-' + portal, run) : run()
+  }
+
+  function refresh(synchronize = false): Promise<User> {
     if (refreshing) return refreshing
     const started = epoch
     const run = async () => {
       if (started !== epoch) throw new Error('Phiên đã thay đổi.')
-      return accept(await renew(), started)
+      return accept(await renew(), started, synchronize)
     }
-    const locks = globalThis.navigator?.locks
-    const next = (locks ? locks.request('ec-refresh-' + portal, run) : run())
+    const next = withCookieLock(run)
       .catch((error: unknown) => {
         if (started === epoch && error instanceof ApiClientError && error.status === 401) {
           clear()
@@ -64,12 +72,17 @@ export function createPortalAuth(baseUrl: string, portal: PortalType, expired: (
 
   async function authorized<T>(method: HttpMethod, path: string, body?: unknown,
     options?: Pick<RequestOptions, 'params' | 'headers' | 'keepalive'>): Promise<T> {
-    if (!access) await refresh()
     const started = epoch
+    if (!access) await refresh()
     const token = access
-    const send = () => http.request<T>(method, path, {
-      body, params: options?.params, keepalive: options?.keepalive, headers: { ...options?.headers, Authorization: 'Bearer ' + access },
-    })
+    const send = async () => {
+      if (started !== epoch) throw new Error('Phiên đã thay đổi.')
+      const result = await http.request<T>(method, path, {
+        body, params: options?.params, keepalive: options?.keepalive, headers: { ...options?.headers, Authorization: 'Bearer ' + access },
+      })
+      if (started !== epoch) throw new Error('Phiên đã thay đổi.')
+      return result
+    }
     try {
       return await send()
     } catch (error) {
@@ -83,7 +96,7 @@ export function createPortalAuth(baseUrl: string, portal: PortalType, expired: (
   async function open(path: string, body: unknown) {
     clear()
     const started = epoch
-    const result = await http.post<AuthSessionResponse>(path, body)
+    const result = await withCookieLock(() => http.post<AuthSessionResponse>(path, body))
     return accept(result, started)
   }
 
@@ -107,8 +120,10 @@ export function createPortalAuth(baseUrl: string, portal: PortalType, expired: (
     verifyRegistration: (token: string) => open('/auth/verify-registration', { token }),
     firstPassword: (identifier: string, temporaryPassword: string, newPassword: string) =>
       open('/auth/first-login-password', { identifier, temporaryPassword, newPassword }),
-    async current(): Promise<User | null> {
+    async current(synchronize = false): Promise<User | null> {
       try {
+        // /auth/me sees this tab's JWT. Only a refresh sees a new HttpOnly cookie.
+        if (synchronize) return await refresh(true)
         return access ? await authorized<User>('GET', '/auth/me') : await refresh()
       } catch (error) {
         if (error instanceof ApiClientError && error.status === 401) return null
@@ -119,7 +134,7 @@ export function createPortalAuth(baseUrl: string, portal: PortalType, expired: (
       const pending = refreshing
       clear()
       await pending?.catch(() => undefined)
-      await http.post<Message>('/auth/logout', undefined, { 'X-Portal': portal })
+      await withCookieLock(() => http.post<Message>('/auth/logout', undefined, { 'X-Portal': portal }))
     },
     changePassword: (currentPassword: string, newPassword: string) =>
       authorized<Message>('POST', '/auth/change-password', { currentPassword, newPassword }),

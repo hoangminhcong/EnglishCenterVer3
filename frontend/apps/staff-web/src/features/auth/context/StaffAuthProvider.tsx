@@ -1,3 +1,4 @@
+import { watchSession } from '@english-center/api-client'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type {
   AuthenticatedStaffSessionDto,
@@ -14,12 +15,14 @@ import {
   hasAllPermissions,
   hasAnyPermission,
   hasPermission,
+  staffAccessKey,
 } from '@/services/permissions/permissions.config'
 import { projectSessionToStaffUser } from '@/types/rbac.types'
 import { StaffAuthContext } from '@/features/auth/context/staffAuthContextInstance'
 import {
   STAFF_AUTH_EXPIRED,
   STAFF_AUTH_SYNC_EVENT,
+  STAFF_SESSION_KEY,
   authService,
 } from '@/features/auth/services/authService'
 
@@ -28,57 +31,48 @@ export function StaffAuthProvider({ children }: { children: ReactNode }) {
   const [isInitializing, setIsInitializing] = useState<boolean>(true)
 
   const currentIdentity = useRef<string | undefined>(undefined)
+  const revision = useRef(0)
+  const [sessionError, setSessionError] = useState(false)
   const applySession = useCallback((resolved: AuthenticatedStaffSessionDto | null) => {
-    const identity = resolved && JSON.stringify([resolved.user.id, resolved.role, resolved.permissions, resolved.scopes])
-    if (currentIdentity.current !== (identity ?? undefined)) staffQueryClient.clear()
-    currentIdentity.current = identity ?? undefined
+    revision.current++
+    const identity = resolved ? staffAccessKey(resolved) : undefined
+    if (currentIdentity.current !== identity) staffQueryClient.clear()
+    currentIdentity.current = identity
+    setSessionError(false)
+    setIsInitializing(false)
     setSession(resolved)
   }, [])
 
-  const [sessionError, setSessionError] = useState('')
   const refreshPermissionsSession = useCallback(async () => {
-    const resolved = await authService.getCurrentSession()
-    applySession(resolved)
-    return resolved
+    const started = ++revision.current
+    try {
+      const resolved = await authService.getCurrentSession()
+      if (started !== revision.current) return null
+      applySession(resolved)
+      return resolved
+    } catch {
+      if (started === revision.current) setSessionError(true)
+      return null
+    }
   }, [applySession])
 
   useEffect(() => {
-    let active = true
-    authService
-      .getCurrentSession()
-      .then((resolved) => {
-        if (active) applySession(resolved)
-      })
-      .catch((error: Error) => { if (active) setSessionError(error.message) })
-      .finally(() => {
-        if (active) setIsInitializing(false)
-      })
-
-    const handleSync = () => {
-      void authService.getCurrentSession().then((resolved) => {
-        if (active) {
-          applySession(resolved)
-          if (!resolved) {
-            staffQueryClient.clear()
-          }
-        }
-      }).catch((error: Error) => { if (active) setSessionError(error.message) })
-    }
-
+    const cancelPending = () => { revision.current++ }
+    const sync = () => { void refreshPermissionsSession() }
     const expired = () => applySession(null)
+    const stop = watchSession(STAFF_SESSION_KEY, STAFF_AUTH_SYNC_EVENT, sync)
     window.addEventListener(STAFF_AUTH_EXPIRED, expired)
-    window.addEventListener('focus', handleSync)
-    window.addEventListener(STAFF_AUTH_SYNC_EVENT, handleSync)
+    sync()
     return () => {
-      active = false
+      cancelPending()
       window.removeEventListener(STAFF_AUTH_EXPIRED, expired)
-      window.removeEventListener('focus', handleSync)
-      window.removeEventListener(STAFF_AUTH_SYNC_EVENT, handleSync)
+      stop()
     }
-  }, [applySession])
+  }, [applySession, refreshPermissionsSession])
 
   const login = useCallback(
     async (input: StaffLoginRequestDto): Promise<StaffLoginOutcomeDto> => {
+      revision.current++
       staffQueryClient.clear()
       const outcome = await authService.login(input)
       if (outcome.outcome === 'AUTHENTICATED') {
@@ -95,6 +89,7 @@ export function StaffAuthProvider({ children }: { children: ReactNode }) {
     async (
       input: CompleteFirstLoginPasswordRequestDto,
     ): Promise<AuthenticatedStaffSessionDto> => {
+      revision.current++
       staffQueryClient.clear()
       const activatedSession = await authService.completeFirstLoginPassword(input)
       applySession(activatedSession)
@@ -122,6 +117,7 @@ export function StaffAuthProvider({ children }: { children: ReactNode }) {
   )
 
   const logout = useCallback(async () => {
+    revision.current++
     try { await authService.logout() } finally {
       staffQueryClient.clear()
       applySession(null)
@@ -175,6 +171,6 @@ export function StaffAuthProvider({ children }: { children: ReactNode }) {
     ],
   )
 
-  if (sessionError) return <p role="alert">{sessionError} <button onClick={() => window.location.reload()}>Thử lại</button></p>
+  if (sessionError) return <p role="alert">Chưa xác minh được phiên đăng nhập. <button onClick={() => void refreshPermissionsSession()}>Thử lại</button></p>
   return <StaffAuthContext.Provider value={value}>{children}</StaffAuthContext.Provider>
 }

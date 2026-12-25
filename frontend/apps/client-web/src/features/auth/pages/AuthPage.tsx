@@ -3,7 +3,10 @@ import JustValidate from 'just-validate'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { CheckCircle2, Loader2 } from 'lucide-react'
 import { usePageTitle } from '@/hooks/usePageTitle'
-import { sanitizeClientInternalPath } from '@/services/portal/portalResolver'
+import { loginReturnPath } from '@english-center/utils'
+import { useQuery } from '@tanstack/react-query'
+import { clientReturnTarget, studentHome } from '@/app/router/clientAccess'
+import { attemptApi } from '@/features/test-online/api/attemptApi'
 import AuthFormField from '../components/AuthFormField'
 import { authService, authSessionStore, authValidators } from '../services/authService'
 import { useStudentCourseAccess } from '@/features/student-portal/hooks/useStudentPortal'
@@ -30,7 +33,8 @@ export function AuthPage({ defaultTab = 'login' }: AuthPageProps) {
 
   // Router mang theo trang người dùng muốn quay lại và thông tin sau khi đăng ký.
   const locState = (location.state as AuthLocationState | null) ?? null
-  const rawFrom = locState?.from
+  const target = clientReturnTarget(loginReturnPath(location.state, location.search))
+  const rawFrom = target?.path
 
   // Trạng thái form đăng ký. Các ô nhập cập nhật giá trị qua onChange.
   const [regFullName, setRegFullName] = useState('')
@@ -44,8 +48,19 @@ export function AuthPage({ defaultTab = 'login' }: AuthPageProps) {
   const registerFormRef = useRef<HTMLFormElement>(null)
   const [isRegistering, setIsRegistering] = useState(false)
 
-  const from = sanitizeClientInternalPath(rawFrom, '')
-  const { user, checking, hasEnrollment } = useStudentCourseAccess(!from)
+  const { user, checking, hasEnrollment } = useStudentCourseAccess(!target || target.course || !!target.attemptId)
+  const attemptId = target?.attemptId
+  const ownership = useQuery({
+    queryKey: ['return-attempt', user?.id, attemptId],
+    enabled: Boolean(user && attemptId),
+    retry: false,
+    gcTime: 0,
+    queryFn: async () => {
+      if (!user || !attemptId) return false
+      const attempt = await attemptApi.getAttemptById(attemptId)
+      return attempt?.studentId === user.id
+    },
+  })
 
   // ĐĂNG KÝ. Chỉ gắn JustValidate khi trang đang hiển thị form đăng ký.
   useEffect(() => {
@@ -151,9 +166,9 @@ export function AuthPage({ defaultTab = 'login' }: AuthPageProps) {
   }, [isRegisterMode, navigate, rawFrom])
 
   if (user) {
-    if (checking) return <p role="status">Đang mở trang học viên...</p>
-    const target = from || (hasEnrollment ? '/student/dashboard' : '/test-online')
-    return <Navigate to={target} replace />
+    if (checking || (attemptId && ownership.isPending)) return <p role="status">Đang mở trang học viên...</p>
+    const allowed = target && (!target.course || hasEnrollment) && (!attemptId || ownership.data === true)
+    return <Navigate to={allowed ? target.path : studentHome(hasEnrollment)} replace />
   }
 
   // Hiển thị form theo route. Lỗi từng ô do JustValidate hiển thị, lỗi gửi form do React hiển thị.

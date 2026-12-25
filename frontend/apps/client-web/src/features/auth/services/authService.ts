@@ -1,4 +1,4 @@
-import { createPortalAuth, isWrongPortal } from '@english-center/api-client'
+import { createPortalAuth, isWrongPortal, publishSessionChange } from '@english-center/api-client'
 import type { AuthSessionResponse } from '@english-center/contracts'
 import { queryClient } from '@/services/api/queryClient'
 import { isValidEmail, isValidVnPhone } from '@/utils/validators'
@@ -7,13 +7,15 @@ import type {
   ResetPasswordPayload, ChangePasswordPayload,
 } from '../types/auth.types'
 
+export const CLIENT_AUTH_SYNC_EVENT = 'ec-client-auth-sync'
 export const sessionKey = 'ec_client_auth_changed'
 const api = createPortalAuth(import.meta.env?.VITE_API_BASE_URL || '/api/v1', 'CLIENT', () => setUser(null))
 export const clientRequest = api.authorized
 let revision = 0
 
 function student(user: AuthSessionResponse['user']): AuthUser {
-  if (!user.studentId || user.portalType !== 'CLIENT' || user.role !== 'STUDENT' || user.mustChangePassword) {
+  if (!user.studentId || user.portalType !== 'CLIENT' || user.accountType !== 'STUDENT' ||
+      user.role !== 'STUDENT' || user.scopeType !== 'CLIENT' || user.mustChangePassword) {
     throw new Error('Tài khoản không có quyền truy cập Cổng Học viên.')
   }
   return {
@@ -25,7 +27,7 @@ function student(user: AuthSessionResponse['user']): AuthUser {
 function publish(user: AuthUser | null) {
   revision++
   setUser(user)
-  try { localStorage.setItem(sessionKey, String(Date.now())) } catch { /* storage is optional */ }
+  publishSessionChange(sessionKey)
 }
 
 let currentUser: AuthUser | null = null
@@ -84,11 +86,16 @@ function failure(error: unknown) {
 }
 
 export const authService = {
-  async restoreSession() {
-    const started = revision
+  async restoreSession(synchronize = false) {
+    const started = ++revision
     try {
-      const user = await api.current()
-      if (revision === started) setUser(user ? student(user) : null)
+      const user = await api.current(synchronize)
+      if (revision !== started) return
+      const sameStudent = user && user.studentId === currentUser?.id
+      setUser(user ? student(user) : null)
+      if (sameStudent && synchronize) {
+        void queryClient.invalidateQueries({ queryKey: ['student-portal'] })
+      }
     } catch {
       if (revision === started) setUser(null)
     }

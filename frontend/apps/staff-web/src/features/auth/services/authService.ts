@@ -1,4 +1,4 @@
-import { createPortalAuth } from '@english-center/api-client'
+import { createPortalAuth, publishSessionChange } from '@english-center/api-client'
 import type {
   AuthenticatedStaffSessionDto,
   ChangeOwnStaffPasswordRequestDto,
@@ -10,10 +10,12 @@ import type {
 } from '@english-center/contracts'
 import { createHttpAuthAdapter } from '../adapters/httpAuthAdapter'
 
+export const STAFF_SESSION_KEY = 'ec_staff_auth_changed'
 export const STAFF_AUTH_EXPIRED = 'ec-staff-auth-expired'
 export const STAFF_AUTH_SYNC_EVENT = 'ec-staff-auth-sync'
 
 export function notifyStaffAuthStateChanged(): void {
+  publishSessionChange(STAFF_SESSION_KEY)
   if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
     window.dispatchEvent(new Event(STAFF_AUTH_SYNC_EVENT))
   }
@@ -30,13 +32,17 @@ const repository = createHttpAuthAdapter(portal)
 
 export const authService = {
   async login(input: StaffLoginRequestDto): Promise<StaffLoginOutcomeDto> {
-    return repository.login(input)
+    const outcome = await repository.login(input)
+    if (outcome.outcome === 'AUTHENTICATED') publishSessionChange(STAFF_SESSION_KEY)
+    return outcome
   },
 
   async completeFirstLoginPassword(
     input: CompleteFirstLoginPasswordRequestDto,
   ): Promise<AuthenticatedStaffSessionDto> {
-    return repository.completeFirstLoginPassword(input)
+    const session = await repository.completeFirstLoginPassword(input)
+    publishSessionChange(STAFF_SESSION_KEY)
+    return session
   },
 
   async getMyProfileBundle(): Promise<StaffOwnProfileBundleDto> {
@@ -47,7 +53,7 @@ export const authService = {
     input: UpdateOwnStaffProfileRequestDto,
   ): Promise<StaffOwnProfileBundleDto> {
     const updated = await repository.updateOwnProfile(input)
-    notifyStaffAuthStateChanged()
+    publishSessionChange(STAFF_SESSION_KEY)
     return updated
   },
 
@@ -61,5 +67,6 @@ export const authService = {
 
   async logout(): Promise<void> {
     await repository.logout()
+    publishSessionChange(STAFF_SESSION_KEY)
   },
 }

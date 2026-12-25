@@ -1,3 +1,4 @@
+import { useStaffAuth } from '@/features/auth/hooks/useStaffAuth'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Search } from 'lucide-react'
@@ -38,10 +39,11 @@ const commitmentLabels = [
 ] as const
 
 export function AcademicStudentsPage() {
-  const [searchParams] = useSearchParams()
-  const initialTab = searchParams.get('tab') === 'students' ? 'students' : 'queue'
-  const [tab, setTab] = useState(initialTab),
-    [q, setQ] = useState(''),
+  const [searchParams, setSearchParams] = useSearchParams()
+  const { can } = useStaffAuth()
+  const canViewQueue = can('class-placement.view')
+  const tab = !canViewQueue || searchParams.get('tab') === 'students' ? 'students' : 'queue'
+  const [q, setQ] = useState(''),
     [branch, setBranch] = useState(''),
     [filter, setFilter] = useState(''),
     [page, setPage] = useState(1)
@@ -89,7 +91,7 @@ export function AcademicStudentsPage() {
   const save = useTrainingSave()
 
   function switchTab(next: string) {
-    setTab(next)
+    setSearchParams({ tab: next }, { replace: true })
     setFilter('')
     setQ('')
     setBranch('')
@@ -172,7 +174,7 @@ export function AcademicStudentsPage() {
   return (
     <ThemedSection as="section" theme="teal" className="wf academic-page">
       <PageHeader title="Quản lý học viên" />
-      {tabs(
+      {canViewQueue && tabs(
         [
           ['students', 'Học viên'],
           ['queue', 'Học viên cần xếp lớp'],

@@ -1,3 +1,6 @@
+import { matchPath } from 'react-router-dom'
+import { internalPath } from '@english-center/utils'
+import { staffAliases, staffPages } from './staffRoutes'
 import {
   type AccessScopeType,
   type AuthenticatedStaffSessionDto,
@@ -8,9 +11,7 @@ import {
   type StaffUser,
 } from '@/types/rbac.types'
 
-export const TEACHER_PROGRESS_PERMISSIONS = [
-  'teacher.classes.view', 'attendance.view', 'assignments.view', 'grades.view',
-] as const satisfies readonly PermissionCode[]
+export { TEACHER_PROGRESS_PERMISSIONS } from './staffRoutes'
 
 export const STAFF_ROLE_LABELS: Record<StaffRole, string> = {
   ADMIN: 'Quản trị hệ thống (Admin)',
@@ -411,126 +412,75 @@ export function getEffectivePermissionScope(
   return subject.scopes[permission] ?? { type: 'OWN' }
 }
 
-const LANDING_ROUTE_CANDIDATES: readonly {
-  path: string
-  requiredPermissions: readonly PermissionCode[]
-}[] = [
-  { path: '/accounting/overview', requiredPermissions: ['finance.dashboard.view'] },
-  { path: '/accounting/payments', requiredPermissions: ['finance.payments.view'] },
-  { path: '/accounting/payroll', requiredPermissions: ['finance.payroll.view'] },
-  { path: '/accounting/expenses', requiredPermissions: ['finance.expenses.view'] },
-  { path: '/dashboard', requiredPermissions: ['dashboard.view'] },
-  { path: '/sales/dashboard', requiredPermissions: ['sales.dashboard.view'] },
-  { path: '/teacher/dashboard', requiredPermissions: ['teacher.dashboard.view'] },
-  { path: '/accounts', requiredPermissions: ['accounts.view'] },
-  { path: '/accounts/roles', requiredPermissions: ['roles.view'] },
-  { path: '/courses', requiredPermissions: ['courses.view'] },
-  { path: '/training', requiredPermissions: ['training.view'] },
-  { path: '/sales/courses', requiredPermissions: ['sales.courses.view'] },
-  { path: '/sales/registrations', requiredPermissions: ['sales.registrations.view'] },
-  { path: '/academic/students', requiredPermissions: ['students.view'] },
-  { path: '/academic/classes', requiredPermissions: ['classes.view'] },
-  { path: '/academic/placement', requiredPermissions: ['class-placement.view'] },
-  { path: '/academic/requests', requiredPermissions: ['student-status.view'] },
-  { path: '/academic/course-content', requiredPermissions: ['course-content.view'] },
-  { path: '/teacher/classes', requiredPermissions: ['teacher.classes.view'] },
-  { path: '/teacher/teaching-plans', requiredPermissions: ['teaching-plan.view'] },
-  { path: '/teacher/attendance', requiredPermissions: ['attendance.view'] },
-  { path: '/teacher/assignments', requiredPermissions: ['assignments.view'] },
-  { path: '/teacher/gradebook', requiredPermissions: ['grades.view'] },
-  { path: '/teacher/progress', requiredPermissions: TEACHER_PROGRESS_PERMISSIONS },
-  { path: '/teacher/schedule', requiredPermissions: ['teacher.schedule.view'] },
-  { path: '/content/center-info', requiredPermissions: ['center_info.view'] },
-  { path: '/content/branches', requiredPermissions: ['branches.view'] },
-  { path: '/content/news', requiredPermissions: ['news.view'] },
-  { path: '/content/achievements', requiredPermissions: ['achievements.view'] },
-  { path: '/learning/tests', requiredPermissions: ['tests.view'] },
-  { path: '/config/toeic', requiredPermissions: ['toeic_config.view'] },
-  { path: '/reports', requiredPermissions: ['reports.view'] },
-]
+type StaffPage = (typeof staffPages)[number]
+type RouteSubject = Pick<AuthenticatedStaffSessionDto, 'role' | 'permissions' | 'defaultLandingRoute' | 'scopes'>
+  & Partial<Pick<AuthenticatedStaffSessionDto, 'accountType' | 'portal'>>
 
-export function resolveStaffDefaultHomePath(subject: PermissionSubject): string {
-  if (!subject) return '/login'
-  if (subject.permissions.length === 0) return '/no-access'
-
-  if (subject.defaultLandingRoute) {
-    const matchedCandidate = LANDING_ROUTE_CANDIDATES.find(
-      (c) => c.path === subject.defaultLandingRoute,
-    )
-    if (matchedCandidate && hasAllPermissions(subject, matchedCandidate.requiredPermissions)) {
-      return matchedCandidate.path
-    }
-  }
-
-  const firstPermitted = LANDING_ROUTE_CANDIDATES.find((c) =>
-    hasAllPermissions(subject, c.requiredPermissions),
-  )
-
-  return firstPermitted?.path ?? '/no-access'
+function validStaff(subject: RouteSubject) {
+  return (!subject.portal || subject.portal === 'STAFF') && (!subject.accountType || subject.accountType === 'STAFF')
 }
 
-const VALID_DYNAMIC_STAFF_ROUTE_RULES: readonly {
-  pattern: RegExp
-  anyPermissions: readonly PermissionCode[]
-}[] = [
-  { pattern: /^\/academic\/students\/[^/]+$/, anyPermissions: ['students.view'] },
-  { pattern: /^\/academic\/classes\/[^/]+$/, anyPermissions: ['classes.view'] },
-  { pattern: /^\/teacher\/classes\/[^/]+$/, anyPermissions: ['teacher.classes.view'] },
-  { pattern: /^\/sales\/leads\/[^/]+$/, anyPermissions: ['sales.leads.view'] },
-  { pattern: /^\/sales\/courses\/[^/]+$/, anyPermissions: ['sales.courses.view'] },
-  { pattern: /^\/sales\/registrations\/new$/, anyPermissions: ['sales.registrations.create'] },
-  {
-    pattern: /^\/sales\/registrations\/[^/]+$/,
-    anyPermissions: ['sales.registrations.view', 'sales.registrations.review'],
-  },
-  { pattern: /^\/learning\/tests\/[^/]+$/, anyPermissions: ['tests.view'] },
-  { pattern: /^\/roles$/, anyPermissions: ['roles.view'] },
-  { pattern: /^\/admin(\/dashboard)?$/, anyPermissions: ['dashboard.view'] },
-  { pattern: /^\/sales$/, anyPermissions: ['sales.dashboard.view'] },
-  { pattern: /^\/academic$/, anyPermissions: ['academic.dashboard.view'] },
-  { pattern: /^\/teacher$/, anyPermissions: ['teacher.dashboard.view'] },
-  { pattern: /^\/content$/, anyPermissions: ['center_info.view'] },
-  { pattern: /^\/learning$/, anyPermissions: ['materials.view'] },
-]
+// The API requires ALL for administration, academics and accounting, OWN for teaching.
+// SalesAccess accepts every staff scope and still limits the records on the server.
+function hasRouteGrant(subject: RouteSubject, permission: PermissionCode) {
+  const scope = subject.scopes[permission]?.type
+  if (!scope || !subject.permissions.includes(permission)) return false
+  if (subject.role === 'SALES') return ['OWN', 'TEAM', 'BRANCH', 'ALL'].includes(scope)
+  return scope === (subject.role === 'TEACHER' ? 'OWN' : 'ALL')
+}
+
+export function canOpenStaffPage(subject: RouteSubject, page: StaffPage) {
+  if (!validStaff(subject) || subject.role !== page.role) return false
+  const required = 'requiredPermissions' in page ? page.requiredPermissions : [page.permission]
+  return required.every(code => hasRouteGrant(subject, code))
+}
+
+export function resolveStaffDefaultHomePath(subject: RouteSubject | null | undefined): string {
+  if (!subject || !validStaff(subject)) return '/login'
+  const pages = staffPages.filter(page => 'icon' in page && canOpenStaffPage(subject, page))
+  const preferred = [subject.defaultLandingRoute, getDefaultLandingRouteForRole(subject.role)]
+  for (const path of preferred) {
+    if (pages.some(p => p.path === path)) return path
+  }
+  return pages[0]?.path ?? '/no-access'
+}
 
 export function isPermittedStaffRoute(
-  subject: PermissionSubject,
-  rawPath: string | null | undefined,
+  subject: RouteSubject | null | undefined, rawPath: unknown,
 ): boolean {
-  if (!subject || subject.permissions.length === 0 || typeof rawPath !== 'string' || !rawPath) {
-    return false
-  }
+  const safe = internalPath(rawPath)
+  if (!subject || !validStaff(subject) || !safe) return false
+  const [path, search] = safe.split('#')[0]!.split('?')
+  const pathname = decodeURIComponent(path!)
+  if (matchPath('/profile', pathname)) return true
 
-  const cleanPathname = (rawPath.split('?')[0]?.split('#')[0] ?? '').replace(/\/+$/, '') || '/'
-  if (
-    cleanPathname === '/' ||
-    cleanPathname === '/login' ||
-    cleanPathname === '/no-access' ||
-    cleanPathname === '/403' ||
-    cleanPathname === '/404'
-  ) {
-    return false
-  }
-
-  if (
-    cleanPathname === '/profile' ||
-    cleanPathname === '/account' ||
-    cleanPathname === '/change-password'
-  ) {
+  // Check real pages first: the literal "new" must win over ":id".
+  const page = staffPages.find(p => matchPath(p.path, pathname))
+  if (page) {
+    if (!canOpenStaffPage(subject, page)) return false
+    const params = new URLSearchParams(search)
+    if (page.path === '/sales/registrations/new' && params.get('edit')) {
+      return hasRouteGrant(subject, 'sales.registrations.update') && hasRouteGrant(subject, 'sales.registrations.view')
+    }
+    if (page.path === '/sales/dashboard' && params.get('bucket') === 'WEB_UNASSIGNED') {
+      return hasRouteGrant(subject, 'sales.leads.view')
+    }
+    if (page.path === '/academic/students' && params.get('tab') === 'queue') {
+      return hasRouteGrant(subject, 'class-placement.view')
+    }
     return true
   }
+  const alias = staffAliases.find(a => matchPath(a.path, pathname))
+  return !!alias && (!('permission' in alias) || hasRouteGrant(subject, alias.permission))
+    && isPermittedStaffRoute(subject, alias.to)
+}
 
-  const staticMatch = LANDING_ROUTE_CANDIDATES.find((c) => c.path === cleanPathname)
-  if (staticMatch) {
-    return hasAllPermissions(subject, staticMatch.requiredPermissions)
-  }
+export function staffDestination(subject: RouteSubject, candidate: unknown) {
+  const path = internalPath(candidate)
+  return isPermittedStaffRoute(subject, path) ? path : resolveStaffDefaultHomePath(subject)
+}
 
-  const dynamicMatch = VALID_DYNAMIC_STAFF_ROUTE_RULES.find((rule) =>
-    rule.pattern.test(cleanPathname),
-  )
-  if (dynamicMatch) {
-    return hasAnyPermission(subject, dynamicMatch.anyPermissions)
-  }
-
-  return false
+export function staffAccessKey(session: AuthenticatedStaffSessionDto) {
+  return JSON.stringify([session.user.id, session.role, session.employee.id, session.employee.branchId,
+    session.employee.departmentId, [...session.permissions].sort().map(code => [code, session.scopes[code]])])
 }

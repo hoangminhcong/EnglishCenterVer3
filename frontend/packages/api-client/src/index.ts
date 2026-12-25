@@ -11,3 +11,4 @@ export {
   type RequestOptions,
 } from './client/createApiClient'
 export { ApiClientError } from './errors/apiError'
+export { publishSessionChange, watchSession } from './auth/sessionSync'

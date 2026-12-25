@@ -64,6 +64,7 @@ function buildSubjectForRole(role: StaffRole) {
     scopes[perm] = { type: defaultScope }
   }
   return {
+    role,
     permissions,
     scopes,
     defaultLandingRoute: getDefaultLandingRouteForRole(role),
@@ -153,7 +154,7 @@ describe('Portal Access, Route Guards & Redirect Sanitization', () => {
     )
     assert.equal(resolveStaffDefaultHomePath(buildSubjectForRole('TEACHER')), '/teacher/dashboard')
     assert.equal(
-      resolveStaffDefaultHomePath({ permissions: [], scopes: {}, defaultLandingRoute: '/dashboard' }),
+      resolveStaffDefaultHomePath({ role: 'ADMIN', permissions: [], scopes: {}, defaultLandingRoute: '/dashboard' }),
       '/no-access',
     )
     assert.equal(resolveStaffDefaultHomePath(null), '/login')
@@ -182,7 +183,7 @@ describe('Portal Access, Route Guards & Redirect Sanitization', () => {
     assert.equal(isPermittedStaffRoute(accountant, '/sales/registrations'), false)
 
     assert.equal(isPermittedStaffRoute(academic, '/academic/placement'), true)
-    assert.equal(isPermittedStaffRoute(academic, '/sales/registrations/reg-2026-0002'), true)
+    assert.equal(isPermittedStaffRoute(academic, '/sales/registrations/reg-2026-0002'), false)
     assert.equal(isPermittedStaffRoute(academic, '/sales/registrations/new'), false)
     assert.equal(isPermittedStaffRoute(academic, '/sales/leads/lead-01'), false)
 

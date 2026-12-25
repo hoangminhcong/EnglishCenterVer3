@@ -1,5 +1,6 @@
+import { watchSession } from '@english-center/api-client'
 import { useEffect, useState, type ReactNode } from 'react'
-import { authService, sessionKey } from '@/features/auth/services/authService'
+import { authService, CLIENT_AUTH_SYNC_EVENT, sessionKey } from '@/features/auth/services/authService'
 
 export function AppProviders({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false)
@@ -10,15 +11,10 @@ export function AppProviders({ children }: { children: ReactNode }) {
       if (active) setReady(true)
     }
     void restore()
-    const onStorage = (event: StorageEvent) => {
-      if (!event.key || event.key === sessionKey) void restore()
-    }
-    window.addEventListener('storage', onStorage)
-    window.addEventListener('focus', restore)
+    const stop = watchSession(sessionKey, CLIENT_AUTH_SYNC_EVENT, () => { void authService.restoreSession(true) })
     return () => {
       active = false
-      window.removeEventListener('storage', onStorage)
-      window.removeEventListener('focus', restore)
+      stop()
     }
   }, [])
   return ready ? children : <p role="status">Đang mở trang...</p>

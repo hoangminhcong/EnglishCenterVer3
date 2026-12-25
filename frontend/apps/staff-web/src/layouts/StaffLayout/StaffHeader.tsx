@@ -16,7 +16,7 @@ import {
   ShieldCheck,
   UserCog,
 } from 'lucide-react'
-import { STAFF_ROLE_LABELS, hasPermission } from '@/services/permissions/permissions.config'
+import { STAFF_ROLE_LABELS, hasPermission, isPermittedStaffRoute } from '@/services/permissions/permissions.config'
 import { useStaffAuth } from '@/features/auth/hooks/useStaffAuth'
 import { ConfirmDialog } from '@/shared/feedback/ConfirmDialog'
 import { getInitials } from '@/shared/utils/staffFormatters'
@@ -79,7 +79,7 @@ export function StaffHeader({
   }, [])
 
   const {
-    data: visibleNotifications = [],
+    data: notifications = [],
     isLoading,
     error,
   } = useQuery({
@@ -94,20 +94,20 @@ export function StaffHeader({
         const count = rows({ items: tests }, 'items').filter((r) => String(r.status).toLowerCase() === 'draft').length
         if (count) items.push({ id: '/learning/tests', title: count + ' đề thi đang ở bản nháp', to: '/learning/tests' })
       }
-      if (session.role === 'ACCOUNTANT' && hasPermission(session, 'finance.dashboard.view')) {
+      if (isPermittedStaffRoute(session, '/accounting/payments') && hasPermission(session, 'finance.dashboard.view')) {
         const { accountingApi } = await import('@/features/accounting/accountingApi')
         const summary = await accountingApi.overview(localDate().slice(0, 7))
         const count = summary.branches.reduce((n, b) => n + b.pendingCount, 0)
         if (count) items.push({ id: 'pending-payments', to: '/accounting/payments?status=PENDING',
           title: count + ' phiếu thu chờ duyệt trong tháng' })
       }
-      if (session.role === 'SALES' && hasPermission(session, 'sales.leads.view')) {
+      if (isPermittedStaffRoute(session, '/sales/dashboard') && hasPermission(session, 'sales.leads.view')) {
         const { total } = await salesApi.leads({ bucket: 'WEB_UNASSIGNED', pageSize: 1 })
-        if (total) items.push({ id: 'web-leads', to: '/sales/dashboard', title: total + ' khách hàng từ web chờ tư vấn' })
+        if (total) items.push({ id: 'web-leads', to: '/sales/dashboard?bucket=WEB_UNASSIGNED', title: total + ' khách hàng từ web chờ tư vấn' })
       }
-      if (session.role === 'ACADEMIC' && hasPermission(session, 'class-placement.view')) {
+      if (isPermittedStaffRoute(session, '/academic/students?tab=queue')) {
         const { total } = await trainingApi.placementQueue({ pageSize: 1 })
-        if (total) items.push({ id: '/academic/students', to: '/academic/students', title: total + ' hồ sơ chờ xếp lớp' })
+        if (total) items.push({ id: '/academic/students', to: '/academic/students?tab=queue', title: total + ' hồ sơ chờ xếp lớp' })
       }
       if (session.role === 'TEACHER' && hasPermission(session, 'teacher.dashboard.view')) {
         const dashboard = await trainingApi.teacherDashboard(localDate())
@@ -117,6 +117,8 @@ export function StaffHeader({
       return items
     },
   })
+
+  const visibleNotifications = notifications.filter(item => isPermittedStaffRoute(session, item.to))
 
   const handleConfirmLogout = async () => {
     setLoggingOut(true)

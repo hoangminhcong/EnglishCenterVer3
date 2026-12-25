@@ -16,7 +16,7 @@ export function authFixture() {
     setGrades(value) { grades = value },
     signIn(id = testStudent.id) {
       current = { ...testStudent, studentId: id, userId: 'account-' + id,
-        portalType: 'CLIENT', accountType: 'STUDENT', role: 'STUDENT' }
+        portalType: 'CLIENT', scopeType: 'CLIENT', accountType: 'STUDENT', role: 'STUDENT' }
     },
     async fetch(url, options) {
       const path = new URL(url).pathname
@@ -42,7 +42,7 @@ export function authFixture() {
       if (path === '/api/v1/auth/register') {
         const { fullName, email, phone, username } = input
         account = { user: { fullName, email, phone, username, studentId: 'new-id', userId: 'new-user',
-          accountType: 'STUDENT', portalType: 'CLIENT', role: 'STUDENT' }, password: input.password }
+          accountType: 'STUDENT', portalType: 'CLIENT', scopeType: 'CLIENT', role: 'STUDENT' }, password: input.password }
         current = account.user
       } else if (path === '/api/v1/auth/login') {
         if (input.identifier === 'admin@ec.test') {

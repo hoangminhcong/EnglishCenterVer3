@@ -65,7 +65,7 @@ export function createHttpAuthAdapter(api: ReturnType<typeof createPortalAuth>):
       return (await profile(user.userId)).session
     },
     async getCurrentUser() {
-      const user = await api.current()
+      const user = await api.current(true)
       return user ? (await profile(user.userId)).session : null
     },
     getMyProfileBundle: () => profile(),

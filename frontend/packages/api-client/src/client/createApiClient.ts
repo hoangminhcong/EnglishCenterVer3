@@ -191,7 +191,8 @@ export function createApiClient(config: ApiClientConfig): ApiClientInstance {
     if (!response.ok) {
       const { message, validationIssues } = extractServerError(response.status, parsed)
       const apiErr = new ApiClientError(
-        message,
+        response.status === 403 && (parsed as { code?: string } | null)?.code !== 'PORTAL_MISMATCH'
+          ? getDefaultHttpErrorMessage(403) : message,
         response.status,
         parsed,
         mapStatusToErrorCode(response.status),

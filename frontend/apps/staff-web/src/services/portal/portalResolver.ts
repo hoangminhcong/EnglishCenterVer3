@@ -1,3 +1,4 @@
+import { internalPath } from '@english-center/utils'
 import type { AccountType, PortalType } from '@english-center/contracts'
 import { CLIENT_APP_URL, STAFF_APP_URL } from '@/services/api/apiConfig'
 
@@ -48,17 +49,7 @@ function resolveSafePortalRedirectUrl(
 /**
  * Chỉ chấp nhận đường dẫn nội bộ tương đối bắt đầu bằng đúng một dấu `/`.
  */
-export function sanitizeInternalRoutePath(
-  candidate: unknown,
-  fallback: string,
-): string {
-  if (typeof candidate !== 'string' || !candidate) return fallback
-  const trimmed = candidate.trim()
-  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.includes('://')) {
-    return fallback
-  }
-  return trimmed
-}
+export const sanitizeInternalRoutePath = internalPath
 
 export function resolveClientPortalUrl(subPath = '/login'): string | null {
   return resolveSafePortalRedirectUrl('CLIENT', subPath)

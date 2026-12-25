@@ -2,6 +2,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { ChevronRight, Home } from 'lucide-react'
 import { useStaffAuth } from '@/features/auth/hooks/useStaffAuth'
 import { allowedPages, roleGroup } from '@/services/permissions/navigation.config'
+import { resolveStaffDefaultHomePath } from '@/services/permissions/permissions.config'
 import { matchPath } from 'react-router-dom'
 
 export function StaffBreadcrumb() {
@@ -10,7 +11,7 @@ export function StaffBreadcrumb() {
   const pages = session ? allowedPages(session) : []
   const page = pages.find((p) => matchPath(p.path, pathname))
   const label = page?.title ?? (pathname === '/profile' ? 'Thông tin tài khoản' : '')
-  const homePath = pages[0]?.path || '/profile'
+  const homePath = resolveStaffDefaultHomePath(session)
 
   return (
     <nav

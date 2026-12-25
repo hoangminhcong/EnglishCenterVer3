@@ -283,3 +283,11 @@
 
 - Web học viên tự phát tiếp từ đúng tệp và vị trí đã lưu trong cùng tab, theo lượt thi và nhóm câu hỏi. Khi trình duyệt chặn tự phát, học viên có thể chạm, nhấp hoặc nhấn phím trên trang để nghe tiếp. Đã bỏ nút “Tiếp tục phần nghe”. Giữ nguyên API và cơ sở dữ liệu.
 - Build, typecheck, lint và 62/62 kiểm thử frontend đạt (36 client, 26 staff). Trên trình duyệt tích hợp, thử trình phát với tệp WAV im lặng và tải lại hai lần khi bị chặn tự phát. Vị trí vẫn ở giây 2,39 và chạy tiếp khi nhấn phím. Chưa thử trực tiếp trên từng trình duyệt hoặc trên lượt thi thật.
+
+## 25/12/2026 · Đồng bộ phiên và điều hướng theo quyền
+
+- Staff Web dùng chung danh mục trang và đường dẫn chuyển tiếp cho router, sidebar và kiểm tra quyền. Khi phiên thay đổi, trang ngoài phạm vi mới được thay bằng trang làm việc hợp lệ. Truy cập trực tiếp trái quyền vẫn hiện 403 với hai nút trở về an toàn, không hiển thị mã quyền.
+- Hai cổng xác minh phiên theo cookie riêng khi đồng bộ, kiểm tra `from` và `returnUrl` sau đăng nhập. Client Web kiểm tra thêm ghi danh và chủ sở hữu lượt thi. Không thay đổi API, quyền backend hay schema.
+- Build, typecheck, lint và 68/68 kiểm thử frontend đạt (38 client, 30 staff). React Router với Happy DOM đã kiểm tra đổi tài khoản qua sự kiện storage, focus và đồng bộ, thu hồi quyền, thông báo cũ, đường dẫn bị từ chối và nút quay lại.
+- Đã thử bản build trên hai tab Chrome ở chế độ khách với API và cookie giả lập cục bộ. Khi tab thứ hai đổi từ Kế toán sang Sale, tab bảng lương về trang Khách hàng. Gõ trực tiếp URL bảng lương bằng phiên Sale vẫn hiện 403. Quay lại về trang Sale và tiêu đề tab không còn giữ chữ 403.
+- Java 25 `mvn25.ps1 -o clean verify` đạt 73/73 với PostgreSQL tạm. Kiểm thử MockMvc cùng API bảng lương trả 200 cho Kế toán, 403 cho Sale, Giáo vụ, Giảng viên và Admin.

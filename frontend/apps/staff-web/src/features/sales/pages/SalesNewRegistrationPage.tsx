@@ -1,3 +1,5 @@
+import { staffDestination } from '@/services/permissions/permissions.config'
+import { useStaffAuth } from '@/features/auth/hooks/useStaffAuth'
 import { useState, useRef, type CSSProperties } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Pagination } from '@english-center/ui'
@@ -33,6 +35,7 @@ export function SalesNewRegistrationPage() {
 
 function RegistrationForm({ edit, initial }: { edit: string; initial: Row }) {
   const nav = useNavigate()
+  const { session } = useStaffAuth()
   const [version] = useState(initial.version)
   const [step, setStep] = useState(0),
     [page, setPage] = useState(1),
@@ -125,7 +128,7 @@ function RegistrationForm({ edit, initial }: { edit: string; initial: Row }) {
         edit
           ? salesApi.updateRegistration(edit, { ...registration, version })
           : salesApi.createRegistration(registration, attempt.current.token),
-      { onSuccess: () => nav('/sales/registrations'), onError: () => { void preview.refetch() } },
+      { onSuccess: () => nav(session ? staffDestination(session, '/sales/registrations') : '/login'), onError: () => { void preview.refetch() } },
     )
   }
   const titles = ['Chọn khách hàng', 'Chọn khóa học', 'Chọn lớp học', 'Đăng ký']

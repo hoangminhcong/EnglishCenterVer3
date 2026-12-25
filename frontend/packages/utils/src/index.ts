@@ -17,3 +17,5 @@ export {
 export { toSafeEmbedUrl, toSafeHttpUrl, toSafeVideoFileUrl } from './safeUrl'
 
 export { isValidEmail, isValidFacebookUrl, isValidSlug, isValidVnPhone } from './validators'
+
+export { internalPath, loginReturnPath } from './internalPath'

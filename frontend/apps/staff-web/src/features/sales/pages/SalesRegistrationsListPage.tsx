@@ -82,7 +82,7 @@ export function SalesRegistrationsListPage() {
                 text(r, 'commitment', 'commitmentStatus'),
               r.paymentApproved ? 'Đã duyệt' : Number(r.tuitionVnd) > 0 ? 'Chờ duyệt' : 'Miễn phí',
               !r.paymentApproved && can('sales.registrations.update') && <div key="actions" className="wf-buttons sales-row-actions">
-                <Link className="wf-link section-row-action" to={'/sales/registrations/new?edit=' + routeId(id)}>Sửa</Link>
+                {can('sales.registrations.create') && <Link className="wf-link section-row-action" to={'/sales/registrations/new?edit=' + routeId(id)}>Sửa</Link>}
                 <button
                   type="button"
                   data-action-variant="danger"

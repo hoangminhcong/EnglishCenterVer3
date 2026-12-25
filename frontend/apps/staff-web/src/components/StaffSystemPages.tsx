@@ -12,25 +12,14 @@ import {
 import { Button } from '@english-center/ui'
 import { useStaffAuth } from '@/features/auth/hooks/useStaffAuth'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
-import { resolveStaffDefaultHomePath } from '@/services/permissions/permissions.config'
+import { resolveStaffDefaultHomePath, staffDestination } from '@/services/permissions/permissions.config'
 import { resolveClientPortalUrl } from '@/services/portal/portalResolver'
-import type { PermissionCode } from '@/types/rbac.types'
 
-interface ForbiddenPageProps {
-  missingPermission?: PermissionCode
-  missingPermissions?: readonly PermissionCode[]
-}
-
-export function ForbiddenPage({ missingPermission, missingPermissions }: ForbiddenPageProps) {
+export function ForbiddenPage({ backTo }: { backTo?: string }) {
   useDocumentTitle('403 – Không đủ quyền truy cập')
   const { session } = useStaffAuth()
   const homePath = resolveStaffDefaultHomePath(session)
-  const displayedMissing =
-    missingPermissions && missingPermissions.length > 0
-      ? missingPermissions
-      : missingPermission
-        ? [missingPermission]
-        : []
+  const backPath = session ? staffDestination(session, backTo) : homePath
 
   return (
     <div className="mx-auto flex max-w-lg flex-col items-center rounded-2xl border border-[#DCEAF3] bg-white px-6 py-12 text-center shadow-2xs">
@@ -46,21 +35,14 @@ export function ForbiddenPage({ missingPermission, missingPermissions }: Forbidd
       <p className="mt-2 text-sm leading-relaxed text-[#64748B]">
         Tài khoản hiện tại không được cấp quyền thực hiện chức năng này.
       </p>
-      {displayedMissing.length > 0 && (
-        <div className="mt-3 rounded-lg border border-[#DCEAF3] bg-[#F5FAFE] px-3 py-1.5 text-xs text-[#243B53]">
-          Quyền yêu cầu:{' '}
-          {displayedMissing.map((code, index) => (
-            <span key={code}>
-              {index > 0 ? ', ' : ''}
-              <code className="font-bold text-[#2878B8]">{code}</code>
-            </span>
-          ))}
-        </div>
-      )}
       <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+        <Link to={backPath} replace className="rounded-xl border border-[#DCEAF3] px-5 py-2.5 text-sm font-bold text-[#243B53]">
+          Quay lại
+        </Link>
         <Link
+          replace
           to={homePath}
-          className="rounded-xl staff-primary px-5 py-2.5 text-sm font-bold text-white transition"
+          className="rounded-xl bg-[#2878B8] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#1f5f94]"
         >
           Về trang làm việc
         </Link>
@@ -78,11 +60,7 @@ export function NoAccessPage() {
   const handleRecheck = async () => {
     setRefreshing(true)
     try {
-      const updated = await refreshPermissionsSession()
-      const nextHome = resolveStaffDefaultHomePath(updated)
-      if (nextHome !== '/no-access') {
-        navigate(nextHome, { replace: true })
-      }
+      await refreshPermissionsSession()
     } finally {
       setRefreshing(false)
     }
@@ -171,8 +149,7 @@ export function StudentPortalRedirectPage() {
   const location = useLocation()
   const { session } = useStaffAuth()
   const homePath = session ? resolveStaffDefaultHomePath(session) : '/login'
-  const targetSubPath = `${location.pathname}${location.search}`
-  const clientTargetUrl = resolveClientPortalUrl(targetSubPath)
+  const clientTargetUrl = resolveClientPortalUrl('/login')
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-[#F5FAFE] px-4 py-12">
@@ -219,7 +196,7 @@ export function StudentPortalRedirectPage() {
 export function StaffRouteErrorPage() {
   const err = useRouteError()
   const message =
-    err instanceof Error ? err.message : 'Đã xảy ra sự cố không mong muốn khi tải trang quản trị.'
+    import.meta.env?.DEV && err instanceof Error ? err.message : 'Đã xảy ra sự cố không mong muốn khi tải trang quản trị.'
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-[#F5FAFE] px-4 py-12">
