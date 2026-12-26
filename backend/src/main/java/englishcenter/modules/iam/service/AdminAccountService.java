@@ -2,7 +2,6 @@ package englishcenter.modules.iam.service;
 
 import java.time.Clock;
 import java.util.Map;
-import java.util.Objects;
 import java.util.UUID;
 
 import englishcenter.common.exception.ApiException;
@@ -51,12 +50,6 @@ public class AdminAccountService {
     }
 
     @Transactional(readOnly = true)
-    private static void checkScope(String role, Profile profile) {
-        if ("ACCOUNTANT".equals(role) && !"ALL".equals(profile.scope())) {
-            throw new ApiException(BAD_REQUEST, "Kế toán cần phạm vi toàn trung tâm.");
-        }
-    }
-
     public Accounts list(AuthUserSession user, Filter filter, PageQuery page) {
         require(user, "accounts.view");
         return directory.list(filter, page);
@@ -68,17 +61,14 @@ public class AdminAccountService {
         var actor = authorizeWrite(caller, id, "accounts.create");
         if ("ADMIN".equals(input.role())) require(actor, "accounts.grant_admin");
         var role = admin.role(input.role());
-        var profile = new Profile(input.fullName(), value(input.phone(), ""), input.branchId(), input.departmentId(),
-                value(input.scopeType(), role.defaultScopeType()), value(input.jobTitle(), ""));
-        checkScope(input.role(), profile);
-        validate(profile, null);
+        var profile = new Profile(input.fullName(), value(input.phone(), ""));
         String email = identifierKey(input.email());
         if (accounts.identifierExists(identifierKey(input.username()), email)) {
             throw new ApiException(CONFLICT, "Tên đăng nhập hoặc email đã được sử dụng.");
         }
         String temporary = temporaryPassword();
         admin.create(actor.userId(), id, input.username(), email, encoder.encode(temporary), role.id(), profile);
-        admin.audit(actor.userId(), id, "CREATED", Map.of("role", input.role(), "scopeType", profile.scope()));
+        admin.audit(actor.userId(), id, "CREATED", Map.of("role", input.role(), "scopeType", role.defaultScopeType()));
         return new Created(directory.get(id), temporary);
     }
 
@@ -91,18 +81,13 @@ public class AdminAccountService {
         boolean changedRole = !role.equals(before.role());
         if (changedRole && "ADMIN".equals(role)) require(actor, "accounts.grant_admin");
         var next = changedRole ? admin.role(role) : null;
-        String scope = value(input.scopeType(), next == null ? before.scopeType() : next.defaultScopeType());
-        if (actor.userId().equals(id) && (changedRole || !"ALL".equals(scope))) {
-            throw new ApiException(CONFLICT, "Không thể tự thay đổi vai trò hoặc phạm vi quản trị.");
+        String scope = next == null ? before.scopeType() : next.defaultScopeType();
+        if (actor.userId().equals(id) && changedRole) {
+            throw new ApiException(CONFLICT, "Không thể tự thay đổi vai trò quản trị.");
         }
-        var profile = new Profile(value(input.fullName(), before.fullName()), value(input.phone(), before.phone()),
-                input.branchId() == null ? before.branchId() : input.branchId().id(),
-                input.departmentId() == null ? before.departmentId() : input.departmentId().id(),
-                scope, value(input.jobTitle(), before.jobTitle()));
-        checkScope(role, profile);
-        validate(profile, before);
+        var profile = new Profile(value(input.fullName(), before.fullName()), value(input.phone(), before.phone()));
         admin.update(actor.userId(), id, next == null ? null : next.id(), profile);
-        if (changedRole || !scope.equals(before.scopeType()) || !Objects.equals(profile.branchId(), before.branchId())) {
+        if (changedRole) {
             sessions.revokeOthers(id, caller.sessionId());
         }
         admin.audit(actor.userId(), id, "UPDATED", Map.of("previousRole", before.role(), "role", role,
@@ -165,20 +150,6 @@ public class AdminAccountService {
         var user = directory.get(id);
         if (!"STAFF".equals(user.accountType())) throw new ApiException(NOT_FOUND, "Không tìm thấy tài khoản nhân sự.");
         return user;
-    }
-
-    private void validate(Profile profile, ManagedUserAccountDto before) {
-        if ("BRANCH".equals(profile.scope()) && profile.branchId() == null) {
-            throw new ApiException(BAD_REQUEST, "Vui lòng chọn cơ sở cho phạm vi theo cơ sở.");
-        }
-        if (profile.branchId() != null && (before == null || !profile.branchId().equals(before.branchId()))
-                && !admin.activeBranch(profile.branchId())) {
-            throw new ApiException(BAD_REQUEST, "Cơ sở không tồn tại hoặc đã ngừng hoạt động.");
-        }
-        if (profile.departmentId() != null && (before == null || !profile.departmentId().equals(before.departmentId()))
-                && !admin.activeDepartment(profile.departmentId())) {
-            throw new ApiException(BAD_REQUEST, "Phòng ban không tồn tại hoặc đã ngừng hoạt động.");
-        }
     }
 
     private static void checkVersion(ManagedUserAccountDto before, Integer version) {

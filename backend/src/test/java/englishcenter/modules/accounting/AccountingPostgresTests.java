@@ -59,10 +59,7 @@ class AccountingPostgresTests {
                 VALUES (?,?,?,?,'STAFF','STAFF',?)
                 """, id, "test_" + role, id + "@example.org", role, encoder.encode(password));
         db.update("INSERT INTO user_role_assignments(user_id,role_id) SELECT ?,id FROM roles WHERE code=?", id, role);
-        db.update("""
-                INSERT INTO employee_profiles(id,user_id,employee_code,scope_type,branch_id)
-                SELECT ?,?,?,default_scope_type,? FROM roles WHERE code=?
-                """, id, id, id.toString(), branch, role);
+        db.update("INSERT INTO employee_profiles(id,user_id,employee_code) VALUES (?,?,?)", id, id, id.toString());
         return id;
     }
 
@@ -556,9 +553,9 @@ class AccountingPostgresTests {
         mvc.perform(get(payroll)).andExpect(status().isUnauthorized());
         send(get(ROOT + "overview?month=2026-13"), null).andExpect(status().isBadRequest());
         send(post(ROOT + "expenses"), Map.of("amountVnd",-1)).andExpect(status().isBadRequest());
-        db.update("UPDATE employee_profiles SET scope_type='OWN' WHERE user_id IN (SELECT id FROM user_accounts WHERE username='test_ACCOUNTANT')");
+        db.update("UPDATE roles SET default_scope_type='OWN' WHERE code='ACCOUNTANT'");
         send(get(payroll), null).andExpect(status().isForbidden());
-        db.update("UPDATE employee_profiles SET scope_type='ALL' WHERE user_id IN (SELECT id FROM user_accounts WHERE username='test_ACCOUNTANT')");
+        db.update("UPDATE roles SET default_scope_type='ALL' WHERE code='ACCOUNTANT'");
         db.update("DELETE FROM role_permissions WHERE permission_id=(SELECT id FROM permissions WHERE code='finance.payroll.view')");
         send(get(payroll), null).andExpect(status().isForbidden());
         employee("ADMIN");

@@ -8,12 +8,9 @@ ALTER TABLE student_profiles ADD phone VARCHAR;
 ALTER TABLE student_profiles ADD email VARCHAR;
 ALTER TABLE student_profiles ADD created_by_user_id UUID;
 ALTER TABLE employee_profiles ADD employee_code VARCHAR;
-ALTER TABLE employee_profiles ADD department_id UUID;
-ALTER TABLE employee_profiles ADD job_title VARCHAR;
 ALTER TABLE employee_profiles ADD version INTEGER DEFAULT 1;
 ALTER TABLE auth_sessions ADD user_agent VARCHAR;
 CREATE TABLE branches (id UUID, name VARCHAR);
-CREATE TABLE departments (id UUID, name VARCHAR);
 CREATE TABLE account_audit_logs (actor_user_id UUID, target_user_id UUID, action VARCHAR);
 CREATE TABLE password_reset_tokens (user_id UUID, token_hash VARCHAR UNIQUE, expires_at TIMESTAMP WITH TIME ZONE,
     used_at TIMESTAMP WITH TIME ZONE);

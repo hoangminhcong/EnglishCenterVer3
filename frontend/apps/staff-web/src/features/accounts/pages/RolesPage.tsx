@@ -106,7 +106,7 @@ export function RolesPage() {
               <h2 className="text-lg font-extrabold text-[#243B53]">{activeRoleItem.label}</h2>
             </div>
             <p className="mt-1.5 text-xs text-[#64748B]">
-              Phạm vi dữ liệu mặc định:{' '}
+              Phạm vi dữ liệu cố định:{' '}
               <strong className="text-[#243B53]">
                 {ACCESS_SCOPE_LABELS[activeRoleItem.defaultScopeType]}
               </strong>{' '}

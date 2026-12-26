@@ -262,7 +262,7 @@ export function StaffHeader({
                 <div className="border-b border-[#EEF4F8] px-3 py-2.5">
                   <p className="truncate text-sm font-extrabold text-[#243B53]">{user.fullName}</p>
                   <p className="truncate text-xs text-[#64748B]">
-                    {user.employeeCode || user.branchName}
+                    {user.employeeCode}
                   </p>
                   <p className="mt-0.5 truncate text-[11px] text-[#2878B8]">{user.email}</p>
                 </div>

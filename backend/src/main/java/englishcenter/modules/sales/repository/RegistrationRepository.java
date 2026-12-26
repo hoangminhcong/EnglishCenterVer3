@@ -14,6 +14,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
+// Truy vấn JDBC trực tiếp bảng enrollments và các bảng liên quan phục vụ nghiệp vụ ghi danh của Sale.
 @Repository
 public class RegistrationRepository {
     private static final String SELECT = """
@@ -52,6 +53,7 @@ public class RegistrationRepository {
         this.clock = clock;
     }
 
+    // #102 Truy vấn danh sách ghi danh ENROLLED của Sale theo tháng/năm và phân trang.
     public RegistrationList list(UUID owner, Integer month, Integer year, PageQuery page) {
         var args = new HashMap<String, Object>();
         String where = " WHERE e.owner_sale_user_id=:owner AND e.registration_status='ENROLLED' AND e.lead_id IS NOT NULL";
@@ -73,12 +75,14 @@ public class RegistrationRepository {
         return new RegistrationList(items, total, PaginationMeta.from(new PageImpl<>(items, request, total)));
     }
 
+    // #103 Tìm 1 hồ sơ ghi danh của Sale; lock=true để khóa dòng enrollments (FOR UPDATE OF e) trong transaction.
     public Optional<Registration> find(UUID owner, UUID id, boolean lock) {
         return jdbc.sql(SELECT + " WHERE e.owner_sale_user_id=:owner AND e.id=:id" + (lock ? " FOR UPDATE OF e" : ""))
                 .param("today", LocalDate.now(clock)).param("owner", owner).param("id", id)
                 .query(Registration.class).optional();
     }
 
+    // Kiểm tra học viên đã có điểm thi chính thức hoặc điểm chấm/tự nhập bài tập trong ghi danh này chưa.
     public boolean hasGrades(UUID id) {
         return jdbc.sql("""
                 SELECT EXISTS (SELECT 1 FROM official_exam_grades WHERE enrollment_id=:id)
@@ -89,6 +93,8 @@ public class RegistrationRepository {
                 """).param("id", id).query(Boolean.class).single();
     }
 
+    // #105/#106 Thêm mới hoặc cập nhật bản ghi enrollments.
+    // Khi sửa, chỉ cho phép đổi lớp nếu lớp cũ chưa đến ngày khai giảng; giữ nguyên giá gốc nếu priceLocked=true.
     public boolean save(UUID owner, UUID id, Preview view, UUID branchId, UUID studentId, LocalDate today, String method, boolean create) {
         String sql = create ? """
                 INSERT INTO enrollments(id, enrollment_code, lead_id, student_id, class_id, course_id, branch_id,
@@ -117,6 +123,7 @@ public class RegistrationRepository {
                 .param("method", method).param("offer", view.offerVersion()).param("today", today).update() == 1;
     }
 
+    // #107 Đánh dấu hủy ghi danh (ENROLLED -> CANCELLED), ghi thời điểm kết thúc và tăng version.
     public void cancel(UUID owner, UUID id) {
         jdbc.sql("""
                 UPDATE enrollments SET registration_status='CANCELLED', ended_at=now(), version=version+1

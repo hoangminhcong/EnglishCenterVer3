@@ -20,7 +20,6 @@ import {
   search,
   table,
   dialog,
-  formSelect,
   values,
   feedback,
   translated,
@@ -28,11 +27,16 @@ import {
 
 const scopeNames: Record<AccessScopeType, string> = {
   ALL: 'Toàn hệ thống',
-  BRANCH: 'Theo cơ sở',
   OWN: 'Dữ liệu cá nhân phụ trách',
-  TEAM: 'Theo nhóm',
 }
-const scopes = Object.entries(scopeNames)
+
+const fixedRoleScope: Record<StaffRole, AccessScopeType> = {
+  ADMIN: 'ALL',
+  SALES: 'OWN',
+  ACADEMIC: 'ALL',
+  TEACHER: 'OWN',
+  ACCOUNTANT: 'ALL',
+}
 
 export function AccountsPage() {
   const { can, user } = useStaffAuth()
@@ -46,7 +50,6 @@ export function AccountsPage() {
   const [mode, setMode] = useState<'create' | 'edit' | 'reset' | 'status' | 'view' | ''>('')
   const [issued, setIssued] = useState<{ username: string; password: string }>()
   const [keyword, setKeyword] = useState('')
-  const [branch, setBranch] = useState('')
   const [selectedRole, setSelectedRole] = useState('')
   const student = tab === 'student'
   const cache = useQueryClient()
@@ -58,7 +61,7 @@ export function AccountsPage() {
     accountType: student ? 'STUDENT' as const : 'STAFF' as const,
     role: student || !role ? undefined : role as StaffRole,
     status: status ? status as ManagedStatus : undefined,
-    branchId: branch || undefined, q: keyword, page, pageSize: 25,
+    q: keyword, page, pageSize: 25,
   }
   const list = useQuery({
     queryKey: ['staff', 'accounts', filters],
@@ -78,8 +81,10 @@ export function AccountsPage() {
   const outdated = latest && item && latest.version !== item.version && (mode === 'edit' || mode === 'status')
   const roles = staffRoles.filter(([code]) =>
     self ? code === item?.role : code !== 'ADMIN' || can('accounts.grant_admin') || item?.role === 'ADMIN')
-  const defaultScope = selectedRole === item?.role ? item.scopeType
-    : matrix.data?.roles.find(r => r.role === selectedRole)?.defaultScopeType
+  const resolvedScope: AccessScopeType | undefined = selectedRole
+    ? (matrix.data?.roles.find(r => r.role === selectedRole)?.defaultScopeType
+      ?? fixedRoleScope[selectedRole as StaffRole])
+    : undefined
   const profileMode = mode === 'create' || mode === 'edit'
   const close = () => {
     setMode('')
@@ -106,9 +111,9 @@ export function AccountsPage() {
         setIssued({ username: item.username, password: result.temporaryPassword })
       } else if (profileMode) {
         const profile = {
-          fullName: fields.fullName!, phone: fields.phone, jobTitle: fields.jobTitle,
-          role: fields.role as StaffRole, scopeType: fields.scopeType as AccessScopeType,
-          branchId: fields.branchId || null, departmentId: fields.departmentId || null,
+          fullName: fields.fullName!,
+          phone: fields.phone,
+          role: fields.role as StaffRole,
         }
         if (mode === 'edit' && item) {
           await accountsApi.updateStaffProfile(item.id, { ...profile, version: item.version })
@@ -127,14 +132,6 @@ export function AccountsPage() {
       }
     },
   })
-  const branches = (list.data?.branches ?? []).map(b => [b.id, b.name] as const)
-  const departments = (list.data?.departments ?? []).map(d => [d.id, d.name] as const)
-  if (item?.branchId && !branches.some(([id]) => id === item.branchId)) {
-    branches.push([item.branchId, item.branchName || 'Cơ sở đã ngừng hoạt động'])
-  }
-  if (item?.departmentId && !departments.some(([id]) => id === item.departmentId)) {
-    departments.push([item.departmentId, 'Phòng ban đã ngừng hoạt động'])
-  }
 
   return (
     <section className="wf account-admin">
@@ -178,7 +175,6 @@ export function AccountsPage() {
           setParams(v === 'student' ? { tab: v } : {})
           setQ('')
           setKeyword('')
-          setBranch('')
           setRole('')
           setStatus('')
           setPage(1)
@@ -198,7 +194,6 @@ export function AccountsPage() {
               placeholder: student ? 'Nhập tên, mã học viên hoặc email' : 'Nhập họ tên, email hoặc SĐT',
             },
           )}
-          {select('Cơ sở', branch, reset(setBranch), branches, 'Tất cả cơ sở')}
           {select('Trạng thái', status, reset(setStatus), accountStates, 'Tất cả trạng thái')}
           {!student && select('Vai trò', role, reset(setRole), staffRoles, 'Tất cả vai trò')}
         </div>
@@ -216,7 +211,6 @@ export function AccountsPage() {
                 'Họ tên / Email',
                 'Điện thoại',
                 'Vai trò',
-                'Cơ sở',
                 'Phạm vi',
                 'Trạng thái',
                 'Thao tác',
@@ -253,7 +247,6 @@ export function AccountsPage() {
                   : [
                       text(r, 'phone'),
                       <RoleBadge key="role" role={r.role} />,
-                      r.branchName || '—',
                       r.scopeType === 'ALL'
                         ? <span key="scope" className="font-semibold text-indigo-700">{scopeNames.ALL}</span>
                         : r.scopeType === 'CLIENT' ? 'Học viên' : scopeNames[r.scopeType],
@@ -367,10 +360,7 @@ export function AccountsPage() {
                         <OceanInput label="Số điện thoại" name="phone" type="tel" defaultValue={item?.phone} maxLength={32} />
                         <OceanInput label="Tên đăng nhập" name="username" defaultValue={item?.username} readOnly={!!item} minLength={3} maxLength={80} autoComplete="off" required />
                         <OceanInput label="Email" name="email" type="email" defaultValue={item?.email} readOnly={!!item} maxLength={160} required />
-                        {formSelect('Cơ sở công tác', 'branchId', branches, item?.branchId ?? '', false)}
-                        {formSelect('Phòng ban', 'departmentId', departments, item?.departmentId ?? '', false)}
-                        <OceanInput label="Chức danh" name="jobTitle" defaultValue={item?.jobTitle ?? ''} maxLength={120} />
-                        {!item && <p className="self-center text-sm text-slate-600">Hệ thống sẽ cấp mật khẩu tạm sau khi tạo tài khoản.</p>}
+                        {!item && <p className="self-center text-sm text-slate-600 sm:col-span-2">Hệ thống sẽ cấp mật khẩu tạm sau khi tạo tài khoản.</p>}
                       </div>
                     </section>
                     <section aria-labelledby="account-authorization-heading">
@@ -389,13 +379,12 @@ export function AccountsPage() {
                           onChange={setSelectedRole}
                           className="sm:grid-cols-3 lg:grid-cols-5"
                         />
-                        <AccountOptionCards
-                          label="Phạm vi dữ liệu"
-                          name="scopeType"
-                          key={selectedRole + (defaultScope ?? '')}
-                          options={self || selectedRole === 'ACCOUNTANT' ? scopes.filter(([type]) => type === 'ALL') : scopes}
-                          defaultValue={defaultScope ?? ''}
-                        />
+                        <div className="rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-3 text-sm text-slate-700">
+                          <span className="font-semibold text-slate-800">Phạm vi dữ liệu cố định: </span>
+                          <span className="font-semibold text-sky-700">
+                            {resolvedScope ? scopeNames[resolvedScope] : 'Tự động áp dụng theo vai trò đã chọn'}
+                          </span>
+                        </div>
                       </div>
                     </section>
                   </div>

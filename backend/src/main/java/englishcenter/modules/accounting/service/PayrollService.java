@@ -66,7 +66,7 @@ public class PayrollService {
                     .toList();
             boolean academic = "ACADEMIC".equals(person.role());
             boolean sale = "SALES".equals(person.role());
-            var line = new Line(person.id(), person.employeeCode(), person.name(), person.branchId(), person.branch(),
+            var line = new Line(person.id(), person.employeeCode(), person.name(),
                     person.role(), 0, academic ? person.classes() : 0, 0, sale ? person.revenue() : 0,
                     BigDecimal.ZERO, academic || sale ? List.of() : teaching, 0, false);
             if (prior == null) current.add(defaults(line, rates));
@@ -96,7 +96,7 @@ public class PayrollService {
                 .setScale(0, RoundingMode.HALF_UP).longValueExact();
         long total = base + commission + line.classes() * perClass;
         for (var course : teaching) total = Math.addExact(total, Math.multiplyExact(course.sessions(), course.rate()));
-        return new Line(line.employeeId(), line.employeeCode(), line.name(), line.branchId(), line.branch(),
+        return new Line(line.employeeId(), line.employeeCode(), line.name(),
                 line.role(), base, line.classes(), perClass, line.revenue(), percent, teaching, total, paid);
     }
 

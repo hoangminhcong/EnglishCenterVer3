@@ -13,7 +13,7 @@ import static org.springframework.http.HttpStatus.*;
 @Repository
 public class AdminAccountRepository {
     public record Role(UUID id, String defaultScopeType) {}
-    public record Profile(String fullName, String phone, UUID branchId, UUID departmentId, String scope, String jobTitle) {}
+    public record Profile(String fullName, String phone) {}
 
     private final JdbcClient jdbc;
     private final ObjectMapper json;
@@ -35,16 +35,6 @@ public class AdminAccountRepository {
                 .orElseThrow(() -> new ApiException(BAD_REQUEST, "Vai trò nhân sự không hợp lệ."));
     }
 
-    public boolean activeBranch(UUID id) {
-        return jdbc.sql("SELECT EXISTS (SELECT 1 FROM branches WHERE id = ? AND is_active)")
-                .param(id).query(Boolean.class).single();
-    }
-
-    public boolean activeDepartment(UUID id) {
-        return jdbc.sql("SELECT EXISTS (SELECT 1 FROM departments WHERE id = ? AND is_active)")
-                .param(id).query(Boolean.class).single();
-    }
-
     public void create(UUID actor, UUID id, String username, String email, String hash, UUID roleId, Profile profile) {
         jdbc.sql("""
                 INSERT INTO user_accounts(id, username, email, password_hash, full_name, phone, account_type,
@@ -52,10 +42,9 @@ public class AdminAccountRepository {
                 VALUES (?, ?, ?, ?, ?, ?, 'STAFF', 'STAFF', TRUE)
                 """).params(id, username, email, hash, profile.fullName(), profile.phone()).update();
         jdbc.sql("""
-                INSERT INTO employee_profiles(id, user_id, employee_code, branch_id, department_id, scope_type, job_title)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
-                """).params(UUID.randomUUID(), id, "NV-" + id, profile.branchId(), profile.departmentId(),
-                        profile.scope(), profile.jobTitle()).update();
+                INSERT INTO employee_profiles(id, user_id, employee_code)
+                VALUES (?, ?, ?)
+                """).params(UUID.randomUUID(), id, "NV-" + id).update();
         jdbc.sql("INSERT INTO user_role_assignments(user_id, role_id, assigned_by_user_id) VALUES (?, ?, ?)")
                 .params(id, roleId, actor).update();
     }
@@ -64,9 +53,8 @@ public class AdminAccountRepository {
         jdbc.sql("UPDATE user_accounts SET full_name = ?, phone = ?, version = version + 1 WHERE id = ?")
                 .params(profile.fullName(), profile.phone(), id).update();
         int rows = jdbc.sql("""
-                UPDATE employee_profiles SET branch_id = ?, department_id = ?, scope_type = ?, job_title = ?,
-                       version = version + 1 WHERE user_id = ?
-                """).params(profile.branchId(), profile.departmentId(), profile.scope(), profile.jobTitle(), id).update();
+                UPDATE employee_profiles SET version = version + 1 WHERE user_id = ?
+                """).param(id).update();
         if (rows != 1) throw new ApiException(CONFLICT, "Thiếu hồ sơ nhân sự.");
         if (newRoleId != null) {
             int assigned = jdbc.sql("""

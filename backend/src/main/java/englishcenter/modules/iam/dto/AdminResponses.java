@@ -12,10 +12,8 @@ public final class AdminResponses {
     public record FixedRole(String role, String label, String shortBadge, String defaultScopeType,
             String defaultLandingRoute, String description, List<String> permissions, long accountCount) {}
     public record Matrix(List<FixedRole> roles, List<Permission> permissions) {}
-    public record Option(UUID id, String name) {}
     public record Counts(long staff, long student, long teachers, long activeTeachers, long activeStaff) {}
-    public record Accounts(List<ManagedUserAccountDto> items, PaginationMeta pagination, Counts counts,
-                           List<Option> branches, List<Option> departments) {}
+    public record Accounts(List<ManagedUserAccountDto> items, PaginationMeta pagination, Counts counts) {}
 
     public record Created(ManagedUserAccountDto account, String temporaryPassword) {
         @Override public String toString() { return "Created[redacted]"; }

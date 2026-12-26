@@ -58,7 +58,7 @@ class RefreshSessionTests {
                 """, userId, staff ? "STAFF" : "STUDENT", portal);
         jdbc.update("INSERT INTO user_role_assignments SELECT ?, id FROM roles WHERE portal_type = ?", userId, portal);
         if (staff) {
-            jdbc.update("INSERT INTO employee_profiles VALUES (RANDOM_UUID(), ?, RANDOM_UUID(), 'BRANCH')", userId);
+            jdbc.update("INSERT INTO employee_profiles VALUES (RANDOM_UUID(), ?)", userId);
         } else {
             jdbc.update("INSERT INTO student_profiles VALUES (RANDOM_UUID(), ?, NULL)", userId);
         }
@@ -113,7 +113,7 @@ class RefreshSessionTests {
         jdbc.update("UPDATE auth_sessions SET expires_at = DATEADD('SECOND', 60, CURRENT_TIMESTAMP) WHERE id=?", id);
         var result = mvc.perform(refresh("STAFF", token)).andExpect(status().isOk())
                 .andExpect(cookie().exists("ec_refresh_staff"))
-                .andExpect(jsonPath("$.user.scopeType").value("BRANCH"))
+                .andExpect(jsonPath("$.user.scopeType").value("OWN"))
                 .andExpect(jsonPath("$.user.permissions[0]").value("grades.view"))
                 .andExpect(jsonPath("$.user.employeeId").isString()).andReturn().getResponse();
         assertThat(mapper.readTree(result.getContentAsByteArray()).get("expiresInSeconds").asInt()).isBetween(1, 60);

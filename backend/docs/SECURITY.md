@@ -18,7 +18,7 @@ Mật khẩu mới dùng BCrypt. Với mật khẩu Unicode dài hơn 72 byte, b
 
 - Trang `/accounts` quản lý nhân sự và giám sát học viên. Chỉ tài khoản nhân sự mới có thể được tạo, sửa hồ sơ hoặc cấp lại mật khẩu qua trang này. Quản trị viên dùng hồ sơ cá nhân để đổi mật khẩu của mình và không thể tự khóa hoặc tự hạ quyền.
 - Mật khẩu tạm chỉ xuất hiện trong phản hồi tạo hoặc cấp lại. Giao diện giữ mật khẩu trong hộp thoại đến khi đóng. Người nhận phải đổi mật khẩu trước khi nhận phiên đăng nhập. Nếu mất mật khẩu tạm, quản trị viên cần cấp lại.
-- Khóa hoặc cấp lại mật khẩu sẽ thu hồi mọi phiên và vô hiệu liên kết khôi phục cũ. Mở khóa chỉ áp dụng cho trạng thái LOCKED. Thay đổi vai trò, phạm vi hoặc cơ sở sẽ thu hồi các phiên khác để tải lại quyền.
+- Khóa hoặc cấp lại mật khẩu sẽ thu hồi mọi phiên và vô hiệu liên kết khôi phục cũ. Mở khóa chỉ áp dụng cho trạng thái LOCKED. Thay đổi vai trò sẽ thu hồi các phiên khác để tải lại quyền. Phạm vi dữ liệu được cố định theo vai trò (`ADMIN`/`ACADEMIC`/`ACCOUNTANT`: `ALL`, `SALES`/`TEACHER`: `OWN`).
 - Các thao tác ghi dùng transaction và ghi `account_audit_logs`. Form chỉnh sửa và khóa/mở khóa gửi `user_accounts.version`. Khi gặp 409 do dữ liệu thay đổi, tải lại tài khoản và kiểm tra lại trước khi xác nhận. Hồ sơ cá nhân Phase 01 có phiên bản riêng ở `employee_profiles.version`.
 
 ## Phiên và cookie

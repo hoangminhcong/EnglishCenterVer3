@@ -48,7 +48,7 @@ class CourseTests {
                 VALUES (?, 'manager', 'manager@example.org', 'An Nguyen', '', 'STAFF','STAFF', ?)
                 """, admin, encoder.encode(password));
         db.update("INSERT INTO user_role_assignments(user_id,role_id) SELECT ?, id FROM roles WHERE code = 'ADMIN'", admin);
-        db.update("INSERT INTO employee_profiles(id,user_id,employee_code,scope_type) VALUES(RANDOM_UUID(),?,'NV01','ALL')", admin);
+        db.update("INSERT INTO employee_profiles(id,user_id,employee_code) VALUES(RANDOM_UUID(),?,'NV01')", admin);
         token = bearer(auth("login", Map.of("identifier", "manager", "password", password)));
     }
 
@@ -194,9 +194,9 @@ class CourseTests {
         mvc.perform(get(COURSES)).andExpect(status().isUnauthorized());
         db.update("DELETE FROM role_permissions WHERE permission_id IN (SELECT id FROM permissions WHERE code = 'courses.create')");
         request(post(COURSES), course("one")).andExpect(status().isForbidden());
-        db.update("UPDATE employee_profiles SET scope_type='BRANCH' WHERE user_id=?", admin);
+        db.update("UPDATE roles SET default_scope_type='OWN' WHERE code='ADMIN'");
         request(get(COURSES), null).andExpect(status().isForbidden());
-        db.update("UPDATE employee_profiles SET scope_type='ALL' WHERE user_id=?", admin);
+        db.update("UPDATE roles SET default_scope_type='ALL' WHERE code='ADMIN'");
         db.update("UPDATE user_role_assignments SET role_id=(SELECT id FROM roles WHERE code='ACADEMIC') WHERE user_id=?", admin);
         token = bearer(auth("login", Map.of("identifier", "manager", "password", password)));
         request(get(COURSES).param("context", "CLASS_CREATE"), null).andExpect(status().isOk());

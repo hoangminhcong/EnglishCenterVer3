@@ -73,8 +73,8 @@ public class AuthSessionRepository {
         var roles = jdbc.sql("""
                 SELECT u.id, u.username, u.email, u.full_name, u.phone, u.account_type, u.must_change_password,
                        r.id AS role_id, r.code, r.default_landing_route, s.id AS student_id, e.id AS employee_id,
-                       COALESCE(e.scope_type, r.default_scope_type) AS scope_type,
-                       COALESCE(e.branch_id, s.branch_id) AS branch_id
+                       r.default_scope_type AS scope_type,
+                       s.branch_id AS branch_id
                 FROM user_accounts u
                 JOIN user_role_assignments a ON a.user_id = u.id
                 JOIN roles r ON r.id = a.role_id AND r.portal_type = u.portal_type

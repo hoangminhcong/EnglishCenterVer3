@@ -105,7 +105,7 @@ function EditForm({ data, month, close, save, line }: FormProps & { line: Line }
 function Slip({ line, month }: { line: Line; month: string }) {
   return <div className="finance-print">
     <h2>Phiếu lương tháng {dateLabel(month)}</h2>
-    <p>{line.name} · {line.employeeCode} · {roles[line.role]} · {line.branch}</p>
+    <p>{line.name} · {line.employeeCode} · {roles[line.role]}</p>
     <Fields rows={[
       [line.role === 'TEACHER' ? 'Phụ cấp' : 'Lương cứng', money(line.base)],
       ...line.teaching.map(t => [t.course + ' · ' + t.sessions + ' × ' + money(t.rate), money(t.sessions * t.rate)] as [string, string]),
@@ -164,12 +164,12 @@ export function PayrollPage({ month, picker, current }: PeriodProps) {
         {tabs((Object.keys(roles) as Line['role'][]).map(r => [r, roles[r] + ' (' + all.filter(l => l.role === r).length + ')']),
           role, setRole, 'Nhóm nhân sự')}
       </div>
-      {table(['Nhân sự', 'Cơ sở', role === 'TEACHER' ? 'Buổi dạy × đơn giá' : 'Lương cứng',
+      {table(['Nhân sự', role === 'TEACHER' ? 'Buổi dạy × đơn giá' : 'Lương cứng',
         role === 'SALES' ? 'Thực thu × hoa hồng' : 'Phụ cấp', 'Thực nhận', 'Trạng thái', 'Thao tác'],
         all.filter(l => l.role === role).map(l => {
           const missing = l.teaching.some(t => !t.rate)
           return { key: l.employeeId, cells: [
-            <div key="name"><strong>{l.name}</strong><br />{l.employeeCode}</div>, l.branch,
+            <div key="name"><strong>{l.name}</strong><br />{l.employeeCode}</div>,
             role === 'TEACHER' ? (l.teaching.length ? l.teaching.map(t =>
               <div key={t.courseId}>{t.course} · {t.sessions} × {t.rate ? money(t.rate) :
                 <strong className="text-amber-800">Chưa có giá</strong>}</div>) : 'Chưa có buổi dạy') : money(l.base),

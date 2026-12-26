@@ -14,28 +14,20 @@ export type ManagedAccount = {
   scopeType: AccessScopeType | 'CLIENT'
   employeeCode?: string | null
   studentCode?: string | null
-  branchId?: string | null
-  branchName?: string | null
-  departmentId?: string | null
-  jobTitle?: string | null
   status: ManagedStatus
   mustChangePassword: boolean
   lastLoginAt?: string | null
   version: number
 }
 
-type DirectoryOption = { id: string; name: string }
 type AccountsPage = {
   items: ManagedAccount[]
   pagination: { page: number; pageSize: number; total: number; totalPages: number }
   counts: { staff: number; student: number; teachers: number; activeTeachers: number; activeStaff: number }
-  branches: DirectoryOption[]
-  departments: DirectoryOption[]
 }
 type AccountFilter = {
   accountType?: AccountType
   role?: AccountRole
-  branchId?: string
   status?: ManagedStatus
   q?: string
   page?: number
@@ -45,10 +37,6 @@ type StaffFields = {
   fullName: string
   role: StaffRole
   phone?: string
-  branchId?: string | null
-  departmentId?: string | null
-  scopeType?: AccessScopeType
-  jobTitle?: string
 }
 type RoleMatrix = {
   roles: {

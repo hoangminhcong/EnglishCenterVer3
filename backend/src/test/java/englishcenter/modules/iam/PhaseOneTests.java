@@ -130,7 +130,7 @@ class PhaseOneTests {
                 password_hash,must_change_password) VALUES (?, ?, ?, 'An Nguyen', '', 'STAFF','STAFF', ?, TRUE)
                 """, id, name, email, encoder.encode(password));
         db.update("INSERT INTO user_role_assignments SELECT ?, id FROM roles WHERE code = 'TEACHER'", id);
-        db.update("INSERT INTO employee_profiles(id,user_id,employee_code,scope_type) VALUES(RANDOM_UUID(),?,'GV01','OWN')", id);
+        db.update("INSERT INTO employee_profiles(id,user_id,employee_code) VALUES(RANDOM_UUID(),?,'GV01')", id);
         send("login", Map.of("identifier", name, "password", password)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.user.mustChangePassword").value(true))
                 .andExpect(jsonPath("$.accessToken").isEmpty()).andExpect(header().doesNotExist("Set-Cookie"));

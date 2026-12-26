@@ -6,7 +6,7 @@ info:
     7 APIs quản trị tài khoản Nhân sự/Học viên và xem ma trận 5 Role cố định (#50–56 trong SYSTEM_API_OVERVIEW.md).
     Bảng DB chính: roles, permissions, role_permissions, user_accounts, user_role_assignments,
     employee_profiles, student_profiles, auth_sessions, account_audit_logs.
-    Role ACCOUNTANT yêu cầu scopeType ALL, trang mặc định /accounting/overview.
+    Phạm vi dữ liệu được cố định theo vai trò (ADMIN/ACADEMIC/ACCOUNTANT: ALL, SALES/TEACHER: OWN) và không cho chọn thủ công.
 servers:
   - url: /api/v1
 
@@ -66,10 +66,6 @@ paths:
           in: query
           schema:
             $ref: './common-schemas.yaml#/components/schemas/AccountRole'
-        - name: branchId
-          in: query
-          schema:
-            $ref: './common-schemas.yaml#/components/schemas/Uuid'
         - name: status
           in: query
           schema:
@@ -101,16 +97,6 @@ paths:
                       teachers: { type: integer }
                       activeStaff: { type: integer }
                       activeTeachers: { type: integer }
-                  branches:
-                    type: array
-                    description: Các cơ sở đang hoạt động.
-                    items:
-                      $ref: '#/components/schemas/DirectoryOption'
-                  departments:
-                    type: array
-                    description: Các phòng ban đang hoạt động.
-                    items:
-                      $ref: '#/components/schemas/DirectoryOption'
         '401':
           $ref: './common-schemas.yaml#/components/responses/Unauthorized'
         '403':
@@ -153,7 +139,7 @@ paths:
     patch:
       tags: [AdminAccounts]
       operationId: updateStaffAccount
-      summary: "#53 Cập nhật hồ sơ, vai trò và cơ sở của tài khoản nhân sự"
+      summary: "#53 Cập nhật hồ sơ và vai trò của tài khoản nhân sự"
       security:
         - bearerAuth: []
       x-permission: accounts.update
@@ -298,15 +284,6 @@ components:
       $ref: './common-schemas.yaml#/components/securitySchemes/bearerAuth'
 
   schemas:
-    DirectoryOption:
-      type: object
-      required: [id, name]
-      properties:
-        id:
-          $ref: './common-schemas.yaml#/components/schemas/Uuid'
-        name:
-          type: string
-
     PermissionCatalogItem:
       type: object
       required: [code, moduleGroup, label]
@@ -365,20 +342,10 @@ components:
           $ref: './common-schemas.yaml#/components/schemas/AccountRole'
         scopeType:
           $ref: './common-schemas.yaml#/components/schemas/AccessScopeType'
-        jobTitle:
-          type: [string, "null"]
         employeeCode:
           type: [string, "null"]
         studentCode:
           type: [string, "null"]
-        branchId:
-          type: [string, "null"]
-          format: uuid
-        branchName:
-          type: [string, "null"]
-        departmentId:
-          type: [string, "null"]
-          format: uuid
         status:
           $ref: './common-schemas.yaml#/components/schemas/AccountStatus'
         mustChangePassword:
@@ -389,12 +356,8 @@ components:
         version:
           $ref: './common-schemas.yaml#/components/schemas/OptimisticVersion'
 
-    StaffScope:
-      type: string
-      enum: [OWN, TEAM, BRANCH, ALL]
-      description: Phạm vi BRANCH yêu cầu cơ sở. Nếu bỏ trống khi tạo hoặc đổi vai trò, dùng mặc định của vai trò.
-
     CreateStaffAccountRequest:
+      description: Phạm vi dữ liệu được tự động gán cố định theo vai trò (ADMIN/ACADEMIC/ACCOUNTANT -> ALL, SALES/TEACHER -> OWN).
       type: object
       required: [fullName, username, email, role]
       properties:
@@ -415,20 +378,9 @@ components:
           maxLength: 32
         role:
           $ref: './common-schemas.yaml#/components/schemas/StaffRole'
-        branchId:
-          type: [string, "null"]
-          format: uuid
-        departmentId:
-          type: [string, "null"]
-          format: uuid
-        scopeType:
-          $ref: '#/components/schemas/StaffScope'
-        jobTitle:
-          type: string
-          maxLength: 120
 
     UpdateStaffAccountRequest:
-      description: Bỏ qua trường để giữ giá trị cũ. Gửi null cho branchId hoặc departmentId để gỡ liên kết.
+      description: Bỏ qua trường để giữ giá trị cũ. Khi đổi vai trò, phạm vi dữ liệu tự động cập nhật theo vai trò mới.
       type: object
       required: [version]
       properties:
@@ -441,16 +393,5 @@ components:
           maxLength: 32
         role:
           $ref: './common-schemas.yaml#/components/schemas/StaffRole'
-        branchId:
-          type: [string, "null"]
-          format: uuid
-        departmentId:
-          type: [string, "null"]
-          format: uuid
-        scopeType:
-          $ref: '#/components/schemas/StaffScope'
-        jobTitle:
-          type: string
-          maxLength: 120
         version:
           $ref: './common-schemas.yaml#/components/schemas/OptimisticVersion'

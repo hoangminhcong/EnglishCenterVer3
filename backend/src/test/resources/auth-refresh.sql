@@ -3,7 +3,7 @@ CREATE TABLE auth_sessions (id UUID PRIMARY KEY, user_id UUID, portal_type VARCH
     expires_at TIMESTAMP WITH TIME ZONE, revoked_at TIMESTAMP WITH TIME ZONE);
 CREATE TABLE user_accounts (id UUID PRIMARY KEY, username VARCHAR, email VARCHAR, full_name VARCHAR, phone VARCHAR,
     account_type VARCHAR, portal_type VARCHAR, status VARCHAR DEFAULT 'ACTIVE', must_change_password BOOLEAN DEFAULT FALSE);
-CREATE TABLE employee_profiles (id UUID, user_id UUID, branch_id UUID, scope_type VARCHAR);
+CREATE TABLE employee_profiles (id UUID, user_id UUID);
 CREATE TABLE student_profiles (id UUID, user_id UUID, branch_id UUID);
 CREATE TABLE roles (id UUID, code VARCHAR, portal_type VARCHAR, default_scope_type VARCHAR, default_landing_route VARCHAR);
 CREATE TABLE user_role_assignments (user_id UUID, role_id UUID);

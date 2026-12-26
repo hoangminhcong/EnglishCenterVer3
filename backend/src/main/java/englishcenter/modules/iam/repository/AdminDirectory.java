@@ -25,9 +25,9 @@ import static org.springframework.http.HttpStatus.*;
 public class AdminDirectory {
     private static final String COLUMNS = """
             SELECT u.id, u.username, u.email, u.full_name, u.phone, u.account_type, u.portal_type,
-                   r.code AS role_code, COALESCE(e.scope_type, r.default_scope_type) AS scope_type,
-                   e.employee_code, s.student_code, b.id AS branch_id, b.name AS branch_name,
-                   e.department_id, e.job_title, u.status, u.must_change_password, u.last_login_at, u.version
+                   r.code AS role_code, r.default_scope_type AS scope_type,
+                   e.employee_code, s.student_code,
+                   u.status, u.must_change_password, u.last_login_at, u.version
             """;
     private static final String FROM = """
             FROM user_accounts u
@@ -35,7 +35,6 @@ public class AdminDirectory {
             JOIN roles r ON r.id = a.role_id AND r.portal_type = u.portal_type
             LEFT JOIN employee_profiles e ON e.user_id = u.id AND u.account_type = 'STAFF'
             LEFT JOIN student_profiles s ON s.user_id = u.id AND u.account_type = 'STUDENT'
-            LEFT JOIN branches b ON b.id = COALESCE(e.branch_id, s.branch_id)
             """;
 
     private final JdbcClient jdbc;
@@ -77,10 +76,6 @@ public class AdminDirectory {
             sql.append(" AND r.code = :role");
             args.put("role", filter.role());
         }
-        if (filter.branchId() != null) {
-            sql.append(" AND b.id = :branch");
-            args.put("branch", filter.branchId());
-        }
         if (filter.status() != null) {
             sql.append(" AND u.status = :status");
             args.put("status", filter.status());
@@ -107,11 +102,7 @@ public class AdminDirectory {
                 FROM user_accounts u JOIN user_role_assignments a ON a.user_id = u.id
                 JOIN roles r ON r.id = a.role_id AND r.portal_type = u.portal_type
                 """).query(Counts.class).single();
-        var branches = jdbc.sql("SELECT id, name FROM branches WHERE is_active ORDER BY display_order, name")
-                .query(Option.class).list();
-        var departments = jdbc.sql("SELECT id, name FROM departments WHERE is_active ORDER BY name")
-                .query(Option.class).list();
-        return new Accounts(items, pagination, counts, branches, departments);
+        return new Accounts(items, pagination, counts);
     }
 
     public ManagedUserAccountDto get(UUID id) {
@@ -126,8 +117,7 @@ public class AdminDirectory {
         return new ManagedUserAccountDto(rs.getObject("id", UUID.class), rs.getString("username"),
                 rs.getString("email"), rs.getString("full_name"), rs.getString("phone"), rs.getString("account_type"),
                 rs.getString("portal_type"), rs.getString("role_code"), rs.getString("scope_type"),
-                rs.getString("employee_code"), rs.getString("student_code"), rs.getObject("branch_id", UUID.class),
-                rs.getString("branch_name"), rs.getObject("department_id", UUID.class), rs.getString("job_title"),
+                rs.getString("employee_code"), rs.getString("student_code"),
                 rs.getString("status"), rs.getBoolean("must_change_password"), last == null ? null : last.toInstant(),
                 rs.getInt("version"));
     }

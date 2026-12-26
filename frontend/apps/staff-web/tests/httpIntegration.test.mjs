@@ -231,14 +231,14 @@ test('admin uses the staff bearer, encoded filters and server-issued passwords o
   await accountsApi.listAccounts({ q: 'Hà & Minh+', page: 2, pageSize: 25, role: 'SALES' })
   const create = { username: 'staff', fullName: 'An Nguyen', email: 'a@example.org', role: 'SALES' }
   assert.equal((await accountsApi.createStaffUser(create)).temporaryPassword, 'one-time')
-  await accountsApi.updateStaffProfile('u2', { version: 1, departmentId: null })
+  await accountsApi.updateStaffProfile('u2', { version: 1, fullName: 'An' })
   await accountsApi.lock('u2', 2, 'reason')
   await accountsApi.unlock('u2', 3)
   await accountsApi.triggerPasswordReset('u2')
   await authService.logout()
   assert.deepEqual(calls, [
     ['GET', 'roles', undefined], ['GET', 'users', undefined], ['POST', 'users', create],
-    ['PATCH', 'users/u2', { version: 1, departmentId: null }],
+    ['PATCH', 'users/u2', { version: 1, fullName: 'An' }],
     ['POST', 'users/u2/lock', { version: 2, reason: 'reason' }],
     ['POST', 'users/u2/unlock', { version: 3 }],
     ['POST', 'users/u2/password-reset', undefined],

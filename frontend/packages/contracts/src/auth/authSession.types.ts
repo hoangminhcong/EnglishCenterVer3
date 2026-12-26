@@ -28,7 +28,7 @@ export type EmployeeProfileType = (typeof EMPLOYEE_PROFILE_TYPES)[number]
 export const EMPLOYEE_WORK_STATUSES = ['ACTIVE', 'INACTIVE'] as const
 export type EmployeeWorkStatus = (typeof EMPLOYEE_WORK_STATUSES)[number]
 
-export const ACCESS_SCOPE_TYPES = ['OWN', 'TEAM', 'BRANCH', 'ALL'] as const
+export const ACCESS_SCOPE_TYPES = ['OWN', 'ALL'] as const
 export type AccessScopeType = (typeof ACCESS_SCOPE_TYPES)[number]
 
 /** Phase 01 wire format shared by login, registration and token renewal. */
@@ -92,11 +92,6 @@ export interface StaffEmployeeProfileDto {
   phone: string
   email: string
   profileType: EmployeeProfileType
-  branchId: string
-  branchName: string
-  departmentId: string
-  departmentName: string
-  jobTitle?: string
   status: EmployeeWorkStatus
   /** Mở rộng chuyên môn khi profileType === 'TEACHER' */
   verifiedToeicScore?: number
@@ -166,11 +161,6 @@ export interface AuthenticatedStaffSessionDto {
     profileType: EmployeeProfileType
     phone: string
     email: string
-    branchId: string
-    branchName: string
-    departmentId: string
-    departmentName: string
-    jobTitle?: string
     status: EmployeeWorkStatus
   }
   permissions: readonly PermissionCode[]
@@ -258,11 +248,6 @@ export interface StaffProfileDto {
   phone: string
   role: StaffRole
   scopeType: AccessScopeType
-  branchId: string | null
-  branchName: string | null
-  departmentId: string | null
-  departmentName: string | null
-  jobTitle: string
   permissions: readonly string[]
   version: number
   createdAt: IsoDateTimeString
@@ -289,9 +274,6 @@ export interface CreateStaffUserRequestDto {
     employeeCode: string
     phone: string
     email: string
-    branchId: string
-    departmentId: string
-    jobTitle?: string
     verifiedToeicScore?: number
     specializations?: readonly string[]
   }
@@ -306,8 +288,6 @@ export interface CreateStaffUserRequestDto {
   }
   authorization: {
     role: StaffRole
-    scopeType: AccessScopeType
-    scopeIds?: readonly string[]
     reason?: string
   }
 }
@@ -320,9 +300,6 @@ export interface UpdateStaffUserRequestDto {
     employeeCode: string
     phone: string
     email: string
-    branchId: string
-    departmentId: string
-    jobTitle?: string
     status: EmployeeWorkStatus
     verifiedToeicScore?: number
     specializations?: readonly string[]

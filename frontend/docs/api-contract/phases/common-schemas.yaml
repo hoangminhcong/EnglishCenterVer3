@@ -92,7 +92,7 @@ components:
       enum: [STUDENT, ADMIN, SALES, ACADEMIC, TEACHER, ACCOUNTANT]
     AccessScopeType:
       type: string
-      enum: [CLIENT, OWN, TEAM, BRANCH, ALL]
+      enum: [CLIENT, OWN, ALL]
     AccountStatus:
       type: string
       enum: [ACTIVE, LOCKED, DEACTIVATED]

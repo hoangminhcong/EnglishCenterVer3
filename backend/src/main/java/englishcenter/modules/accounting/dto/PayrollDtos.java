@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import englishcenter.modules.accounting.dto.AccountingDtos.Option;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
@@ -20,7 +21,8 @@ public final class PayrollDtos {
             @NotNull @DecimalMin("0") @DecimalMax("100") @Digits(integer=3, fraction=2) BigDecimal percent) {}
 
     public record Teaching(UUID courseId, String course, int sessions, long rate) {}
-    public record Line(UUID employeeId, String employeeCode, String name, UUID branchId, String branch, String role,
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Line(UUID employeeId, String employeeCode, String name, String role,
             long base, int classes, long perClass, long revenue, BigDecimal percent, List<Teaching> teaching,
             long total, boolean paid) {}
     public record Payroll(int version, int settingsVersion, boolean locked, List<Option> courses,

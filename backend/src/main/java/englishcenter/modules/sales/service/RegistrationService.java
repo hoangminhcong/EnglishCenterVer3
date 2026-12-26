@@ -31,6 +31,7 @@ import tools.jackson.databind.ObjectMapper;
 
 import static org.springframework.http.HttpStatus.*;
 
+// Xử lý nghiệp vụ ghi danh khóa lẻ/combo của Sale: chọn ưu đãi, xem trước, chốt giá, cập nhật và hủy.
 @Service
 @Transactional(readOnly = true)
 public class RegistrationService {
@@ -60,6 +61,7 @@ public class RegistrationService {
         this.clock = clock;
     }
 
+    // #101 Lấy danh sách khóa lẻ/combo đang mở bán; nếu truyền leadId thì kiểm tra điều kiện ghi danh và trả các ưu đãi phù hợp.
     public Options options(AuthUserSession user, Kind kind, UUID courseId, UUID comboId,
                            UUID leadId, UUID registrationId) {
         SalesAccess.require(user, "sales.courses.view", "sales.registrations.create");
@@ -84,11 +86,13 @@ public class RegistrationService {
         return Options.of(products, offer, eligible);
     }
 
+    // Dựng đối tượng Customer chuẩn hóa email chữ thường để truyền sang bộ tính giá ưu đãi.
     private static Customer customer(Lead lead, UUID studentId) {
         return new Customer(lead.leadId(), studentId, lead.email()==null ? "" :
                 lead.email().strip().toLowerCase(java.util.Locale.ROOT));
     }
 
+    // Xác thực kind khớp với courseId (SINGLE) hoặc comboId (COMBO) và trả về ID sản phẩm tương ứng.
     private static UUID productId(Kind kind, UUID courseId, UUID comboId) {
         if (kind == Kind.SINGLE && comboId != null || kind == Kind.COMBO && courseId != null) {
             throw new ApiException(BAD_REQUEST, "Mã khóa học hoặc combo không khớp hình thức đăng ký.");
@@ -96,16 +100,19 @@ public class RegistrationService {
         return kind == Kind.COMBO ? comboId : courseId;
     }
 
+    // #102 Danh sách ghi danh đang hiệu lực của Sale theo tháng/năm và phân trang.
     public RegistrationList list(AuthUserSession user, Integer month, Integer year, PageQuery page) {
         SalesAccess.require(user, "sales.registrations.view");
         return registrations.list(user.userId(), month, year, page);
     }
 
+    // #103 Xem chi tiết 1 hồ sơ ghi danh đang hiệu lực (ENROLLED).
     public Registration detail(AuthUserSession user, UUID id) {
         SalesAccess.require(user, "sales.registrations.view");
         return active(user, id, false);
     }
 
+    // Tìm hồ sơ ghi danh của Sale và chặn nếu đã bị hủy (trả 409 khi lock=true, 404 khi đọc thường).
     private Registration active(AuthUserSession user, UUID id, boolean lock) {
         var item = registrations.find(user.userId(), id, lock)
                 .orElseThrow(() -> new ApiException(NOT_FOUND, "Không tìm thấy hồ sơ đăng ký."));
@@ -115,14 +122,18 @@ public class RegistrationService {
         return item;
     }
 
+    // #104 Xem trước thông tin lớp, cam kết đầu ra và học phí sau ưu đãi mà không khóa dòng hay ghi DB.
     public Preview preview(AuthUserSession user, RegistrationRequest input) {
         var editing = input.registrationId()!=null;
         SalesAccess.require(user, editing ? "sales.registrations.update" : "sales.registrations.create");
         return prepare(user, input, false, editing ? active(user,input.registrationId(),false) : null).view();
     }
 
+    // Gói dữ liệu đã kiểm tra và tính giá từ prepare() để tái sử dụng cho cả preview và lưu chính thức.
     private record Prepared(Preview view, Lead lead, Customer customer, RegistrationClass classroom) {}
 
+    // Kiểm tra đầy đủ điều kiện ghi danh (lead, email, offerVersion, lớp thuộc khóa đầu, còn tuyển sinh,
+    // không trùng lớp/hàng đợi, cam kết đầu ra) và tính học phí sau ưu đãi. Khi lock=true sẽ khóa dòng và đối chiếu giá/phiên bản.
     private Prepared prepare(AuthUserSession user, RegistrationRequest input, boolean lock, Registration previous) {
         UUID product = productId(input.kind(), input.courseId(), input.comboId());
         if (product == null) throw new ApiException(BAD_REQUEST, "Vui lòng chọn khóa học hoặc combo.");
@@ -174,6 +185,7 @@ public class RegistrationService {
         return new Prepared(view, lead, customer, classroom);
     }
 
+    // #105 Tạo ghi danh mới trong transaction; hỗ trợ Idempotency-Key để trả lại kết quả cũ nếu gửi lặp cùng nội dung.
     @Transactional
     public Registration create(AuthUserSession user, RegistrationRequest input, String key) {
         SalesAccess.require(user, "sales.registrations.create");
@@ -193,6 +205,7 @@ public class RegistrationService {
         return created;
     }
 
+    // #106 Cập nhật ghi danh: kiểm tra version, chặn sửa nếu đã đối soát học phí, chặn đổi lớp sau ngày khai giảng hoặc đã có điểm.
     @Transactional
     public Registration update(AuthUserSession user, UUID id, RegistrationRequest input) {
         SalesAccess.require(user, "sales.registrations.update");
@@ -210,6 +223,8 @@ public class RegistrationService {
         return save(user, previous, input);
     }
 
+    // Lưu ghi danh (thêm mới hoặc cập nhật) sau khi khóa và kiểm tra điểm test, tài khoản học viên, sĩ số lớp.
+    // Đồng thời ghi nhận lịch sử áp dụng ưu đãi (nếu giá chưa khóa) và liên kết tài khoản học viên vào lead.
     private Registration save(AuthUserSession user, Registration previous, RegistrationRequest input) {
         var prepared = prepare(user, input, true, previous);
         var view = prepared.view();
@@ -239,6 +254,7 @@ public class RegistrationService {
         return active(user, id, false);
     }
 
+    // #107 Hủy ghi danh: kiểm tra version, chặn hủy nếu đã đối soát học phí hoặc học viên đã có điểm.
     @Transactional
     public Registration cancel(AuthUserSession user, UUID id, CancelRequest input) {
         SalesAccess.require(user, "sales.registrations.update");
@@ -252,6 +268,7 @@ public class RegistrationService {
         return registrations.find(user.userId(), id, false).orElseThrow();
     }
 
+    // Chặn đổi lớp hoặc hủy ghi danh khi học viên đã có điểm thi/điểm bài tập.
     private void requireNoGrades(UUID id) {
         if (registrations.hasGrades(id)) {
             throw new ApiException(CONFLICT, "Học viên đã có điểm trong lớp.");

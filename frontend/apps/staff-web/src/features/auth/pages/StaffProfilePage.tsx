@@ -194,8 +194,7 @@ export function StaffProfilePage() {
               </span>
             </div>
             <p className="mt-1 text-xs text-[#64748B]">
-              @{account.username} • {employee.jobTitle ?? STAFF_ROLE_LABELS[session.role]} •{' '}
-              {employee.departmentName} • {employee.branchName}
+              @{account.username} • {STAFF_ROLE_LABELS[session.role]}
             </p>
           </div>
         </div>
@@ -342,24 +341,10 @@ export function StaffProfilePage() {
                 </div>
                 <div className="rounded-xl border border-[#EEF4F8] bg-[#F8FBFD] p-3">
                   <span className="text-[11px] font-bold uppercase text-[#64748B]">
-                    Chức danh công tác
+                    Vai trò hệ thống
                   </span>
                   <p className="mt-1 text-sm font-bold text-[#243B53]">
-                    {employee.jobTitle ?? STAFF_ROLE_LABELS[session.role]}
-                  </p>
-                </div>
-                <div className="rounded-xl border border-[#EEF4F8] bg-[#F8FBFD] p-3">
-                  <span className="text-[11px] font-bold uppercase text-[#64748B]">
-                    Cơ sở làm việc chính
-                  </span>
-                  <p className="mt-1 text-sm font-bold text-[#243B53]">{employee.branchName}</p>
-                </div>
-                <div className="rounded-xl border border-[#EEF4F8] bg-[#F8FBFD] p-3">
-                  <span className="text-[11px] font-bold uppercase text-[#64748B]">
-                    Phòng ban / Tổ chuyên môn
-                  </span>
-                  <p className="mt-1 text-sm font-bold text-[#243B53]">
-                    {employee.departmentName}
+                    {STAFF_ROLE_LABELS[session.role]}
                   </p>
                 </div>
               </div>
@@ -439,8 +424,8 @@ export function StaffProfilePage() {
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                   {session.role !== 'ADMIN' && (
                     <p className="text-xs text-[#64748B]">
-                    Nếu cần điều chỉnh Họ tên, Cơ sở hoặc Phòng ban, vui lòng liên hệ bộ phận Quản
-                    trị / Nhân sự.
+                    Nếu cần điều chỉnh Họ tên hoặc Vai trò, vui lòng liên hệ bộ phận Quản
+                    trị.
                   </p>
                   )}
                   <div className="flex items-center gap-2">

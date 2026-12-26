@@ -36,8 +36,6 @@ export function mapScopeTypeToLegacyDataScope(
   isTeacherProfile = false,
 ): DataScope {
   if (scopeType === 'ALL') return 'all'
-  if (scopeType === 'BRANCH') return 'branch'
-  if (scopeType === 'TEAM') return 'own_department'
   return isTeacherProfile ? 'assigned_classes_only' : 'own'
 }
 
@@ -52,11 +50,6 @@ export interface StaffUser {
   phone?: string
   role: StaffRole
   roles: readonly StaffRole[]
-  departmentId: string
-  department: string
-  jobTitle?: string
-  branchId: string
-  branchName: string
   scopeType: AccessScopeType
   scopeIds?: readonly string[]
   scope: DataScope
@@ -84,11 +77,6 @@ export function projectSessionToStaffUser(session: AuthenticatedStaffSessionDto)
     phone: session.employee.phone,
     role: primaryRole,
     roles: session.roles,
-    departmentId: session.employee.departmentId,
-    department: session.employee.departmentName,
-    jobTitle: session.employee.jobTitle,
-    branchId: session.employee.branchId,
-    branchName: session.employee.branchName,
     scopeType,
     scopeIds: firstGrant?.scopeIds,
     scope: mapScopeTypeToLegacyDataScope(scopeType, isTeacher),

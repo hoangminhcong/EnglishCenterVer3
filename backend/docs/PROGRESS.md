@@ -298,6 +298,13 @@
 - Web học viên tự phát tiếp từ đúng tệp và vị trí đã lưu trong cùng tab, theo lượt thi và nhóm câu hỏi. Khi trình duyệt chặn tự phát, học viên có thể chạm, nhấp hoặc nhấn phím trên trang để nghe tiếp. Đã bỏ nút “Tiếp tục phần nghe”. Giữ nguyên API và cơ sở dữ liệu.
 - Build, typecheck, lint và 62/62 kiểm thử frontend đạt (36 client, 26 staff). Trên trình duyệt tích hợp, thử trình phát với tệp WAV im lặng và tải lại hai lần khi bị chặn tự phát. Vị trí vẫn ở giây 2,39 và chạy tiếp khi nhấn phím. Chưa thử trực tiếp trên từng trình duyệt hoặc trên lượt thi thật.
 
+## 26/12/2026 · Cố định phạm vi dữ liệu theo vai trò & rút gọn hồ sơ nhân sự
+
+- Cố định phạm vi dữ liệu cho 5 vai trò nhân sự trực tiếp từ `roles.default_scope_type`: `ADMIN` (`ALL`), `ACADEMIC` (`ALL`), `ACCOUNTANT` (`ALL`), `SALES` (`OWN`), `TEACHER` (`OWN`), không cho chọn phạm vi thủ công khi tạo/sửa tài khoản nhân sự. `SalesAccess` và `permissions.config.ts` siết phạm vi của `SALES` đúng bằng `OWN`.
+- Thêm migration [017_fixed_staff_scope_drop_profile_fields.sql](../../database/migrations/017_fixed_staff_scope_drop_profile_fields.sql) để giới hạn `roles.default_scope_type` trong `('CLIENT', 'OWN', 'ALL')`, xóa cột `branch_id`, `department_id`, `job_title`, `scope_type` trên `employee_profiles` và xóa bảng `departments`. Đã cập nhật [001_seed_core_data.sql](../../database/seed/001_seed_core_data.sql) bỏ phần seed `departments`. Theo phê duyệt của người dùng, đã chạy `flyway:migrate flyway:validate` lên PostgreSQL local (`dbEC`), nâng schema lên `v017` và xác thực đủ 17 migration.
+- Đã cập nhật OpenAPI YAML (`common-schemas.yaml`, `phase-01-auth.yaml`, `phase-02-admin-accounts-roles.yaml`, `phase-14-accounting.yaml`), gói `@english-center/contracts`, backend (`modules/iam`, `modules/sales`, `modules/accounting`) và `staff-web` (`AccountsPage`, `RolesPage`, `StaffProfilePage`, `StaffHeader`, `PayrollPage`, `httpAuthAdapter`, `permissions.config.ts`). Bảng `branches` (cơ sở đào tạo) vẫn giữ nguyên cho lớp học, học viên, kế toán và website.
+- Kiểm chứng: `.\backend\mvn25.ps1 clean verify` đạt `BUILD SUCCESS` (60/60 test H2 chạy qua, 15 test PostgreSQL cần biến `ACCOUNTING_TEST_DB_URL`/`TRAINING_TEST_DB_URL` được bỏ qua). Frontend: `typecheck` (tất cả packages + 2 portal), `lint` (0 cảnh báo, 0 lỗi), `test` (72/72: 42 client-web, 30 staff-web) và `build` cả hai portal đều thành công.
+
 ## 25/12/2026 · Đồng bộ phiên và điều hướng theo quyền
 
 - Staff Web dùng chung danh mục trang và đường dẫn chuyển tiếp cho router, sidebar và kiểm tra quyền. Khi phiên thay đổi, trang ngoài phạm vi mới được thay bằng trang làm việc hợp lệ. Truy cập trực tiếp trái quyền vẫn hiện 403 với hai nút trở về an toàn, không hiển thị mã quyền.

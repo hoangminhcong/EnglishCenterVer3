@@ -531,6 +531,7 @@ components:
         branchId:
           type: [string, "null"]
           format: uuid
+          description: Cơ sở của học viên (null đối với tài khoản nhân sự).
         permissions:
           type: array
           items:
@@ -574,18 +575,6 @@ components:
           $ref: './common-schemas.yaml#/components/schemas/StaffRole'
         scopeType:
           $ref: './common-schemas.yaml#/components/schemas/AccessScopeType'
-        branchId:
-          type: [string, "null"]
-          format: uuid
-        branchName:
-          type: [string, "null"]
-        departmentId:
-          type: [string, "null"]
-          format: uuid
-        departmentName:
-          type: [string, "null"]
-        jobTitle:
-          type: string
         defaultLandingRoute:
           type: string
         createdAt:

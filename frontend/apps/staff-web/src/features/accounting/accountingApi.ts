@@ -80,8 +80,6 @@ export type Line = {
   employeeId: string
   employeeCode: string
   name: string
-  branchId: string | null
-  branch: string
   role: 'TEACHER' | 'ACADEMIC' | 'SALES'
   base: number
   classes: number

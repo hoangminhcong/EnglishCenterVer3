@@ -168,17 +168,13 @@ public class AccountRepository {
     public StaffProfileDto profile(AuthUserSession user) {
         return jdbc.sql("""
                 SELECT u.username, u.email, u.full_name, u.phone, u.created_at, u.last_login_at,
-                       e.employee_code, e.job_title, e.department_id, e.version,
-                       b.name AS branch_name, d.name AS department_name
+                       e.employee_code, e.version
                 FROM user_accounts u JOIN employee_profiles e ON e.user_id = u.id
-                LEFT JOIN branches b ON b.id = e.branch_id
-                LEFT JOIN departments d ON d.id = e.department_id
                 WHERE u.id = ?
                 """).param(user.userId()).query((rs, i) -> new StaffProfileDto(user.userId(), user.employeeId(),
                         rs.getString("employee_code"), rs.getString("username"), rs.getString("email"),
-                        rs.getString("full_name"), rs.getString("phone"), user.role(), user.scopeType(), user.branchId(),
-                        rs.getString("branch_name"), rs.getObject("department_id", UUID.class),
-                        rs.getString("department_name"), rs.getString("job_title"), user.permissions(), rs.getInt("version"),
+                        rs.getString("full_name"), rs.getString("phone"), user.role(), user.scopeType(),
+                        user.permissions(), rs.getInt("version"),
                         rs.getTimestamp("created_at").toInstant(), rs.getTimestamp("last_login_at") == null ? null
                         : rs.getTimestamp("last_login_at").toInstant(), user.defaultLandingRoute())).single();
     }

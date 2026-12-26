@@ -559,13 +559,11 @@ components:
         rate: { type: integer, format: int64, minimum: 0 }
     Line:
       type: object
-      required: [employeeId, employeeCode, name, branchId, branch, role, base, classes, perClass, revenue, percent, teaching, total, paid]
+      required: [employeeId, employeeCode, name, role, base, classes, perClass, revenue, percent, teaching, total, paid]
       properties:
         employeeId: { $ref: './common-schemas.yaml#/components/schemas/Uuid' }
         employeeCode: { type: string }
         name: { type: string }
-        branchId: { type: [string, 'null'], format: uuid }
-        branch: { type: string }
         role: { $ref: '#/components/schemas/PayrollRole' }
         base: { type: integer, format: int64, minimum: 0 }
         classes: { type: integer, minimum: 0 }

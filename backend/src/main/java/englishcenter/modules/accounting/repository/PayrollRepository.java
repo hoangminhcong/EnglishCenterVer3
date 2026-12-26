@@ -22,7 +22,7 @@ public class PayrollRepository {
 
     public record Settings(int version, Rates rates) {}
     public record Period(int version, boolean locked, List<Line> lines) {}
-    public record Person(UUID id, String employeeCode, String name, UUID branchId, String branch,
+    public record Person(UUID id, String employeeCode, String name,
             String role, int classes, long revenue) {}
     public record Work(UUID employeeId, UUID courseId, String course, int sessions) {}
 
@@ -55,11 +55,11 @@ public class PayrollRepository {
                     SELECT sale_id,sum(amount_vnd) AS revenue FROM tuition_receipts
                     WHERE booked_on>=:start AND booked_on<:end GROUP BY sale_id
                 )
-                SELECT p.id,p.employee_code,u.full_name AS name,p.branch_id,coalesce(b.name,'Toàn hệ thống') AS branch,
+                SELECT p.id,p.employee_code,u.full_name AS name,
                        r.code AS role,coalesce(m.classes,0) AS classes,coalesce(s.revenue,0) AS revenue
                 FROM employee_profiles p JOIN user_accounts u ON u.id=p.user_id
                 JOIN user_role_assignments a ON a.user_id=u.id JOIN roles r ON r.id=a.role_id
-                LEFT JOIN branches b ON b.id=p.branch_id LEFT JOIN managed m ON m.created_by_user_id=u.id
+                LEFT JOIN managed m ON m.created_by_user_id=u.id
                 LEFT JOIN sales s ON s.sale_id=u.id
                 WHERE r.code IN ('TEACHER','SALES','ACADEMIC') AND u.status='ACTIVE'
                   AND (u.created_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date<:end
@@ -95,8 +95,8 @@ public class PayrollRepository {
     public void pay(LocalDate month, Line line, UUID actor, LocalDate today) {
         db.sql("""
                 INSERT INTO salary_payments(period,employee_id,branch_id,amount_vnd,created_by,booked_on)
-                VALUES (?,?,?,?,?,?)
-                """).param(month).param(line.employeeId()).param(line.branchId()).param(line.total())
+                VALUES (?,?,NULL,?,?,?)
+                """).param(month).param(line.employeeId()).param(line.total())
                 .param(actor).param(today).update();
     }
 }

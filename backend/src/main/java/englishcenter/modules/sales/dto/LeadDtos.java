@@ -8,20 +8,28 @@ import englishcenter.common.pagination.PaginationMeta;
 import jakarta.validation.constraints.*;
 import org.hibernate.validator.constraints.CodePointLength;
 
+// DTO request/response và enum phục vụ API quản lý khách hàng (Lead) của Sale.
 public final class LeadDtos {
     private LeadDtos() {}
 
+    // Phân loại hồ sơ: khách của Sale (MINE) hoặc khách chờ nhận từ website (WEB_UNASSIGNED).
     public enum Bucket { MINE, WEB_UNASSIGNED }
 
+    // #94 Response thống kê dashboard Sale: số khách trong tháng, đã ghi danh và % chuyển đổi (làm tròn).
     public record Dashboard(long customersInMonth, long registeredCustomers, long conversionRate) {}
+    // #97 Response kết quả kiểm tra trùng email và số điện thoại.
     public record Duplicates(boolean emailMatch, boolean phoneMatch) {}
+    // #95 trả về Response danh sách lead có phân trang.
     public record LeadList(List<Lead> items, long total, PaginationMeta pagination) {}
 
+    // #95/#96/#98/#99/#100 DTO trả về thông tin hồ sơ khách hàng kèm version (optimistic locking).
     public record Lead(UUID leadId, String studentCode, String fullName, String phone, String email,
             String schoolOrWork, String facebookUrl, String purpose, String currentLevel, String targetScoreText,
             Integer entryTestScore, UUID interestedCourseId, String interestedCourseLabel, UUID preferredBranchId,
             String preferredContactTime, String note, String bucket, UUID ownerUserId, UUID linkedStudentId, int version) {}
 
+    // #98/#99 Request tạo/cập nhật khách hàng; tự strip khoảng trắng và chuẩn hóa SĐT/email ở compact constructor.
+    // version bắt buộc khi cập nhật (#99) để chặn ghi đè dữ liệu cũ.
     public record UpsertLeadRequest(
             @NotBlank @CodePointLength(max = 160) String fullName,
             @Pattern(regexp = "(?:\\+?[0-9]{9,32})?", message = "Số điện thoại không hợp lệ.")

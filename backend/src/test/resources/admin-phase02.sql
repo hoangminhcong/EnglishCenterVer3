@@ -9,7 +9,6 @@ ALTER TABLE user_role_assignments ADD assigned_at TIMESTAMP WITH TIME ZONE DEFAU
 ALTER TABLE user_role_assignments ADD assigned_by_user_id UUID;
 ALTER TABLE branches ADD is_active BOOLEAN DEFAULT TRUE;
 ALTER TABLE branches ADD display_order INTEGER DEFAULT 1;
-ALTER TABLE departments ADD is_active BOOLEAN DEFAULT TRUE;
 INSERT INTO roles(id, code, portal_type, default_scope_type, default_landing_route) VALUES
     (RANDOM_UUID(), 'ADMIN','STAFF','ALL','/dashboard'),
     (RANDOM_UUID(), 'SALES','STAFF','OWN','/sales/dashboard'),
@@ -24,4 +23,3 @@ INSERT INTO permissions(id, code, module_group) VALUES (RANDOM_UUID(), 'finance.
 INSERT INTO role_permissions SELECT r.id, p.id FROM roles r CROSS JOIN permissions p
     WHERE r.code='ACCOUNTANT' AND p.code='finance.dashboard.view';
 INSERT INTO branches(id, name) VALUES (RANDOM_UUID(), 'Central');
-INSERT INTO departments(id, name) VALUES (RANDOM_UUID(), 'Sales');

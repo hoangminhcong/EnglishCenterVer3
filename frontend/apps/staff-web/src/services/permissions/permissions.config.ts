@@ -22,10 +22,8 @@ export const STAFF_ROLE_LABELS: Record<StaffRole, string> = {
 }
 
 export const ACCESS_SCOPE_LABELS: Record<AccessScopeType, string> = {
-  OWN: 'OWN – Chỉ dữ liệu do chính nhân sự phụ trách / lớp được phân công',
-  TEAM: 'TEAM – Dữ liệu thuộc phòng ban / nhóm quản lý',
-  BRANCH: 'BRANCH – Dữ liệu thuộc cơ sở được phân quyền',
-  ALL: 'ALL – Toàn trung tâm (Tất cả cơ sở)',
+  OWN: 'OWN – Dữ liệu cá nhân phụ trách',
+  ALL: 'ALL – Toàn hệ thống',
 }
 
 export const DATA_SCOPE_LABELS: Record<DataScope, string> = {
@@ -420,13 +418,11 @@ function validStaff(subject: RouteSubject) {
   return (!subject.portal || subject.portal === 'STAFF') && (!subject.accountType || subject.accountType === 'STAFF')
 }
 
-// The API requires ALL for administration, academics and accounting, OWN for teaching.
-// SalesAccess accepts every staff scope and still limits the records on the server.
+// The API fixes ALL for administration, academics and accounting, and OWN for sales and teaching.
 function hasRouteGrant(subject: RouteSubject, permission: PermissionCode) {
   const scope = subject.scopes[permission]?.type
   if (!scope || !subject.permissions.includes(permission)) return false
-  if (subject.role === 'SALES') return ['OWN', 'TEAM', 'BRANCH', 'ALL'].includes(scope)
-  return scope === (subject.role === 'TEACHER' ? 'OWN' : 'ALL')
+  return scope === (subject.role === 'TEACHER' || subject.role === 'SALES' ? 'OWN' : 'ALL')
 }
 
 export function canOpenStaffPage(subject: RouteSubject, page: StaffPage) {
@@ -481,6 +477,6 @@ export function staffDestination(subject: RouteSubject, candidate: unknown) {
 }
 
 export function staffAccessKey(session: AuthenticatedStaffSessionDto) {
-  return JSON.stringify([session.user.id, session.role, session.employee.id, session.employee.branchId,
-    session.employee.departmentId, [...session.permissions].sort().map(code => [code, session.scopes[code]])])
+  return JSON.stringify([session.user.id, session.role, session.employee.id,
+    [...session.permissions].sort().map(code => [code, session.scopes[code]])])
 }

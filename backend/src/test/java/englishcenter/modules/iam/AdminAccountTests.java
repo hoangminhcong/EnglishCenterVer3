@@ -44,7 +44,7 @@ class AdminAccountTests {
                 VALUES (?, 'manager', 'manager@example.org', 'An Nguyen', '', 'STAFF','STAFF', ?)
                 """, admin, encoder.encode(password));
         db.update("INSERT INTO user_role_assignments(user_id,role_id) SELECT ?, id FROM roles WHERE code = 'ADMIN'", admin);
-        db.update("INSERT INTO employee_profiles(id,user_id,employee_code,scope_type) VALUES(RANDOM_UUID(),?,'NV01','ALL')", admin);
+        db.update("INSERT INTO employee_profiles(id,user_id,employee_code) VALUES(RANDOM_UUID(),?,'NV01')", admin);
         token = bearer(auth("login", Map.of("identifier", "manager", "password", password)));
     }
 
@@ -60,24 +60,27 @@ class AdminAccountTests {
         request(get("/staff/roles"), null).andExpect(status().isForbidden());
         create("ADMIN").andExpect(status().isForbidden());
         request(get("/staff/users"), null).andExpect(status().isOk());
-        db.update("UPDATE employee_profiles SET scope_type='OWN' WHERE user_id=?", admin);
+        db.update("UPDATE roles SET default_scope_type='OWN' WHERE code='ADMIN'");
         request(get("/staff/users"), null).andExpect(status().isForbidden());
         create("SALES").andExpect(status().isForbidden());
     }
 
     @Test
-    void createsAccountantWithCenterWideScopeOnly() throws Exception {
-        var account = body(create("ACCOUNTANT").andExpect(status().isCreated())
-                .andExpect(jsonPath("$.account.role").value("ACCOUNTANT"))
-                .andExpect(jsonPath("$.account.scopeType").value("ALL"))).get("account");
-        request(patch("/staff/users/" + account.get("id").asString()), Map.of("version",1,"scopeType","OWN"))
-                .andExpect(status().isBadRequest());
+    void assignsFixedScopePerStaffRole() throws Exception {
+        var expectations = Map.of("ADMIN", "ALL", "ACADEMIC", "ALL", "ACCOUNTANT", "ALL", "SALES", "OWN", "TEACHER", "OWN");
+        int index = 0;
+        for (var entry : expectations.entrySet()) {
+            index++;
+            request(post("/staff/users"), Map.of("username", "staff_" + index, "email", "staff_" + index + "@example.org",
+                    "fullName", "Le An " + index, "role", entry.getKey()))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.account.role").value(entry.getKey()))
+                    .andExpect(jsonPath("$.account.scopeType").value(entry.getValue()));
+        }
     }
 
     @Test
     void createSearchPatchAndVersion() throws Exception {
-        var branch = db.queryForObject("SELECT id FROM branches", UUID.class);
-        var dept = db.queryForObject("SELECT id FROM departments", UUID.class);
         var account = body(create("TEACHER").andExpect(status().isCreated())
                 .andExpect(header().string("Cache-Control", "no-store"))
                 .andExpect(jsonPath("$.account.mustChangePassword").value(true))
@@ -85,29 +88,26 @@ class AdminAccountTests {
         String id = account.get("id").asString();
         create("SALES").andExpect(status().isConflict());
         String path = "/staff/users/" + id;
-        request(patch(path), Map.of("version", 1, "scopeType", "BRANCH")).andExpect(status().isBadRequest());
-        request(patch(path), Map.of("version", 1, "branchId", UUID.randomUUID())).andExpect(status().isBadRequest());
-        request(patch(path), Map.of("version", 1, "branchId", branch, "departmentId", dept,
-                "role", "SALES", "jobTitle", "Tư vấn", "scopeType", "BRANCH")).andExpect(status().isOk())
-                .andExpect(jsonPath("$.branchName").value("Central")).andExpect(jsonPath("$.version").value(2));
+        request(patch(path), Map.of("version", 1, "role", "ACADEMIC")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("ACADEMIC"))
+                .andExpect(jsonPath("$.scopeType").value("ALL"))
+                .andExpect(jsonPath("$.version").value(2));
         request(patch(path), Map.of("version", 1, "fullName", "Stale")).andExpect(status().isConflict());
-        request(patch(path), Map.of("version", 2, "fullName", "New Name")).andExpect(status().isOk())
-                .andExpect(jsonPath("$.branchId").value(branch.toString())).andExpect(jsonPath("$.version").value(3));
-        request(get("/staff/users").param("branchId", branch.toString()).param("status", "ACTIVE")
+        request(patch(path), Map.of("version", 2, "fullName", "New Name", "role", "SALES")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.scopeType").value("OWN"))
+                .andExpect(jsonPath("$.version").value(3));
+        request(get("/staff/users").param("status", "ACTIVE")
                 .param("accountType", "STAFF").param("role", "SALES").param("q", "NEW NAME"), null)
                 .andExpect(status().isOk()).andExpect(jsonPath("$.pagination.total").value(1))
                 .andExpect(jsonPath("$.items[0].username").value("client_01"))
                 .andExpect(jsonPath("$.items[0].passwordHash").doesNotExist())
                 .andExpect(jsonPath("$.items[0].temporaryPassword").doesNotExist())
-                .andExpect(jsonPath("$.counts.staff").value(2)).andExpect(jsonPath("$.departments[0].name").value("Sales"));
+                .andExpect(jsonPath("$.counts.staff").value(2));
         request(get("/staff/users").param("q", "%"), null).andExpect(jsonPath("$.pagination.total").value(0));
         request(get("/staff/users?pageSize=1&page=2"), null).andExpect(jsonPath("$.pagination.totalPages").value(2))
                 .andExpect(jsonPath("$.items.length()").value(1));
         request(get("/staff/users?pageSize=101"), null).andExpect(status().isBadRequest());
         request(get("/staff/users?role=ROOT"), null).andExpect(status().isBadRequest());
-        var clear = json.createObjectNode().put("version", 3).put("scopeType", "OWN").putNull("branchId");
-        request(patch(path), clear).andExpect(status().isOk()).andExpect(jsonPath("$.branchId").isEmpty())
-                .andExpect(jsonPath("$.departmentId").value(dept.toString()));
     }
 
     @Test
@@ -182,7 +182,7 @@ class AdminAccountTests {
         request(patch(path), Map.of("version", 1, "role", "SALES")).andExpect(status().isConflict());
         request(patch(path), Map.of("role", "ADMIN")).andExpect(status().isBadRequest());
         create("STUDENT").andExpect(status().isBadRequest());
-        request(post("/staff/users"), Map.of("role", "ADMIN", "scopeType", "CLIENT", "username", "newuser",
+        request(post("/staff/users"), Map.of("role", "ROOT", "username", "newuser",
                 "fullName", "An Nguyen", "email", "user@example.org")).andExpect(status().isBadRequest());
     }
 

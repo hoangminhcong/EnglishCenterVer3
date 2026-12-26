@@ -2,7 +2,7 @@
 -- 001_seed_core_data.sql
 -- Dữ liệu khởi tạo chuẩn (idempotent — chạy lại nhiều lần không lỗi trùng)
 -- Gồm: Fixed Roles, Permissions, Role-Permission Matrix, Schedule Slots,
--- Departments, Center Info, Branches, Courses, Combo & Bảng quy đổi TOEIC 0–100
+-- Center Info, Branches, Courses, Combo & Bảng quy đổi TOEIC 0–100
 -- ============================================================================
 
 BEGIN;
@@ -145,16 +145,7 @@ JOIN roles r ON r.code = m.role_code
 JOIN permissions p ON p.code = m.perm_code
 ON CONFLICT (role_id, permission_id) DO NOTHING;
 
--- 4. Phòng ban nội bộ
-INSERT INTO departments (code, name)
-VALUES
-    ('ADMIN',    'Ban Quản trị Hệ thống'),
-    ('SALES',    'Phòng Tư vấn Tuyển sinh'),
-    ('ACADEMIC', 'Phòng Giáo vụ Đào tạo'),
-    ('TEACHING', 'Ban Chuyên môn & Giảng viên')
-ON CONFLICT (code) DO NOTHING;
-
--- 5. Khung ca học chuẩn (GET /public/schedules/references)
+-- 4. Khung ca học chuẩn (GET /public/schedules/references)
 INSERT INTO schedule_slots (id, label, study_days, start_time, end_time, display_order)
 VALUES
     ('246-18', 'Thứ 2–4–6 · 18:00', 'Thứ 2 - Thứ 4 - Thứ 6', '18:00', '20:00', 1),

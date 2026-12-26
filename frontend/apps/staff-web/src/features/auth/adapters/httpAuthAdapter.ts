@@ -7,22 +7,18 @@ import type { AuthRepository } from '../repositories/authRepository'
 const allowed = new Set<string>(PERMISSION_CODES)
 
 function project(profile: StaffProfileDto): StaffOwnProfileBundleDto {
-  const { userId, username, email, fullName, role, branchId, departmentId, scopeType } = profile
+  const { userId, username, email, fullName, role, scopeType } = profile
   const permissions = profile.permissions.filter((code): code is PermissionCode => allowed.has(code))
   const employee: AuthenticatedStaffSessionDto['employee'] = {
     id: profile.employeeId, employeeCode: profile.employeeCode,
     profileType: role === 'TEACHER' ? 'TEACHER' : 'EMPLOYEE',
-    phone: profile.phone, email, branchId: branchId ?? '', branchName: profile.branchName ?? 'Chưa phân cơ sở',
-    departmentId: departmentId ?? '', departmentName: profile.departmentName ?? 'Chưa phân phòng ban',
-    jobTitle: profile.jobTitle || undefined, status: 'ACTIVE',
+    phone: profile.phone, email, status: 'ACTIVE',
   }
   const session: AuthenticatedStaffSessionDto = {
     user: { id: userId, username, displayName: fullName, email, status: 'ACTIVE', lastLoginAt: profile.lastLoginAt },
     accountType: 'STAFF', portal: 'STAFF', role, roles: [role], employee, permissions,
     defaultLandingRoute: profile.defaultLandingRoute,
-    scopes: Object.fromEntries(permissions.map(code => [code, {
-      type: scopeType, scopeIds: scopeType === 'BRANCH' && branchId ? [branchId] : undefined,
-    }])),
+    scopes: Object.fromEntries(permissions.map(code => [code, { type: scopeType }])),
   }
   return {
     version: profile.version, session,

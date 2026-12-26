@@ -9,6 +9,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import tools.jackson.databind.ObjectMapper;
 
+// Quản lý Idempotency-Key trong DB cho API tạo ghi danh (#105) để tránh tạo trùng khi client gửi lặp request.
 @Repository
 public class RegistrationKeys {
     private static final String ENDPOINT = "POST /staff/sales/registrations";
@@ -20,6 +21,7 @@ public class RegistrationKeys {
         this.json = json;
     }
 
+    // Kết quả của lần gửi trùng trước đó: mã băm request gốc và response đã lưu.
     public record Replay(String hash, Registration response) {}
 
     // Cùng transaction với ghi danh. Lần gửi đồng thời chờ transaction đầu commit hoặc rollback.
@@ -41,6 +43,7 @@ public class RegistrationKeys {
                         json.readValue(rs.getString("response_body"), Registration.class))).optional();
     }
 
+    // Lưu response ghi danh hoàn chỉnh vào bản ghi idempotency đã giữ chỗ.
     public void complete(UUID actor, String key, Registration response) {
         jdbc.sql("""
                 UPDATE idempotency_keys SET response_body=CAST(? AS jsonb)

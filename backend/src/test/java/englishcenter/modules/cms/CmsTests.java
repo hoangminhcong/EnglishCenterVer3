@@ -57,7 +57,7 @@ class CmsTests {
                 VALUES (?, 'manager', 'manager@example.org', 'An Nguyen', '', 'STAFF','STAFF', ?)
                 """, admin, encoder.encode(password));
         db.update("INSERT INTO user_role_assignments(user_id,role_id) SELECT ?, id FROM roles WHERE code = 'ADMIN'", admin);
-        db.update("INSERT INTO employee_profiles(id,user_id,employee_code,scope_type) VALUES(RANDOM_UUID(),?,'NV01','ALL')", admin);
+        db.update("INSERT INTO employee_profiles(id,user_id,employee_code) VALUES(RANDOM_UUID(),?,'NV01')", admin);
         token = bearer(auth("login", Map.of("identifier", "manager", "password", password)));
     }
 
@@ -153,7 +153,7 @@ class CmsTests {
         request(post(CMS + "news"), Map.of("title", "Test", "status", "draft", "blocks",
                 List.of(Map.of("id", "a", "type", "paragraph", "text", "news")))).andExpect(status().isForbidden());
         upload("NEWS", PNG).andExpect(status().isForbidden());
-        db.update("UPDATE employee_profiles SET scope_type='BRANCH' WHERE user_id=?", admin);
+        db.update("UPDATE roles SET default_scope_type='OWN' WHERE code='ADMIN'");
         request(get(CMS + "center-info"), null).andExpect(status().isForbidden());
         upload("TEST_IMAGE", PNG).andExpect(status().isForbidden());
         verifyNoInteractions(storage);

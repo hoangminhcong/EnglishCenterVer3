@@ -59,7 +59,7 @@ beforeEach(() => {
 function buildSubjectForRole(role: StaffRole) {
   const permissions = [...getPermissionsForRole(role)]
   const defaultScope = ROLE_DEFINITIONS.find((r) => r.role === role)?.defaultScopeType ?? 'OWN'
-  const scopes: Partial<Record<PermissionCode, { type: 'OWN' | 'TEAM' | 'BRANCH' | 'ALL' }>> = {}
+  const scopes: Partial<Record<PermissionCode, { type: 'OWN' | 'ALL' }>> = {}
   for (const perm of permissions) {
     scopes[perm] = { type: defaultScope }
   }
