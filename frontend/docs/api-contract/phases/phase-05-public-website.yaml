@@ -314,6 +314,13 @@ paths:
       tags: [PublicWebsite]
       operationId: submitPublicConsultation
       summary: "#20 Gửi form đăng ký tư vấn tạo Lead Web (WEB_UNASSIGNED) cho Sale"
+      description: |
+        Khách có thể gửi form công khai. Khi đã đăng nhập, web gửi thêm token của học viên.
+        Từ chối với HTTP 400 nếu tài khoản, số điện thoại hoặc email thuộc một lượt ghi danh
+        ENROLLED và STUDYING ở lớp chưa hủy, chưa hoàn thành. Kiểm tra trên tất cả các khóa.
+      security:
+        - {}
+        - bearerAuth: []
       x-permission: public
       x-scope: PUBLIC
       requestBody:
@@ -339,6 +346,9 @@ paths:
           $ref: './common-schemas.yaml#/components/responses/BadRequest'
 
 components:
+  securitySchemes:
+    bearerAuth:
+      $ref: './common-schemas.yaml#/components/securitySchemes/bearerAuth'
   schemas:
     ScheduleSlotDto:
       type: object

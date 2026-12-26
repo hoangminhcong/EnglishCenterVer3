@@ -32,6 +32,7 @@ export function AcademicCourseContentPage() {
     <ThemedSection as="section" theme="amber" className="wf academic-page">
       <PageHeader
         title="Quản lý nội dung đào tạo"
+        description="Nội dung từng buổi dùng chung cho tất cả lớp cùng tên khóa học, kể cả khi khác mã lớp hoặc cơ sở."
         actions={
           <button
             type="button"

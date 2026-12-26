@@ -139,20 +139,10 @@ public class AcademicRepository {
                 .query(Application.class).optional();
     }
 
-    public boolean hasPending(UUID classId) {
-        return jdbc.sql("""
-                SELECT EXISTS(SELECT 1 FROM teacher_class_applications WHERE class_id=? AND status='PENDING')
-                """).param(classId).query(Boolean.class).single();
-    }
-
     public Optional<UUID> lockApplicant(UUID classId, UUID applicationId) {
-        return jdbc.sql("""
-                SELECT p.id FROM teacher_class_applications a
-                JOIN employee_profiles p ON a.teacher_id=p.id
-                JOIN user_accounts u ON u.id=p.user_id AND u.status='ACTIVE'
-                JOIN user_role_assignments ra ON ra.user_id=u.id JOIN roles r ON r.id=ra.role_id AND r.code='TEACHER'
-                WHERE a.id=? AND a.class_id=? AND a.status='PENDING'
-                FOR UPDATE OF p,a FOR SHARE OF u,ra
+        return jdbc.sql("SELECT t.id FROM classes c " + TeachingScheduleSql.PENDING_APPLICATION + """
+                WHERE app.id=? AND c.id=?
+                FOR UPDATE OF t,app FOR SHARE OF u,ra
                 """).params(applicationId, classId).query(UUID.class).optional();
     }
 
@@ -174,7 +164,9 @@ public class AcademicRepository {
                 CROSS JOIN LATERAL (
                 """ + TeachingScheduleSql.PLANNED_DATES + """
                 ) d
-                LEFT JOIN course_syllabus_sessions l ON l.course_id=c.course_id AND l.session_number=d.n
+                LEFT JOIN LATERAL (
+                """ + SyllabusSql.FOR_COURSE + """
+                ) l ON l.session_number=d.n
                 WHERE c.id=:id
                 ON CONFLICT (class_id, session_number) DO NOTHING
                 """).param("id", classId).update();
@@ -197,14 +189,16 @@ public class AcademicRepository {
                 """).param("teacher", teacherId).param("id", classId).query(Boolean.class).single();
     }
 
-    public int approve(UUID classId, UUID teacherId, int version) {
+    public int approve(UUID classId, UUID applicationId, int version) {
         return jdbc.sql("""
-                UPDATE classes SET approval_status='APPROVED', teacher_id=:teacher,
+                UPDATE classes c SET approval_status='APPROVED', teacher_id=app.teacher_id,
                     recruitment_status=CASE WHEN approval_status='PENDING' THEN 'OPEN' ELSE recruitment_status END,
-                    status=CASE WHEN status='upcoming' AND approval_status='PENDING' THEN 'open' ELSE status END,
+                    status=CASE WHEN c.status='upcoming' AND c.approval_status='PENDING' THEN 'open' ELSE c.status END,
                     end_date=(SELECT max(session_date) FROM class_sessions WHERE class_id=:id), version=version+1
-                WHERE id=:id AND version=:version AND teacher_id IS NULL
-                """).param("teacher", teacherId).param("id", classId).param("version", version).update();
+                FROM teacher_class_applications app
+                WHERE c.id=:id AND c.version=:version AND c.teacher_id IS NULL
+                  AND app.id=:application AND app.class_id=c.id AND app.status='PENDING'
+                """).param("application", applicationId).param("id", classId).param("version", version).update();
     }
 
     public boolean assigned(UUID teacher, UUID classId) {
@@ -223,9 +217,10 @@ public class AcademicRepository {
         String sql = """
                 SELECT x.id AS session_id, c.id AS class_id, c.class_code, k.name AS course_name,
                        x.session_number, x.session_date AS date, to_char(s.start_time,'HH24:MI') AS time,
-                       s.label AS schedule_label, c.room_label, x.topic_title AS topic, x.content
+                       s.label AS schedule_label, c.room_label, plan.topic, plan.content
                 FROM class_sessions x JOIN classes c ON c.id=x.class_id
                 JOIN courses k ON k.id=c.course_id JOIN schedule_slots s ON s.id=c.schedule_slot_id
+                """ + SyllabusSql.FOR_SESSION + """
                 WHERE c.teacher_id=:teacher AND c.approval_status='APPROVED' AND c.status<>'cancelled'
                   AND x.session_status<>'cancelled'
                 """;
@@ -245,7 +240,7 @@ public class AcademicRepository {
             args.put("status", status.name());
         }
         if (search != null && !search.isBlank()) {
-            sql += " AND strpos(lower(concat_ws(' ',x.session_number,x.topic_title,x.content)),lower(:q))>0";
+            sql += " AND strpos(lower(concat_ws(' ',x.session_number,plan.topic,plan.content)),lower(:q))>0";
             args.put("q", search.strip());
         }
         return jdbc.sql(sql + " ORDER BY x.session_date,s.start_time,c.class_code,x.session_number")

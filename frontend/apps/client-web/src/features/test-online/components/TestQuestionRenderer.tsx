@@ -14,6 +14,7 @@ import type {
   QuestionGroup,
   QuestionReviewDetail,
   TestPart,
+  TestQuestion,
 } from '@/features/test-online/types/test.types'
 
 interface TestQuestionRendererProps {
@@ -108,27 +109,30 @@ export default function TestQuestionRenderer({
     ? group.questions.filter((q) => q.id === singleQuestionId)
     : group.questions
   const questionsToRender = visibleQuestions.length > 0 ? visibleQuestions : group.questions
-  const isSingleQuestionFrame = questionsToRender.length === 1
-  const singleQuestion = isSingleQuestionFrame ? questionsToRender[0] : undefined
+  const singleQuestion = questionsToRender.length === 1 ? questionsToRender[0] : undefined
 
   const groupMedia = normalizeGroupMedia(group)
   const singleQMedia = singleQuestion ? normalizeQuestionMedia(singleQuestion) : null
 
-  // Tổng hợp dữ liệu cho KHUNG CỘT TRÁI:
-  // - Nếu là khung 1 câu (Part 1, 2, 5 hoặc xem "Theo câu"): gộp cả ảnh, đoạn văn, chữ câu hỏi và âm thanh của nhóm + câu đơn vào khung bên trái.
-  // - Nếu là khung cụm nhiều câu (Part 3, 4, 6, 7): khung trái hiển thị ảnh / đoạn văn / âm thanh dùng chung của cụm; từng câu bên phải hiển thị câu hỏi/ảnh/âm thanh riêng của câu đó.
+  // Part 3, 4, 6, 7 giữ câu hỏi cạnh đáp án, kể cả nhóm một câu và khi xem lại theo câu.
+  const groupedPart = [3, 4, 6, 7].includes(part.partNumber)
+  function answerMedia(question: TestQuestion) {
+    if (!singleQMedia) return normalizeQuestionMedia(question)
+    return groupedPart ? { texts: singleQMedia.texts, images: [], audios: [] } : null
+  }
+
   const leftImages: NormalizedImageItem[] = dedupeByUrl(
-    isSingleQuestionFrame && singleQMedia
+    singleQMedia
       ? [...groupMedia.images, ...singleQMedia.images]
       : groupMedia.images,
   )
 
   const leftPassages: NormalizedTextItem[] = groupMedia.passages
   const leftQuestionTexts: NormalizedTextItem[] =
-    isSingleQuestionFrame && singleQMedia ? singleQMedia.texts : []
+    singleQMedia && !groupedPart ? singleQMedia.texts : []
 
   const leftAudios: NormalizedAudioItem[] = dedupeByUrl(
-    isSingleQuestionFrame && singleQMedia
+    singleQMedia
       ? [...groupMedia.audios, ...singleQMedia.audios]
       : groupMedia.audios,
   )
@@ -149,7 +153,7 @@ export default function TestQuestionRenderer({
   // =========================================================================
   if (mode === 'review') {
     return (
-      <div className="ec-reading-font">
+      <div className="ec-reading-font [overflow-wrap:anywhere]">
         <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-2">
           {/* KHUNG TRÁI: Ảnh + Đoạn văn / Câu hỏi + Âm thanh (giữ nguyên khung kể cả khi khuyết thành phần) */}
           <div className="relative flex min-h-[220px] flex-col gap-5 rounded-2xl border border-[#DCEAF3] bg-white p-5 pr-7 shadow-2xs sm:p-6 sm:pr-8 lg:sticky lg:top-24 lg:max-h-[78vh] lg:overflow-y-auto">
@@ -226,7 +230,7 @@ export default function TestQuestionRenderer({
                 (o) => o.id === review?.correctOptionId,
               )?.label
 
-              const qMedia = isSingleQuestionFrame ? null : normalizeQuestionMedia(question)
+              const qMedia = answerMedia(question)
 
               const effectiveTranscript =
                 review?.transcript ?? sharedGroupTranscript?.transcript
@@ -373,7 +377,7 @@ export default function TestQuestionRenderer({
   // 2. CHẾ ĐỘ ĐANG LÀM BÀI THI (`mode === 'exam'`) - KHUNG 2 CỘT ĐỒNG NHẤT CHO MỌI PART
   // =========================================================================
   return (
-    <div className="ec-reading-font">
+    <div className="ec-reading-font [overflow-wrap:anywhere]">
       {/* Thẻ phát âm thanh ẩn cho câu/nhóm có audioUrl */}
       {audioGroupState && leftAudios.length > 0 && (
         <TestAudioPlayer
@@ -440,7 +444,7 @@ export default function TestQuestionRenderer({
             const selectedOptionId = answers[question.id]
             const isFlagged = flaggedSet.has(question.id)
             const isCurrent = activeQuestionId === question.id
-            const qMedia = isSingleQuestionFrame ? null : normalizeQuestionMedia(question)
+            const qMedia = answerMedia(question)
 
             return (
               <div

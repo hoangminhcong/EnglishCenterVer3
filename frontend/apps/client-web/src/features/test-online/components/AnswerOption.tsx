@@ -109,7 +109,7 @@ export default function AnswerOption({
         {isSelected && <span className="h-2 w-2 rounded-full bg-white" />}
       </span>
 
-      <div className="ec-reading-font flex flex-1 flex-col gap-1.5">
+      <div className="ec-reading-font flex min-w-0 flex-1 flex-col gap-1.5">
         <div className="flex flex-wrap items-baseline gap-2 text-[15.5px] leading-[1.6] text-[#1E293B]">
           <span className="font-semibold text-[#243B53]">{option.label}.</span>
           {texts.map((txt, idx) => (

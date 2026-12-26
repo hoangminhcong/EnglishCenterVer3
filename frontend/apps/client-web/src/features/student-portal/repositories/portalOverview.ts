@@ -19,7 +19,7 @@ const requestStates = {
 
 type Enrollment = Pick<StudentEnrollmentRecordDto, 'enrollmentCode' | 'classId' | 'classCode' | 'courseId'
   | 'courseName' | 'branchId' | 'branchName' | 'agreedTuitionVnd'> & {
-    enrollmentId: string; registeredAt: string; academicStatus: keyof typeof statuses
+    enrollmentId: string; registeredAt: string; academicStatus: keyof typeof statuses; studying?: boolean
   }
 type Grade = {
   gradeId: string; examDate?: string; category: 'MID' | 'FINAL'
@@ -102,6 +102,7 @@ export async function loadPortalOverview(studentId: string): Promise<StudentPort
   const sessions = new Map(data.sessions.map(s => [s.sessionId, s]))
   return {
     hasEnrollment: data.hasEnrollment, enrollmentId: data.enrollmentId, referenceToday: data.referenceToday,
+    studying: data.enrollments.some(e => e.studying ?? e.academicStatus === 'STUDYING'),
     student: { ...data.student, learningStatus: learning[data.student.learningStatus] },
     classInfo: c && { ...c, teacherName: c.teacherName ?? '', scheduleTime: c.timeSlot, roomName: c.roomLabel },
     enrollments: data.enrollments.map(e => ({

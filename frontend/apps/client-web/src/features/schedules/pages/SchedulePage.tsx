@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Info } from 'lucide-react'
 import PageBanner from '@/components/ui/PageBanner'
 import Pagination from '@/components/ui/Pagination'
@@ -26,6 +26,8 @@ export default function SchedulePage() {
   const [selectedBranchId, setSelectedBranchId] = useState<string>('')
   const [selectedMonth, setSelectedMonth] = useState<number>(defaultMonth)
   const [page, setPage] = useState<number>(1)
+  const resultsRef = useRef<HTMLDivElement>(null)
+  const [loadingHeight, setLoadingHeight] = useState<number>()
 
   const activeBranchId = selectedBranchId || branches[0]?.id || ''
   const activeBranch = branches.find((branch) => branch.id === activeBranchId)
@@ -35,22 +37,26 @@ export default function SchedulePage() {
     Boolean(activeBranchId),
   )
 
+  const loading = branchesState.loading || schedulesState.loading
   const schedules = schedulesState.data ?? []
   const paged = paginate(schedules, page, PAGE_SIZE)
   const startIndex = (paged.page - 1) * PAGE_SIZE
 
+  const resetResults = () => {
+    // Giữ chiều cao khung cũ trong lúc chờ lịch mới để không nhảy vị trí cuộn.
+    setLoadingHeight(resultsRef.current?.offsetHeight)
+    setPage(1)
+  }
+
   const handleSelectBranch = (branchId: string) => {
     setSelectedBranchId(branchId)
-    setPage(1)
+    resetResults()
   }
 
   const handleSelectMonth = (month: number) => {
     setSelectedMonth(month)
-    setPage(1)
+    resetResults()
   }
-
-  const isLoading = branchesState.loading || schedulesState.loading
-  const errorMessage = branchesState.error ?? schedulesState.error
 
   return (
     <div className="ec-font bg-[#F5FAFE] pb-16">
@@ -75,63 +81,64 @@ export default function SchedulePage() {
           )}
         </div>
 
-        {isLoading && <LoadingBlock label="Đang tải lịch khai giảng..." />}
-
-        {!isLoading && errorMessage && (
-          <ErrorBlock
-            message={errorMessage}
-            onRetry={() => {
-              branchesState.retry()
-              schedulesState.retry()
-            }}
-          />
-        )}
-
-        {!isLoading && !errorMessage && branches.length === 0 && (
+        {branchesState.error ? (
+          <ErrorBlock message={branchesState.error} onRetry={branchesState.retry} />
+        ) : !branchesState.loading && branches.length === 0 ? (
           <EmptyBlock title="Chưa có lịch khai giảng." />
-        )}
-
-        {!isLoading && !errorMessage && branches.length > 0 && (
+        ) : (
           <section className="rounded-xl border border-[#DCEAF3] bg-white p-4 shadow-sm sm:p-6">
-            <BranchTabs
-              branches={branches}
-              selectedBranchId={activeBranchId}
-              onSelectBranch={handleSelectBranch}
-            />
+            {branchesState.loading ? (
+              <div aria-hidden="true" className="flex gap-3 overflow-hidden border-b-[3px] border-[#75BDEB] pb-3 pt-1">
+                {[1, 2, 3, 4].map((key) => (
+                  <div key={key} className="h-10 w-28 shrink-0 rounded-lg bg-[#EAF6FD]" />
+                ))}
+              </div>
+            ) : (
+              <BranchTabs
+                branches={branches}
+                selectedBranchId={activeBranchId}
+                onSelectBranch={handleSelectBranch}
+              />
+            )}
 
             <MonthSelector selectedMonth={selectedMonth} onSelectMonth={handleSelectMonth} />
 
-            {schedules.length === 0 ? (
-              <ScheduleEmptyState
-                branchLabel={activeBranch?.shortLabel}
-                month={selectedMonth}
-                defaultMonth={defaultMonth}
-                onResetToDefault={
-                  selectedMonth !== defaultMonth
-                    ? () => handleSelectMonth(defaultMonth)
-                    : undefined
-                }
-              />
-            ) : (
-              <>
-                <ScheduleTable
-                  items={paged.items}
-                  startIndex={startIndex}
-                />
-
-                <div className="mt-4 flex flex-col justify-between gap-3 rounded-lg bg-[#F5FAFE] px-4 py-3 text-xs text-[#64748B] sm:flex-row sm:items-center">
-                  <span className="flex items-center gap-1.5">
-                    <Info className="h-4 w-4 shrink-0 text-[#F26522]" />
-                    Lịch học các lớp Cá nhân / Nhóm nhỏ có thể linh hoạt theo thời gian biểu của học viên.
-                  </span>
-                  {activeBranch && (
-                    <span className="font-medium text-[#243B53]">{activeBranch.address}</span>
-                  )}
+            <div ref={resultsRef} aria-busy={loading}>
+              {loading ? (
+                <div className="grid grid-cols-1" style={{ height: loadingHeight || '14rem' }}>
+                  <LoadingBlock label="Đang tải lịch khai giảng..." />
                 </div>
+              ) : schedulesState.error ? (
+                <ErrorBlock message={schedulesState.error} onRetry={schedulesState.retry} />
+              ) : schedules.length === 0 ? (
+                <ScheduleEmptyState
+                  branchLabel={activeBranch?.shortLabel}
+                  month={selectedMonth}
+                  defaultMonth={defaultMonth}
+                  onResetToDefault={
+                    selectedMonth !== defaultMonth
+                      ? () => handleSelectMonth(defaultMonth)
+                      : undefined
+                  }
+                />
+              ) : (
+                <>
+                  <ScheduleTable items={paged.items} startIndex={startIndex} />
 
-                <Pagination page={paged.page} totalPages={paged.totalPages} onChange={setPage} />
-              </>
-            )}
+                  <div className="mt-4 flex flex-col justify-between gap-3 rounded-lg bg-[#F5FAFE] px-4 py-3 text-xs text-[#64748B] sm:flex-row sm:items-center">
+                    <span className="flex items-center gap-1.5">
+                      <Info className="h-4 w-4 shrink-0 text-[#F26522]" />
+                      Lịch học các lớp Cá nhân / Nhóm nhỏ có thể linh hoạt theo thời gian biểu của học viên.
+                    </span>
+                    {activeBranch && (
+                      <span className="font-medium text-[#243B53]">{activeBranch.address}</span>
+                    )}
+                  </div>
+
+                  <Pagination page={paged.page} totalPages={paged.totalPages} onChange={setPage} />
+                </>
+              )}
+            </div>
           </section>
         )}
       </main>

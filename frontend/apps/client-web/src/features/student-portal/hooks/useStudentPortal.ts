@@ -23,6 +23,8 @@ export function useStudentCourseAccess(enabled = true) {
     checking: Boolean(user && enabled && portal.isPending),
     hasEnrollment: Boolean(user && portal.isSuccess && portal.data.hasEnrollment &&
       portal.data.student.id === user.id),
+    canRequestConsultation: !user || (portal.isSuccess && portal.data.student.id === user.id &&
+      !portal.data.studying),
     error: portal.isError && !(portal.error instanceof ApiClientError && portal.error.status === 403),
     retry: portal.refetch,
   };

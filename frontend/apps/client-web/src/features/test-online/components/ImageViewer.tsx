@@ -35,7 +35,7 @@ export default function ImageViewer({
 
   if (failed) {
     return (
-      <div className="flex aspect-video w-full flex-col items-center justify-center gap-1 rounded-xl border border-[#DCEAF3] bg-[#EAF6FD] p-4 text-[#2878B8]">
+      <div className="flex aspect-video w-full shrink-0 flex-col items-center justify-center gap-1 rounded-xl border border-[#DCEAF3] bg-[#EAF6FD] p-4 text-[#2878B8]">
         <ImageIcon className="h-8 w-8" />
         <span className="text-xs font-semibold">{alt}</span>
       </div>
@@ -44,27 +44,24 @@ export default function ImageViewer({
 
   return (
     <>
-      <figure className="group relative overflow-hidden rounded-xl border border-[#DCEAF3] bg-[#F5FAFE]">
-        <div className="relative flex items-center justify-center bg-slate-900/5">
-          <img
-            src={src}
-            alt={alt}
-            onError={() => setFailedSrc(src)}
-            className={`w-full object-contain ${compact ? 'max-h-40' : fullHeight ? 'h-auto' : 'max-h-[380px]'}`}
-          />
-
-          {!compact && (
-            <button
-              type="button"
-              onClick={() => setZoomed(true)}
-              aria-label="Phóng to hình ảnh"
-              className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-lg bg-black/65 px-2.5 py-1.5 text-xs font-semibold text-white backdrop-blur-xs transition hover:bg-black/80"
-            >
-              <ZoomIn className="h-3.5 w-3.5" />
-              Phóng to
-            </button>
-          )}
-        </div>
+      <figure className="w-full min-w-0 shrink-0 rounded-xl border border-[#DCEAF3] bg-[#F5FAFE] p-1.5">
+        <img
+          src={src}
+          alt={alt}
+          onError={() => setFailedSrc(src)}
+          className={`block h-auto w-full object-contain ${compact ? 'max-h-40' : fullHeight ? '' : 'max-h-[380px] lg:max-h-[min(380px,50dvh)]'}`}
+        />
+        {!compact && (
+          <button
+            type="button"
+            onClick={() => setZoomed(true)}
+            aria-label="Phóng to hình ảnh"
+            className="ml-auto flex items-center gap-1 rounded-lg px-3 py-2 text-xs font-semibold text-[#2878B8] hover:bg-[#EAF6FD]"
+          >
+            <ZoomIn className="h-3.5 w-3.5" />
+            Phóng to
+          </button>
+        )}
 
         {caption && (
           <figcaption className="border-t border-[#DCEAF3] bg-white px-3 py-2 text-center text-xs text-[#718096]">
@@ -83,16 +80,16 @@ export default function ImageViewer({
             if (e.target === e.currentTarget) setZoomed(false)
           }}
         >
-          <div className="relative max-h-[90vh] max-w-4xl overflow-hidden rounded-2xl bg-white p-2 shadow-2xl">
+          <div className="max-w-full rounded-2xl bg-white p-2 shadow-2xl">
             <button
               type="button"
               onClick={() => setZoomed(false)}
               aria-label="Đóng ảnh phóng to"
-              className="absolute right-4 top-4 rounded-full bg-black/70 p-2 text-white transition hover:bg-black"
+              className="mb-1 ml-auto flex rounded-full p-2 text-slate-700 transition hover:bg-slate-100"
             >
               <X className="h-5 w-5" />
             </button>
-            <img src={src} alt={alt} className="max-h-[84vh] w-auto rounded-xl object-contain" />
+            <img src={src} alt={alt} className="max-h-[calc(100dvh-5.5rem)] w-auto max-w-full object-contain" />
           </div>
         </div>
       )}

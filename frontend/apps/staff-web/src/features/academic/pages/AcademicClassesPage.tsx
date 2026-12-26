@@ -95,7 +95,9 @@ export function AcademicClassesPage() {
             'Giảng viên',
             ...(approval ? ['Duyệt'] : ['Sĩ số', 'Trạng thái']),
           ],
-          (query.data ?? []).map((r) => {
+          (query.data ?? []).flatMap((r) => {
+            const applicationId = r.applicationId
+            if (approval && (!applicationId || !r.teacherId || r.requestStatus !== 'PENDING')) return []
             return {
               key: r.classId + (r.applicationId ?? ''),
               cells: [
@@ -112,18 +114,18 @@ export function AcademicClassesPage() {
                         type="button"
                         className="section-row-action"
                         disabled={!can('classes.update') || !r.canApprove || save.isPending}
-                        onClick={() =>
-                          save.mutate(() => trainingApi.approve(r.classId, r.version, r.applicationId))
-                        }
+                        onClick={() => {
+                          if (applicationId) save.mutate(() => trainingApi.approve(r.classId, r.version, applicationId))
+                        }}
                       >
-                        {r.applicationId ? 'Duyệt đơn' : 'Duyệt mở lớp'}
+                        Duyệt đơn
                       </button>,
                     ]
                   : [r.enrolledCount + '/' + r.capacity, approvalLabels[r.approvalStatus]]),
               ],
             }
           }),
-          approval ? 'Chưa có lớp cần duyệt theo bộ lọc này.' : 'Chưa có lớp phù hợp với bộ lọc.',
+          approval ? 'Chưa có đơn nhận dạy nào chờ duyệt theo bộ lọc này.' : 'Chưa có lớp phù hợp với bộ lọc.',
         )}
       </div>
       {open &&

@@ -308,6 +308,9 @@ components:
         academicStatus:
           type: string
           enum: [STUDYING, ON_HOLD, COMPLETED, STOPPED, TRANSFERRED]
+        studying:
+          type: boolean
+          description: Ghi danh còn hiệu lực với trạng thái STUDYING tại lớp chưa kết thúc hoặc hủy. Cho phép đăng ký tư vấn khi không còn ghi danh nào đang học.
         commitment:
           type: string
           enum: [VALID, LOST, UNDETERMINED]

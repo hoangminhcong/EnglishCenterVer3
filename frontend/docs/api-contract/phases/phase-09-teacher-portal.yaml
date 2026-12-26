@@ -171,6 +171,7 @@ paths:
       tags: [TeacherSchedule]
       operationId: listTeacherTeachingPlans
       summary: "#125 Xem kế hoạch giảng dạy các buổi của lớp phụ trách"
+      description: Lịch và quyền xem theo lớp phụ trách. Chủ đề, nội dung và tìm kiếm dùng giáo trình mới nhất theo tên khóa và số buổi. Buổi chưa có giáo trình giữ nội dung riêng của lớp.
       security:
         - bearerAuth: []
       x-permission: teaching-plan.view

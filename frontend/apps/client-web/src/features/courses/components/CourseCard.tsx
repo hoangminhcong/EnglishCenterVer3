@@ -1,3 +1,4 @@
+import { useCanRequestConsultation } from '@/features/consultation/consultationAccess'
 import { Link } from 'react-router-dom'
 import { CheckCircle2, ChevronRight, Clock, GraduationCap, Target } from 'lucide-react'
 import ImageBox from '@/components/ui/ImageBox'
@@ -10,6 +11,7 @@ interface CourseCardProps {
 }
 
 export default function CourseCard({ course, onConsultClick }: CourseCardProps) {
+  const canRequestConsultation = useCanRequestConsultation()
   const detailPath = `/courses/${course.slug}`
   const isOpen = course.status === 'active'
   const summaryText = course.shortDescription?.trim() || course.description?.trim() || ''
@@ -22,7 +24,7 @@ export default function CourseCard({ course, onConsultClick }: CourseCardProps) 
           src={course.thumbnail || course.image}
           alt={course.name}
           label={course.code}
-          className="aspect-[16/9] w-full transition-transform duration-300 group-hover:scale-[1.02]"
+          className="aspect-video w-full"
         />
 
         {/* Trạng thái mở đăng ký / tạm ngừng */}
@@ -105,14 +107,16 @@ export default function CourseCard({ course, onConsultClick }: CourseCardProps) 
             Xem chi tiết <ChevronRight className="h-4 w-4" />
           </Link>
 
-          <button
-            type="button"
-            disabled={!isOpen}
-            onClick={() => onConsultClick(course)}
-            className="inline-flex flex-1 items-center justify-center rounded-lg border-2 border-[#2878B8] bg-white px-4 py-2.5 text-sm font-bold text-[#2878B8] transition hover:bg-[#EAF6FD] disabled:cursor-not-allowed disabled:border-gray-200 disabled:bg-gray-50 disabled:text-gray-400"
-          >
-            Đăng ký tư vấn
-          </button>
+          {canRequestConsultation && (
+            <button
+              type="button"
+              disabled={!isOpen}
+              onClick={() => onConsultClick(course)}
+              className="inline-flex flex-1 items-center justify-center rounded-lg border-2 border-[#2878B8] bg-white px-4 py-2.5 text-sm font-bold text-[#2878B8] transition hover:bg-[#EAF6FD] disabled:cursor-not-allowed disabled:border-gray-200 disabled:bg-gray-50 disabled:text-gray-400"
+            >
+              Đăng ký tư vấn
+            </button>
+          )}
         </div>
       </div>
     </article>

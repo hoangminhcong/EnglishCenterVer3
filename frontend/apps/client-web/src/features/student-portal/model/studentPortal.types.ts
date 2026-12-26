@@ -416,6 +416,7 @@ export interface CreateSupportRequestInput {
 
 export interface StudentPortalDataset {
   hasEnrollment: boolean;
+  studying: boolean;
   enrollmentId?: string | null;
   student: StudentProfile;
   classInfo: StudentClassInfo | null;

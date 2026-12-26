@@ -39,12 +39,12 @@ export default function ConsultationSection() {
             </div>
 
             <div className="relative mt-6 flex w-full max-w-lg flex-col items-center sm:block">
-              <div className="relative w-72 sm:w-80 lg:w-[360px]">
+              <div className="relative w-72 max-w-full sm:w-80 lg:w-[360px]">
                 {!imageFailed ? (
                   <img
                     src={consultationImage}
                     alt={featured?.name ?? ''}
-                    className="aspect-[4/3] w-full rounded-2xl object-cover shadow-xl"
+                    className="aspect-[4/3] w-full rounded-2xl bg-white object-contain shadow-xl"
                     onError={() => setFailedSrc(consultationImage)}
                   />
                 ) : (

@@ -3,6 +3,7 @@ import { CircleAlert, CircleCheck, LoaderCircle, X } from 'lucide-react'
 import { useCenterInfo } from '@/hooks/useCenterInfo'
 import { isValidEmail, isValidVnPhone } from '@/utils/validators'
 import { scheduleApi } from '@/features/schedules/api/scheduleApi'
+import { useCanRequestConsultation } from '@/features/consultation/consultationAccess'
 import type { PublicScheduleItem, ScheduleBranch, ScheduleCourse } from '@/features/schedules/types'
 
 interface ConsultationModalProps {
@@ -64,6 +65,7 @@ export default function ConsultationModal({
   courses,
   onClose,
 }: ConsultationModalProps) {
+  const canRequestConsultation = useCanRequestConsultation()
   const { data: centerInfo } = useCenterInfo()
   const defaultCourseLabel = schedule
     ? `${schedule.courseName} ${schedule.courseSubtitle}`.trim()
@@ -84,15 +86,15 @@ export default function ConsultationModal({
 
   // Đóng Modal khi nhấn phím Escape
   useEffect(() => {
-    if (!open) return
+    if (!open || !canRequestConsultation) return
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose()
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [open, onClose])
+  }, [open, onClose, canRequestConsultation])
 
-  if (!open || !schedule) return null
+  if (!open || !schedule || !canRequestConsultation) return null
 
   const updateField = (field: keyof FormValues, value: string) => {
     setValues((prev) => ({ ...prev, [field]: value }))
@@ -125,10 +127,10 @@ export default function ConsultationModal({
       })
       setSubmitStatus({ type: 'success', message: response.message })
       setValues((prev) => ({ ...prev, fullName: '', phone: '', email: '', note: '' }))
-    } catch {
+    } catch (error) {
       setSubmitStatus({
         type: 'error',
-        message: 'Không thể gửi đăng ký lúc này. Vui lòng thử lại sau ít phút.',
+        message: error instanceof Error ? error.message : 'Không thể gửi đăng ký lúc này. Vui lòng thử lại sau ít phút.',
       })
     } finally {
       setSubmitting(false)

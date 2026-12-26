@@ -84,7 +84,7 @@ export function TestsListPage() {
       notify({
         tone: 'success',
         title: 'Đã khởi tạo đề thi TOEIC nháp',
-        description: `${created.title} (${created.code})`,
+        description: created.title,
       })
       navigate(`/learning/tests/${created.id}`)
     },
@@ -100,7 +100,7 @@ export function TestsListPage() {
       notify({
         tone: 'success',
         title: 'Đã nhân bản đề thi sang bản nháp mới (ID mới độc lập)',
-        description: `${cloned.title} (${cloned.code})`,
+        description: cloned.title,
       })
     },
     onError: (err) => {

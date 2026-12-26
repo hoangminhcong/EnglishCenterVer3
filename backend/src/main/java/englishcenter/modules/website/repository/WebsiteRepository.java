@@ -9,6 +9,7 @@ import java.util.LinkedHashMap;
 import org.springframework.jdbc.core.RowCallbackHandler;
 import java.util.UUID;
 
+import englishcenter.modules.student.repository.EnrollmentSql;
 import englishcenter.modules.website.dto.WebsiteDtos.*;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -110,9 +111,23 @@ public class WebsiteRepository {
                 rs.getString("status"))).list();
     }
 
-    public boolean insertLead(UUID id, PublicConsultationRequest input) {
-        // Kiểm tra khóa học và cơ sở đang hoạt động ngay trong câu ghi, tránh nhận mã đã ngừng.
+    public record LeadResult(boolean studying, boolean created) {}
+
+    public LeadResult insertLead(UUID id, UUID studentId, PublicConsultationRequest input) {
+        // Kiểm tra cả khách chưa đăng nhập và lượt ghi danh mới chỉ có hồ sơ Sale.
         return jdbc.sql("""
+                WITH studying AS (
+                    SELECT 1 FROM enrollments e JOIN classes c ON c.id=e.class_id
+                    LEFT JOIN leads l ON l.id=e.lead_id
+                    LEFT JOIN student_profiles p ON p.id=COALESCE(e.student_id, l.linked_student_id)
+                    LEFT JOIN user_accounts u ON u.id=p.user_id
+                    WHERE %s AND (p.id=? OR EXISTS (
+                        SELECT 1 FROM (VALUES (p.phone,p.email), (u.phone,u.email), (l.phone,l.email)) contact(phone,email)
+                        WHERE lower(btrim(contact.email))=NULLIF(?, '')
+                           OR regexp_replace(regexp_replace(contact.phone, '[[:space:]().-]', '', 'g'),
+                                             '^([+]84|84(?=[0-9]{9}$))', '0')=?
+                    ))
+                ), created AS (
                 INSERT INTO leads(id, full_name, phone, email, school_or_work, facebook_url, purpose, current_level,
                     target_score_text, interested_course_id, interested_course_label, preferred_branch_id,
                     preferred_contact_time, note, bucket)
@@ -122,9 +137,14 @@ public class WebsiteRepository {
                 LEFT JOIN branches b ON b.id=x.branch_id AND b.is_active
                 WHERE (x.course_id IS NULL OR c.id IS NOT NULL)
                   AND (x.branch_id IS NULL OR b.id IS NOT NULL)
-                """).params(id, input.fullName(), input.phone(), input.email(), input.schoolOrWork(),
+                  AND NOT EXISTS (SELECT 1 FROM studying)
+                RETURNING id
+                )
+                SELECT EXISTS (SELECT 1 FROM studying) AS studying, EXISTS (SELECT 1 FROM created) AS created
+                """.formatted(EnrollmentSql.STUDYING)).params(studentId, input.email(), input.phone(),
+                        id, input.fullName(), input.phone(), input.email(), input.schoolOrWork(),
                         input.facebookUrl(), input.purpose(), input.currentLevel(), input.targetScoreText(),
                         input.interestedCourseLabel(), input.preferredContactTime(), input.note(),
-                        input.interestedCourseId(), input.preferredBranchId()).update() == 1;
+                        input.interestedCourseId(), input.preferredBranchId()).query(LeadResult.class).single();
     }
 }

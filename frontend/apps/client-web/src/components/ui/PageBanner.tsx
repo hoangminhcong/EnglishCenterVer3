@@ -19,7 +19,7 @@ export default function PageBanner({ title, subtitle, badge, image }: Props) {
         <img
           src={image}
           alt=""
-          className="absolute inset-0 h-full w-full object-cover opacity-20 mix-blend-luminosity"
+          className="absolute inset-0 size-full object-contain opacity-20 mix-blend-luminosity"
           onError={() => setFailedSrc(image ?? null)}
         />
       )}

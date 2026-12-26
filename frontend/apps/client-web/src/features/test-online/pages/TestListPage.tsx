@@ -1,3 +1,4 @@
+import { useCanRequestConsultation } from '@/features/consultation/consultationAccess'
 import { useMemo, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { GraduationCap, Headphones, History, MousePointerClick } from 'lucide-react'
@@ -12,6 +13,7 @@ import { TestCollectionTimeline } from '@/features/test-online/components/TestCo
 import type { TestSkillCategory } from '@/features/test-online/types/test.types'
 
 export default function TestListPage() {
+  const canRequestConsultation = useCanRequestConsultation()
   const { state } = useLocation()
   const { checking, hasEnrollment } = useStudentCourseAccess(Boolean(state?.enrollmentRequired))
   const { data: centerInfo } = useCenterInfo()
@@ -157,31 +159,33 @@ export default function TestListPage() {
 
             
 
-            <button
-              type="button"
-              onClick={scrollToConsultation}
-              className="group block w-full overflow-hidden rounded-xl border border-[#DCEAF3] bg-white text-left shadow-xs transition hover:-translate-y-0.5 hover:shadow-md"
-            >
-              <div className="flex items-center justify-center gap-1.5 bg-white px-3 py-2 text-xs font-extrabold uppercase italic text-[#243B53]">
-                <span>NHẬN TƯ VẤN LỘ TRÌNH</span>
-                <MousePointerClick className="h-4 w-4 text-[#F26522]" />
-              </div>
-              <div className="relative overflow-hidden bg-gradient-to-br from-[#75BDEB] to-[#2878B8] p-5 text-white">
-                <span className="text-xs font-bold uppercase tracking-wider text-white/95">
-                  LỘ TRÌNH CÁ NHÂN HÓA
-                </span>
-                <h3 className="mt-1 text-2xl font-black uppercase leading-tight text-[#FFE4D6]">
-                  1 KÈM 1 &amp; LỚP NHÓM
-                </h3>
-                <p className="mt-1 text-xs font-bold uppercase tracking-wide text-white">
-                  DÀNH CHO NGƯỜI MẤT GỐC &amp; BẬN RỘN
-                </p>
-                <div className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[#F26522] px-3 py-1 text-[11px] font-bold text-white">
-                  <Headphones className="h-3.5 w-3.5" />
-                  <span>Đăng ký tư vấn ngay</span>
+            {canRequestConsultation && (
+              <button
+                type="button"
+                onClick={scrollToConsultation}
+                className="group block w-full overflow-hidden rounded-xl border border-[#DCEAF3] bg-white text-left shadow-xs transition hover:-translate-y-0.5 hover:shadow-md"
+              >
+                <div className="flex items-center justify-center gap-1.5 bg-white px-3 py-2 text-xs font-extrabold uppercase italic text-[#243B53]">
+                  <span>NHẬN TƯ VẤN LỘ TRÌNH</span>
+                  <MousePointerClick className="h-4 w-4 text-[#F26522]" />
                 </div>
-              </div>
-            </button>
+                <div className="relative overflow-hidden bg-gradient-to-br from-[#75BDEB] to-[#2878B8] p-5 text-white">
+                  <span className="text-xs font-bold uppercase tracking-wider text-white/95">
+                    LỘ TRÌNH CÁ NHÂN HÓA
+                  </span>
+                  <h3 className="mt-1 text-2xl font-black uppercase leading-tight text-[#FFE4D6]">
+                    1 KÈM 1 &amp; LỚP NHÓM
+                  </h3>
+                  <p className="mt-1 text-xs font-bold uppercase tracking-wide text-white">
+                    DÀNH CHO NGƯỜI MẤT GỐC &amp; BẬN RỘN
+                  </p>
+                  <div className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[#F26522] px-3 py-1 text-[11px] font-bold text-white">
+                    <Headphones className="h-3.5 w-3.5" />
+                    <span>Đăng ký tư vấn ngay</span>
+                  </div>
+                </div>
+              </button>
+            )}
           </aside>
         </div>
       </div>

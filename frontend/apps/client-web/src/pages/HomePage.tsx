@@ -1,3 +1,4 @@
+import { useCanRequestConsultation } from '@/features/consultation/consultationAccess'
 import { useAuth } from '@/features/auth/hooks/useAuth'
 import { Link } from 'react-router-dom'
 import { Award, ChevronRight, Compass, Users } from 'lucide-react'
@@ -29,6 +30,7 @@ const features = [
 ]
 
 export default function HomePage() {
+  const canRequestConsultation = useCanRequestConsultation()
   const { user } = useAuth()
   const { data: centerInfo } = useCenterInfo()
   const { data: media } = useSiteMedia()
@@ -61,13 +63,15 @@ export default function HomePage() {
               >
                 Khám phá khóa học <ChevronRight className="h-4 w-4" />
               </Link>
-              <button
-                type="button"
-                onClick={scrollToForm}
-                className="inline-flex items-center gap-2 rounded-lg bg-[#F26522] px-6 py-3.5 text-sm font-extrabold uppercase tracking-wide text-white shadow-md transition hover:-translate-y-0.5 hover:bg-[#d95314]"
-              >
-                Tư vấn lộ trình miễn phí
-              </button>
+              {canRequestConsultation && (
+                <button
+                  type="button"
+                  onClick={scrollToForm}
+                  className="inline-flex items-center gap-2 rounded-lg bg-[#F26522] px-6 py-3.5 text-sm font-extrabold uppercase tracking-wide text-white shadow-md transition hover:-translate-y-0.5 hover:bg-[#d95314]"
+                >
+                  Tư vấn lộ trình miễn phí
+                </button>
+              )}
             </div>
           </div>
 

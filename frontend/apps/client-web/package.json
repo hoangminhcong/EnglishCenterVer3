@@ -8,7 +8,7 @@
     "build": "tsc -b && vite build --mode client",
     "lint": "oxlint -c ../../.oxlintrc.json src tests",
     "typecheck": "tsc -b",
-    "test": "node --import ./tests/register-hooks.mjs --test ./tests/clientWebCleanup.test.ts ./tests/authForms.test.mjs ./tests/articlesCache.test.mjs ./tests/testOnlineAudio.test.mjs ./tests/httpIntegration.test.mjs ./tests/vocabulary.test.mjs",
+    "test": "node --import ./tests/register-hooks.mjs --test ./tests/clientWebCleanup.test.ts ./tests/authForms.test.mjs ./tests/articlesCache.test.mjs ./tests/testOnlineAudio.test.mjs ./tests/contentLayout.test.mjs ./tests/httpIntegration.test.mjs ./tests/vocabulary.test.mjs",
     "preview": "vite preview --mode client"
   },
   "dependencies": {

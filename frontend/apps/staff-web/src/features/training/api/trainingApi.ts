@@ -44,7 +44,7 @@ export const trainingApi = {
   listAllCenterClasses: () => get<ActualTrainingClassRecord[]>('/staff/training/center-classes'),
   academicClasses: (params: QueryParams) => get<ActualTrainingClassRecord[]>(academic, params),
   createClass: (body: Row) => staffRequest<ActualTrainingClassRecord>('POST', academic, body),
-  approve: (id: string, version: number, applicationId: string | null) =>
+  approve: (id: string, version: number, applicationId: string) =>
     staffRequest<ActualTrainingClassRecord>('POST', academic + '/' + encodeURIComponent(id) + '/approve', {
       version, applicationId,
     }),

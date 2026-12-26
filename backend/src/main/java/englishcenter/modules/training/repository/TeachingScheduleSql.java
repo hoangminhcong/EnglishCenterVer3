@@ -3,6 +3,15 @@ package englishcenter.modules.training.repository;
 final class TeachingScheduleSql {
     private TeachingScheduleSql() {}
 
+    // Danh sách duyệt và thao tác chốt đơn phải cùng kiểm tra tư cách giảng viên.
+    static final String PENDING_APPLICATION = """
+            JOIN teacher_class_applications app ON app.class_id=c.id AND app.status='PENDING'
+            JOIN employee_profiles t ON t.id=app.teacher_id
+            JOIN user_accounts u ON u.id=t.user_id AND u.status='ACTIVE' AND u.portal_type='STAFF'
+            JOIN user_role_assignments ra ON ra.user_id=u.id
+            JOIN roles r ON r.id=ra.role_id AND r.code='TEACHER'
+            """;
+
     // Dùng chung cho lịch dự kiến và khi giáo vụ tạo buổi học. Thứ Việt Nam bắt đầu từ 2.
     static final String PLANNED_DATES = """
             SELECT c.start_date + d AS session_date, row_number() OVER (ORDER BY d) AS n

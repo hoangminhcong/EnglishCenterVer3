@@ -24,7 +24,8 @@ public final class TrainingDtos {
     public record CreateClass(@NotNull UUID courseId, @NotNull UUID branchId, @NotBlank String scheduleId,
             @NotNull LocalDate startDate, @Size(max = 80) String roomLabel, @Min(1) Integer capacity) {}
 
-    public record ApproveClass(@NotNull @Min(1) Integer version, UUID applicationId) {}
+    public record ApproveClass(@NotNull @Min(1) Integer version,
+            @NotNull(message = "Vui lòng chọn đơn nhận dạy của giảng viên.") UUID applicationId) {}
 
     public record TeachingRequest(@NotNull UUID classId, String note) {}
     public record Application(UUID id, UUID classId, String status) {}

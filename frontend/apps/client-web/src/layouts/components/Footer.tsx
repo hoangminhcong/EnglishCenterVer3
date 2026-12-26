@@ -1,3 +1,4 @@
+import { useCanRequestConsultation } from '@/features/consultation/consultationAccess'
 import { ChevronRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { navItems } from '@/config/center-info'
@@ -13,10 +14,11 @@ import './Footer.css'
 const quickLinks = navItems.flatMap(({ children, label, to }) => children ?? (to ? [{ label, to }] : []))
 
 export default function Footer() {
+  const canRequestConsultation = useCanRequestConsultation()
   const { data: centerInfo, error } = useCenterInfo()
   return (
     <>
-      <ConsultationSection />
+      {canRequestConsultation && <ConsultationSection />}
 
       <footer className="ec-footer ec-font text-sm">
         <div className="mx-auto max-w-7xl px-5 sm:px-8 md:pl-16 md:pr-24 min-[1440px]:px-8">

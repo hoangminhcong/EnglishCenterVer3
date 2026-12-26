@@ -20,7 +20,7 @@ function AchievementThumbnail({ source, name }: { source?: string; name: string 
   return (
     <span aria-hidden="true" className="section-score grid size-14 shrink-0 place-items-center overflow-hidden rounded-xl border text-sm font-bold">
       {source && !failed
-        ? <img src={source} alt="" className="size-full object-cover" onError={() => setFailed(true)} />
+        ? <img src={source} alt="" className="size-full min-h-0 min-w-0 object-contain" onError={() => setFailed(true)} />
         : getInitials(name)}
     </span>
   )

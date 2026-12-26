@@ -34,10 +34,16 @@ public class WebsiteService {
     }
 
     @Transactional
-    public ConsultationResponse submit(PublicConsultationRequest input) {
+    public ConsultationResponse submit(UUID studentId, PublicConsultationRequest input) {
         UUID id = UUID.randomUUID();
         try {
-            if (!website.insertLead(id, input)) {
+            var result = website.insertLead(id, studentId, input);
+            if (result.studying()) {
+                // Không tiết lộ hồ sơ hay lớp học từ số điện thoại trên form công khai.
+                throw new ApiException(BAD_REQUEST,
+                        "Không thể nhận đăng ký tư vấn với thông tin này. Vui lòng liên hệ trung tâm nếu cần hỗ trợ.");
+            }
+            if (!result.created()) {
                 throw new ApiException(BAD_REQUEST, "Khóa học hoặc cơ sở không còn nhận tư vấn. Vui lòng chọn lại.");
             }
         } catch (DuplicateKeyException ex) {

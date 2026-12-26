@@ -51,15 +51,16 @@ public class AcademicService {
         requireAcademic(user, "classes.update");
         var state = availableClass(id);
         if (state.version() != input.version()) throw staleClass();
-        UUID teacher = null;
-        if (input.applicationId() != null) {
-            teacher = academic.lockApplicant(id, input.applicationId()).orElseThrow(() ->
-                    new ApiException(CONFLICT, "Đơn nhận dạy không còn hợp lệ cho lớp này."));
-        } else if (state.approved() || academic.hasPending(id)) {
-            throw new ApiException(CONFLICT, "Hãy tải lại và chọn đơn nhận dạy cần duyệt.");
+        if (input.applicationId() == null) {
+            throw new ApiException(BAD_REQUEST, "Vui lòng chọn đơn nhận dạy của giảng viên.");
+        }
+        UUID teacher = academic.lockApplicant(id, input.applicationId()).orElseThrow(() ->
+                new ApiException(CONFLICT, "Đơn nhận dạy không còn hợp lệ cho lớp này."));
+        if (academic.conflictingSchedule(id, teacher)) {
+            throw new ApiException(CONFLICT, "Giảng viên đã có buổi dạy trùng lịch với lớp này.");
         }
 
-        // Có thể mở tuyển sinh trước khi chốt giảng viên. Chỉ lập lịch một lần.
+        // Lớp đã mở theo quy trình cũ có lịch sẵn, chỉ cần chốt giảng viên.
         if (!state.approved()) {
             String days = state.scheduleId().split("-", 2)[0];
             if (!days.matches("[2-7]+") || days.chars().distinct().count() != days.length()) {
@@ -69,13 +70,8 @@ public class AcademicService {
                 throw new ApiException(CONFLICT, "Lịch học đã thay đổi, không thể tạo trùng buổi.");
             }
         }
-        if (teacher != null) {
-            if (academic.conflictingSchedule(id, teacher)) {
-                throw new ApiException(CONFLICT, "Giảng viên đã có buổi dạy trùng lịch với lớp này.");
-            }
-            academic.review(id, input.applicationId(), user.userId());
-        }
-        if (academic.approve(id, teacher, input.version()) != 1) throw staleClass();
+        if (academic.approve(id, input.applicationId(), input.version()) != 1) throw staleClass();
+        academic.review(id, input.applicationId(), user.userId());
         return training.findClass(id);
     }
 
@@ -149,10 +145,12 @@ public class AcademicService {
             throw new ApiException(BAD_REQUEST, "Khóa học chỉ có " + limit + " buổi.");
         }
         var lessons = syllabus.lessons(courseId);
+        UUID ownerId = courseId;
         if (id != null) {
             if (input.version() == null) throw new ApiException(BAD_REQUEST, "Thiếu phiên bản buổi học.");
             var current = lessons.stream().filter(l -> l.id().equals(id)).findFirst()
                     .orElseThrow(() -> new ApiException(NOT_FOUND, "Không tìm thấy buổi học trong khóa này."));
+            ownerId = current.courseId();
             if (current.version() != input.version()) {
                 throw new ApiException(CONFLICT, "Buổi học đã được cập nhật. Vui lòng tải lại.");
             }
@@ -160,7 +158,7 @@ public class AcademicService {
         if (lessons.stream().anyMatch(l -> l.sessionNumber() == input.sessionNumber() && !l.id().equals(id))) {
             throw new ApiException(CONFLICT, "Số buổi này đã tồn tại trong khóa học.");
         }
-        Lesson saved = syllabus.save(courseId, id, input);
+        Lesson saved = syllabus.save(ownerId, id, input);
         syllabus.syncClassSessions(courseId, saved);
         return saved;
     }

@@ -109,7 +109,7 @@ public class TrainingRepository {
                        effective.status, c.approval_status, effective.recruitment_status, c.teaching_status,
                        app.id AS application_id, app.status AS request_status,
                 """ + applicationFields + """
-                       (:approve AND (c.approval_status='PENDING' OR app.id IS NOT NULL)) AS can_approve,
+                       (:approve AND app.id IS NOT NULL) AS can_approve,
                        c.is_published_on_web AS is_published, c.version
                 """ + CLASS_ROWS + """
                 CROSS JOIN LATERAL (
@@ -123,20 +123,19 @@ public class TrainingRepository {
                                AS attendance_rate_percent
                     FROM attendance_records a WHERE a.class_id=c.id
                 ) attendance
-                """ + " LEFT JOIN teacher_class_applications app ON app.class_id=c.id AND ";
+                """;
         var args = new HashMap<String, Object>();
         args.put("today", LocalDate.now(clock));
         args.put("approve", view.approvals() && view.canAct());
-        if (view.applicant() != null) {
-            sql += "app.teacher_id=:teacher " + TEACHER
+        if (view.approvals()) {
+            sql += TeachingScheduleSql.PENDING_APPLICATION + " WHERE " + UNASSIGNED;
+        } else if (view.applicant() != null) {
+            sql += " LEFT JOIN teacher_class_applications app ON app.class_id=c.id AND app.teacher_id=:teacher " + TEACHER
                     + " LEFT JOIN LATERAL (" + TeachingScheduleSql.FIRST_CONFLICT + ") clash ON TRUE WHERE " + UNASSIGNED;
             args.put("apply", view.canAct());
             args.put("teacher", view.applicant());
-        } else if (view.approvals()) {
-            sql += "app.status='PENDING' " + TEACHER + " WHERE " + UNASSIGNED
-                    + " AND (c.approval_status='PENDING' OR app.id IS NOT NULL)";
         } else {
-            sql += "FALSE " + TEACHER + " WHERE TRUE";
+            sql += " LEFT JOIN teacher_class_applications app ON FALSE " + TEACHER + " WHERE TRUE";
         }
         if (view.id() != null) {
             sql += " AND c.id=:classId";

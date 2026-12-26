@@ -114,6 +114,14 @@
 
 ## Phase 05 · Website công khai
 
+### Điều kiện nhận tư vấn (25/12/2026)
+
+- Web ẩn biểu mẫu và các nút tư vấn khi học viên còn ít nhất một lượt ghi danh đang học. Lịch khai giảng, thông tin khóa học và liên hệ trung tâm vẫn hiển thị. API #33 trả thêm `studying` cho từng lượt ghi danh để phân biệt khóa đang học với lịch sử học tập.
+- API #20 kiểm tra tài khoản nếu có phiên đăng nhập và đối chiếu số điện thoại, email với hồ sơ học viên, tài khoản và khách hàng. Chỉ chặn lượt ghi danh `ENROLLED`, `STUDYING` ở lớp chưa hoàn thành hoặc hủy, bao gồm lớp sắp khai giảng. Kiểm tra và tạo đơn dùng chung một câu SQL.
+- Java 25 `clean verify` đạt 75/75 với PostgreSQL tạm. Frontend đạt 72/72, lint và build thành công. Đã kiểm tra hiển thị bằng trình duyệt với phiên mô phỏng. Không thay đổi schema hoặc ghi đơn thử trên DB thật.
+
+### Triển khai ban đầu
+
 - Đã triển khai đủ [10 API #11–20](../../frontend/docs/api-contract/phases/phase-05-public-website.yaml) trong `modules/website`, dùng lại `CmsService` và `CourseService`. `SecurityConfig` đã mở 9 route `GET /public/*` và `POST /public/consultations` (JSON).
 - `GET /public/schedules` lọc lớp đã duyệt và công khai (`is_published_on_web = true`, `approval_status = 'APPROVED'`) theo `branchId`, `courseId`, `month`, `year`, trả đủ `courseSubtitle`, `branchShortLabel`, `studyDays`, `startTime`, `endTime`. `POST /public/consultations` chuẩn hóa SĐT Việt Nam, nhận đủ 5 trường thông tin bổ sung (`facebookUrl`, `schoolOrWork`, `purpose`, `currentLevel`, `targetScoreText`) cùng `source`, `scheduleId` tùy chọn và lưu vào `leads` (`bucket = 'WEB_UNASSIGNED'`).
 - `client-web` đã nối HTTP cho toàn bộ 10 luồng công khai: thông tin trung tâm (`useCenterInfo`), hệ thống cơ sở (`branchApi`), danh sách và chi tiết khóa học (`courseApi`), lịch khai giảng chỉ hiển thị lớp công khai từ DB (`scheduleApi`, `SchedulePage`), vinh danh học viên (`achievements.ts`), tin tức và chi tiết bài viết (`newsApi`) và form đăng ký tư vấn (`consultationApi`, `ConsultationForm`, `ConsultationModal`).
@@ -131,6 +139,12 @@
 
 ## Phase 07 · Lớp, giáo trình và giám sát đào tạo
 
+### Duyệt đơn nhận dạy và chia sẻ giáo trình (25/12/2026)
+
+- Tab Duyệt lớp và API #110 yêu cầu một đơn nhận dạy hợp lệ. Đã kiểm tra trên trình duyệt với dữ liệu mô phỏng, gồm lớp chưa có đơn và nhiều giảng viên cùng đăng ký. Kiểm thử PostgreSQL bao gồm đơn sai lớp, tài khoản bị khóa, lịch phát sinh trùng và lớp đã mở theo quy trình cũ.
+- Giảng viên và học viên dùng chung giáo trình theo tên khóa và số buổi. Hệ thống bỏ khoảng trắng ở hai đầu và không phân biệt hoa thường. Khi có nhiều bản cho cùng buổi, hệ thống chọn bản cập nhật gần nhất. Lịch học, điểm danh và quyền truy cập vẫn riêng theo lớp.
+- Java 25 chạy `verify` đạt 74/74 với hai DB PostgreSQL tạm. Lint, test, kiểm tra kiểu và build cả hai portal đều qua. Đã đối chiếu giáo trình trên DB thật ở chế độ chỉ đọc. Không thay đổi schema hoặc phân công giảng viên cho các lớp cũ.
+
 ### Cập nhật kiểm tra trùng lịch nhận dạy (17/12/2026)
 
 - API #123 trả mã lớp và ngày trùng đầu tiên trên tab OPEN. Trang Lịch giảng dạy của staff-web hiện cảnh báo thay nút Nộp đơn. API #124 kiểm tra lại trước khi lưu đơn và trả 409 nếu lịch đã thay đổi gây trùng.
@@ -141,8 +155,8 @@
 ### Triển khai ban đầu
 
 - Đã nối [9 API #89–91 và #108–113](../../frontend/docs/api-contract/phases/phase-07-academic-classes-syllabus.yaml). Giáo vụ mở lớp theo UUID khóa và cơ sở, ngày khai giảng, mã ca, phòng và sức chứa. Lớp mới chờ duyệt, chưa mở tuyển sinh. Khi duyệt, lớp mở tuyển sinh và Sale có thể ghi danh trực tiếp nếu còn chỗ. Website tiếp tục dùng #15 với các điều kiện công khai của Phase 05.
-- Giáo vụ quản lý nội dung theo số buổi của khóa. Duyệt lớp tạo đủ số buổi theo mã ca 246 hoặc 357, bắt đầu từ ngày học hợp lệ đầu tiên kể từ ngày khai giảng. Mỗi buổi lưu nội dung giáo trình tại thời điểm duyệt. Buổi chưa có giáo trình có liên kết rỗng và nội dung trống. Việc sửa giáo trình sau đó không ghi đè lịch đã sinh.
-- Đã nối thêm [#121–125](../../frontend/docs/api-contract/phases/phase-09-teacher-portal.yaml) để giảng viên xem tổng quan, danh sách lớp phụ trách, lịch tháng, nộp đơn và xem kế hoạch giảng dạy. Giáo vụ duyệt một đơn và từ chối các đơn chờ còn lại trong cùng giao dịch. Nếu chưa có đơn, Giáo vụ có thể duyệt mở lớp trước và phân công sau mà vẫn giữ lịch cũ.
+- Giáo vụ soạn giáo trình theo tên khóa và số buổi. Các lớp cùng tên khóa dùng chung nội dung, kể cả khi khác mã lớp, cơ sở hoặc mã khóa. Khi trùng tên và số buổi, hệ thống lấy bản cập nhật gần nhất. Giảng viên và học viên thấy nội dung hiện tại trên lịch đã sinh, kể cả lớp đã kết thúc. Buổi chưa có giáo trình giữ nội dung riêng. Khi sửa, hệ thống không ghi lại lịch sử lớp đã kết thúc hoặc đã hủy.
+- [#121–125](../../frontend/docs/api-contract/phases/phase-09-teacher-portal.yaml) cho phép giảng viên xem lớp phụ trách, lịch tháng, nộp đơn và xem kế hoạch giảng dạy. Giáo vụ chỉ duyệt khi có đơn đang chờ của giảng viên còn hoạt động, đúng lớp và không trùng lịch. Hệ thống chốt một giảng viên, từ chối các đơn còn lại và sinh lịch trong cùng giao dịch. Lớp cũ đã được duyệt nhưng chưa phân công vẫn nhận đơn và giữ nguyên lịch.
 - Admin xem lớp, tiến độ, sĩ số, chuyên cần và lịch công khai đang tuyển. Bổ sung trường tùy chọn `attendanceCount` cho số lượt điểm danh để tính tỷ lệ theo cơ sở. Các trang đã nối dùng API, bỏ kho lớp mẫu, ánh xạ UUID sang mã khóa mẫu và ca học dự phòng. Dữ liệu xếp lớp học viên ở Phase 08, điểm danh, bài tập và điểm số ở phần còn lại của Phase 09 vẫn tách riêng cho đến khi nối API.
 - PostgreSQL local `dbEC` đã có 4 ca chuẩn, 5 cơ sở và 4 khóa đang hoạt động. Tại thời điểm đọc chưa có lớp và giáo trình. Không đổi schema, không chạy migration, baseline, seed hay ghi dữ liệu thử.
 - Biên dịch Java 25 với `-DskipTests compile` và kiểm tra kiểu TypeScript cho cả hai portal, contracts và api-client thành công. Chưa chạy bộ test, thử API hay kiểm thử trình duyệt theo yêu cầu.

@@ -39,7 +39,7 @@ export default function CourseVideo({ courseName, media }: CourseVideoProps) {
               src={media.thumbnailUrl || ''}
               alt={media.title || `Video giới thiệu ${courseName}`}
               label={courseName}
-              className="aspect-[16/9] w-full transition-transform duration-300 group-hover:scale-[1.03]"
+              className="aspect-video w-full"
             />
 
             <div className="absolute inset-0 flex items-center justify-center bg-black/25 transition-colors group-hover:bg-black/15">

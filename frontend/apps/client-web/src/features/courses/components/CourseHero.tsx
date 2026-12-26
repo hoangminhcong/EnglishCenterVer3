@@ -1,3 +1,4 @@
+import { useCanRequestConsultation } from '@/features/consultation/consultationAccess'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, CalendarDays, MessageSquarePlus, Target } from 'lucide-react'
@@ -11,6 +12,7 @@ interface CourseHeroProps {
 }
 
 export default function CourseHero({ course, onConsultClick }: CourseHeroProps) {
+  const canRequestConsultation = useCanRequestConsultation()
   const heroBg = course.bannerImage || course.thumbnail || course.image
   const [failedSrc, setFailedSrc] = useState<string | null>(null)
   const showBgImage = Boolean(heroBg) && failedSrc !== heroBg
@@ -24,7 +26,7 @@ export default function CourseHero({ course, onConsultClick }: CourseHeroProps) 
           alt=""
           loading="eager"
           onError={() => setFailedSrc(heroBg)}
-          className="absolute inset-0 h-full w-full object-cover opacity-[0.06] mix-blend-luminosity"
+          className="absolute inset-0 size-full object-contain opacity-[0.06] mix-blend-luminosity"
         />
       )}
 
@@ -73,14 +75,16 @@ export default function CourseHero({ course, onConsultClick }: CourseHeroProps) 
 
           {course.tuitionFee > 0 && <PromotionPrice courseId={course.id} hero/>}
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3.5">
-            <button
-              type="button"
-              onClick={onConsultClick}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#F26522] px-6 py-3 text-sm font-extrabold uppercase tracking-wide text-white shadow-lg shadow-orange-900/20 transition hover:-translate-y-0.5 hover:bg-[#d95314]"
-            >
-              <MessageSquarePlus className="h-4 w-4" />
-              Đăng ký tư vấn khóa học
-            </button>
+            {canRequestConsultation && (
+              <button
+                type="button"
+                onClick={onConsultClick}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#F26522] px-6 py-3 text-sm font-extrabold uppercase tracking-wide text-white shadow-lg shadow-orange-900/20 transition hover:-translate-y-0.5 hover:bg-[#d95314]"
+              >
+                <MessageSquarePlus className="h-4 w-4" />
+                Đăng ký tư vấn khóa học
+              </button>
+            )}
 
             <Link
               to={SCHEDULE_PATH}

@@ -1,4 +1,5 @@
 import { publicApiClient } from '@/services/api/httpClient'
+import { authSessionStore, clientRequest } from '@/features/auth/services/authService'
 import type { CreateConsultationRequest } from '@/features/consultation/types'
 
 interface ConsultationApiResponse {
@@ -14,7 +15,7 @@ function asUuidOrNull(value?: string): string | null {
 
 export const consultationApi = {
   async submit(payload: CreateConsultationRequest): Promise<ConsultationApiResponse> {
-    return publicApiClient.post<ConsultationApiResponse>('/public/consultations', {
+    const body = {
       fullName: payload.fullName.trim(),
       phone: payload.phone.replace(/\s+/g, ''),
       email: payload.email?.trim() || '',
@@ -28,6 +29,10 @@ export const consultationApi = {
       preferredBranchId: asUuidOrNull(payload.branchId),
       preferredContactTime: payload.preferredTime?.trim() || '',
       note: payload.note?.trim() || '',
-    })
+    }
+    const path = '/public/consultations'
+    return authSessionStore.getCurrentUser()
+      ? clientRequest<ConsultationApiResponse>('POST', path, body)
+      : publicApiClient.post<ConsultationApiResponse>(path, body)
   },
 }

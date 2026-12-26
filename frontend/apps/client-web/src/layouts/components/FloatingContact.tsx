@@ -1,3 +1,4 @@
+import { useCanRequestConsultation } from '@/features/consultation/consultationAccess'
 import { useState } from 'react'
 import { ChevronsDown, FileText, Headset, MessageCircle, Phone, X } from 'lucide-react'
 import { CONSULTATION_SECTION_ID } from '@/config/center-info'
@@ -8,6 +9,7 @@ const btn =
   'flex h-10 w-10 items-center justify-center rounded-full border-2 border-white text-white shadow-lg transition hover:scale-110'
 
 export default function FloatingContact() {
+  const canRequestConsultation = useCanRequestConsultation()
   const { data: centerInfo } = useCenterInfo()
   const [open, setOpen] = useState(false)
 
@@ -34,26 +36,30 @@ export default function FloatingContact() {
       </button>
 
       <div className={`${open ? 'flex' : 'hidden'} flex-col items-center gap-2.5 md:flex`}>
-        <button
-          type="button"
-          onClick={scrollToForm}
-          className="group mb-1 hidden flex-col items-center text-red-500 md:flex"
-        >
-          <span className="text-[11px] font-extrabold uppercase tracking-tight transition group-hover:scale-105">
-            Tư vấn ngay
-          </span>
-          <ChevronsDown className="ec-bounce mt-0.5 h-4 w-4" />
-        </button>
+        {canRequestConsultation && (
+          <>
+            <button
+              type="button"
+              onClick={scrollToForm}
+              className="group mb-1 hidden flex-col items-center text-red-500 md:flex"
+            >
+              <span className="text-[11px] font-extrabold uppercase tracking-tight transition group-hover:scale-105">
+                Tư vấn ngay
+              </span>
+              <ChevronsDown className="ec-bounce mt-0.5 h-4 w-4" />
+            </button>
 
-        <button
-          type="button"
-          onClick={scrollToForm}
-          title="Đăng ký tư vấn"
-          aria-label="Đăng ký tư vấn"
-          className={`${btn} bg-[var(--ec-accent)]`}
-        >
-          <FileText className="h-4 w-4" />
-        </button>
+            <button
+              type="button"
+              onClick={scrollToForm}
+              title="Đăng ký tư vấn"
+              aria-label="Đăng ký tư vấn"
+              className={`${btn} bg-[var(--ec-accent)]`}
+            >
+              <FileText className="h-4 w-4" />
+            </button>
+          </>
+        )}
         <a
           href={centerInfo.social.zalo}
           target="_blank"

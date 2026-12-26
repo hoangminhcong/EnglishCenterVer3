@@ -186,6 +186,47 @@ class AccountingPostgresTests {
     }
 
     @Test
+    void websiteChecksActiveEnrollmentForSignedInStudentsAndGuestContacts() throws Exception {
+        var student = createStudent();
+        var id = UUID.randomUUID();
+        db.update("UPDATE student_profiles SET phone='+84 912.345.678' WHERE id=?", student);
+        db.update("""
+                INSERT INTO enrollments(id,enrollment_code,student_id,class_id,course_id,branch_id)
+                VALUES (?,?,?,?,?,?)
+                """, id, id.toString(), student, classroom, course, branch);
+        login("STUDENT");
+        String path = "/public/consultations";
+        var other = Map.of("fullName","Test student","phone","0900000001");
+        var guest = Map.of("fullName","Guest","phone","0912345678");
+        send(get("/students/me/portal-overview"), null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.enrollments[0].studying").value(true));
+        send(post(path), other).andExpect(status().isBadRequest());
+        mvc.perform(post(path).contentType("application/json").content(json.writeValueAsBytes(guest)))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post(path).contentType("application/json").content(json.writeValueAsBytes(
+                Map.of("fullName","Guest","phone","0900000002","email"," STUDENT@EXAMPLE.ORG "))))
+                .andExpect(status().isBadRequest());
+        assertEquals(0, db.queryForObject("SELECT count(*) FROM leads WHERE full_name IN ('Guest','Test student')", Integer.class));
+        mvc.perform(post(path).contentType("application/json").content(json.writeValueAsBytes(other)))
+                .andExpect(status().isCreated());
+
+        for (String state : List.of("ON_HOLD", "STOPPED", "COMPLETED")) {
+            db.update("UPDATE enrollments SET academic_status=? WHERE id=?", state, id);
+            send(post(path), guest).andExpect(status().isCreated());
+        }
+        send(get("/students/me/portal-overview"), null).andExpect(jsonPath("$.hasEnrollment").value(true))
+                .andExpect(jsonPath("$.enrollments[0].studying").value(false));
+        db.update("UPDATE enrollments SET registration_status='CANCELLED', academic_status='STUDYING' WHERE id=?", id);
+        send(post(path), guest).andExpect(status().isCreated());
+        var lead = db.queryForObject("SELECT id FROM leads WHERE phone='0900000001'", UUID.class);
+        db.update("UPDATE enrollments SET registration_status='ENROLLED', student_id=NULL, lead_id=? WHERE id=?", lead, id);
+        mvc.perform(post(path).contentType("application/json").content(json.writeValueAsBytes(other)))
+                .andExpect(status().isBadRequest());
+        db.update("UPDATE classes SET status='completed', teaching_status='COMPLETED' WHERE id=?", classroom);
+        send(post(path), other).andExpect(status().isCreated());
+    }
+
+    @Test
     void salesCannotBookAnotherCourseEvenBeforePaymentOrWithAnotherLead() throws Exception {
         var student = createStudent();
         var lead = UUID.randomUUID();

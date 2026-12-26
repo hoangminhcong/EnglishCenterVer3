@@ -9,10 +9,12 @@ import englishcenter.modules.courses.dto.CourseDtos.CourseRecord;
 import englishcenter.modules.courses.service.CourseService;
 import englishcenter.modules.website.dto.WebsiteDtos.*;
 import englishcenter.modules.website.service.WebsiteService;
+import englishcenter.security.authentication.SessionPrincipal;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -84,7 +86,8 @@ public class PublicWebsiteController {
 
     @PostMapping(value = "/consultations", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    ConsultationResponse submit(@Valid @RequestBody PublicConsultationRequest request) {
-        return website.submit(request);
+    ConsultationResponse submit(@AuthenticationPrincipal SessionPrincipal caller,
+                                @Valid @RequestBody PublicConsultationRequest request) {
+        return website.submit(caller == null ? null : caller.user().studentId(), request);
     }
 }

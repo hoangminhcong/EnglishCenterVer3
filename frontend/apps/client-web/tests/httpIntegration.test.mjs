@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import test, { afterEach, beforeEach } from 'node:test'
 import { createSessionRefresher } from '@english-center/api-client'
 import { authService, authSessionStore } from '../src/features/auth/services/authService.ts'
+import { consultationApi } from '../src/features/consultation/api/consultationApi.ts'
 import { courseApi } from '../src/features/courses/api/courseApi.ts'
 import { studentPortalRepository } from '../src/features/student-portal/repositories/studentPortal.repository.ts'
 import { attemptApi } from '../src/features/test-online/api/attemptApi.ts'
@@ -68,6 +69,38 @@ function handleRequests(handle) {
     return handle(options.method + ' ' + path + search, options.body && JSON.parse(options.body), options)
   }
 }
+
+test('web consultation sends the student session only when signed in', async () => {
+  const request = { fullName: 'Guest', phone: '0912345678', courseName: 'Foundation' }
+  const tokens = []
+  globalThis.fetch = async (url, options) => {
+    if (new URL(url).pathname === '/api/v1/public/consultations') tokens.push(options.headers.Authorization)
+    return api.fetch(url, options)
+  }
+  await consultationApi.submit(request)
+  await signIn()
+  await consultationApi.submit(request)
+  assert.deepEqual(tokens, [undefined, 'Bearer test-access'])
+})
+
+test('studying checks every enrollment and excludes completed classes even with course history', async () => {
+  await signIn()
+  api.setEnrolled(true)
+  let enrollments = [{ academicStatus: 'COMPLETED' }, { academicStatus: 'ON_HOLD' }]
+  globalThis.fetch = async (url, options) => {
+    const response = await api.fetch(url, options)
+    if (!new URL(url).pathname.endsWith('/portal-overview')) return response
+    return Response.json({ ...await response.json(), enrollments })
+  }
+  const read = () => studentPortalRepository.getPortalDataset(testStudent.id)
+  assert.equal((await read()).studying, false)
+  enrollments.push({ academicStatus: 'STUDYING', studying: true })
+  assert.equal((await read()).studying, true)
+  enrollments = [{ academicStatus: 'STUDYING', studying: false }]
+  assert.equal((await read()).studying, false)
+  enrollments = [{ academicStatus: 'STUDYING' }]
+  assert.equal((await read()).studying, true)
+})
 
 test('course cards load public media without login while the exam catalog requires a session', async () => {
   const thumbnailUrl = '/api/v1/public/media/course-image'

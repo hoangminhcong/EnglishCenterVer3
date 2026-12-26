@@ -7,6 +7,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import englishcenter.modules.student.dto.PortalDtos.*;
+import englishcenter.modules.training.repository.SyllabusSql;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -51,12 +52,13 @@ public class StudentPortalRepository {
         return jdbc.sql("""
                 SELECT e.id AS enrollment_id, e.enrollment_code, e.class_id, c.class_code, e.course_id,
                        k.name AS course_name, e.branch_id, b.name AS branch_name, e.academic_status,
-                       e.commitment_status AS commitment, e.registered_at, e.agreed_tuition_vnd
+                       e.commitment_status AS commitment, e.registered_at, e.agreed_tuition_vnd,
+                       (%s) AS studying
                 FROM enrollments e JOIN classes c ON c.id=e.class_id JOIN courses k ON k.id=e.course_id
                 JOIN branches b ON b.id=e.branch_id
                 WHERE e.student_id=? AND e.registration_status='ENROLLED'
                 ORDER BY e.registered_at DESC, e.created_at DESC, e.id
-                """).param(studentId).query(Enrollment.class).list();
+                """.formatted(EnrollmentSql.STUDYING)).param(studentId).query(Enrollment.class).list();
     }
 
     public ClassInfo classInfo(UUID id) {
@@ -74,9 +76,11 @@ public class StudentPortalRepository {
 
     public List<Lesson> sessions(UUID classId) {
         return jdbc.sql("""
-                SELECT id AS session_id, session_number, session_date AS date, topic_title AS topic,
-                       content, activity_type, session_status
-                FROM class_sessions WHERE class_id=? ORDER BY session_number
+                SELECT x.id AS session_id, x.session_number, x.session_date AS date, plan.topic,
+                       plan.content, plan.activity_type, x.session_status
+                FROM class_sessions x JOIN classes c ON c.id=x.class_id JOIN courses k ON k.id=c.course_id
+                """ + SyllabusSql.FOR_SESSION + """
+                WHERE x.class_id=? ORDER BY x.session_number
                 """).param(classId).query(Lesson.class).list();
     }
 

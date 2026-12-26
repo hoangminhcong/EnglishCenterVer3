@@ -146,7 +146,7 @@ export function TestAuthoringPage() {
           : 'Đã lưu cấu trúc đề thi',
         description: forkedNewVersion
           ? 'Đề đang xuất bản không bị gỡ offline; toàn bộ snapshot lịch sử phiên bản cũ được bảo toàn bất biến.'
-          : `${saved.title} (${saved.code})`,
+          : saved.title,
       })
     },
     onError: (err) => {
@@ -474,7 +474,8 @@ export function TestAuthoringPage() {
       </div>
 
       <PageHeader
-        title={`${draft.title} (${draft.code})`}
+        title={draft.title}
+        className="flex-wrap [overflow-wrap:anywhere] [&>div]:max-w-full"
         badge={
           <div className="flex flex-wrap items-center gap-1.5">
             <Badge

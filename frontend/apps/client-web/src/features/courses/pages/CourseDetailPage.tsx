@@ -1,3 +1,4 @@
+import { useCanRequestConsultation } from '@/features/consultation/consultationAccess'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, BookOpen } from 'lucide-react'
 import PageBanner from '@/components/ui/PageBanner'
@@ -12,6 +13,7 @@ import CourseOutcomes from '@/features/courses/components/CourseOutcomes'
 import CourseExtraSections from '@/features/courses/components/CourseExtraSections'
 
 export default function CourseDetailPage() {
+  const canRequestConsultation = useCanRequestConsultation()
   const { slug = '' } = useParams()
   const { data: course, loading, error, retry } = useCourseDetail(slug)
   usePageTitle(course?.name)
@@ -110,17 +112,19 @@ export default function CourseDetailPage() {
                 Nội dung chi tiết khóa học đang được cập nhật
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-[#64748B] sm:text-base">
-                Bạn có thể xem lịch khai giảng hoặc đăng ký nhận tư vấn khóa{' '}
+                Bạn có thể xem lịch khai giảng{canRequestConsultation && ' hoặc đăng ký nhận tư vấn'} khóa{' '}
                 <strong className="text-[#243B53]">{course.name}</strong> bên dưới.
               </p>
               <div className="mt-6 flex flex-wrap justify-center gap-3">
-                <button
-                  type="button"
-                  onClick={scrollToConsultation}
-                  className="rounded-lg bg-[#F26522] px-6 py-2.5 text-sm font-bold text-white transition hover:bg-[#d95314]"
-                >
-                  Đăng ký nhận tư vấn
-                </button>
+                {canRequestConsultation && (
+                  <button
+                    type="button"
+                    onClick={scrollToConsultation}
+                    className="rounded-lg bg-[#F26522] px-6 py-2.5 text-sm font-bold text-white transition hover:bg-[#d95314]"
+                  >
+                    Đăng ký nhận tư vấn
+                  </button>
+                )}
                 <Link
                   to={SCHEDULE_PATH}
                   className="rounded-lg border border-[#2878B8] bg-white px-6 py-2.5 text-sm font-bold text-[#2878B8] transition hover:bg-[#EAF6FD]"

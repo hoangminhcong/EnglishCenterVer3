@@ -13,11 +13,11 @@ export default function ImageBox({ src, alt, label, className = '' }: Props) {
   const failed = !src || failedSrc === src
 
   return (
-    <div className={`relative overflow-hidden bg-gradient-to-br from-[#A7D8F5] to-[#75BDEB] ${className}`}>
+    <div className={`relative overflow-hidden bg-[#F5FAFE] ${className}`}>
       {!failed ? (
-        <img src={src} alt={alt} className="h-full w-full object-cover" onError={() => setFailedSrc(src)} />
+        <img src={src} alt={alt} className="absolute inset-0 size-full object-contain" onError={() => setFailedSrc(src)} />
       ) : (
-        <div className="flex h-full w-full flex-col items-center justify-center gap-1 px-2 text-center text-white">
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-gradient-to-br from-[#A7D8F5] to-[#75BDEB] px-2 text-center text-white">
           <ImageIcon className="h-8 w-8" />
           {label && <span className="text-xs font-bold uppercase tracking-wide">{label}</span>}
         </div>

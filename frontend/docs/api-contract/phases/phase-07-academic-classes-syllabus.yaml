@@ -132,6 +132,7 @@ paths:
       tags: [AcademicClasses]
       operationId: listAcademicClasses
       summary: "#108 Xem danh sách lớp học (CLASSES) hoặc danh sách duyệt đơn Giảng viên (APPROVAL)"
+      description: APPROVAL chỉ trả về đơn PENDING của giảng viên đang hoạt động cho lớp chưa có người phụ trách.
       security:
         - bearerAuth: []
       x-permission: classes.view
@@ -225,11 +226,12 @@ paths:
           application/json:
             schema:
               type: object
-              required: [version]
+              required: [version, applicationId]
               properties:
                 applicationId:
-                  type: [string, "null"]
+                  type: string
                   format: uuid
+                  description: Đơn nhận dạy đang chờ duyệt của chính lớp này.
                 version:
                   $ref: './common-schemas.yaml#/components/schemas/OptimisticVersion'
       responses:
@@ -239,6 +241,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/StaffClassItemDto'
+        '400':
+          $ref: './common-schemas.yaml#/components/responses/BadRequest'
         '409':
           $ref: './common-schemas.yaml#/components/responses/Conflict'
 
@@ -247,6 +251,7 @@ paths:
       tags: [AcademicSyllabus]
       operationId: listCourseSyllabusSessions
       summary: "#111 Xem danh sách nội dung các buổi học của 1 khóa học"
+      description: Các lớp cùng tên khóa dùng chung nội dung theo số buổi. Tên được so khớp không phân biệt hoa thường và khoảng trắng hai đầu.
       security:
         - bearerAuth: []
       x-permission: course-content.view
@@ -434,6 +439,7 @@ components:
           description: Chỉ cho phép nộp đơn khi có quyền, chưa nộp và không trùng lịch đã phân công.
         canApprove:
           type: boolean
+          description: Chỉ bật trong danh sách duyệt cho người có quyền khi có đơn nhận dạy hợp lệ đang chờ. Máy chủ kiểm tra lại lịch trước khi phân công.
         isPublished:
           type: boolean
         startDate:

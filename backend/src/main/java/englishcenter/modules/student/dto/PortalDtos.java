@@ -41,7 +41,7 @@ public final class PortalDtos {
 
     public record Enrollment(UUID enrollmentId, String enrollmentCode, UUID classId, String classCode, UUID courseId,
             String courseName, UUID branchId, String branchName, String academicStatus, String commitment,
-            LocalDate registeredAt, long agreedTuitionVnd) {}
+            LocalDate registeredAt, long agreedTuitionVnd, boolean studying) {}
 
     public record ClassInfo(UUID id, String classCode, UUID courseId, String courseName, String branchName,
             String teacherName, String scheduleLabel, String scheduleDays, String timeSlot, String roomLabel,

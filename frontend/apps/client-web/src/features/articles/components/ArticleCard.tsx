@@ -19,7 +19,7 @@ export default function ArticleCard({ article }: { article: Article }) {
           src={article.thumbnail}
           alt={article.title}
           label={tagLabel}
-          className={`w-full rounded-lg ${article.thumbnailOnly ? 'aspect-video [&_img]:object-contain' : 'aspect-[16/10]'}`}
+          className={`w-full rounded-lg ${article.thumbnailOnly ? 'aspect-video' : 'aspect-[16/10]'}`}
         />
       </Link>
 

@@ -17,14 +17,23 @@ public class SyllabusRepository {
     }
 
     public Optional<Integer> sessionLimit(UUID courseId, boolean lock) {
-        return jdbc.sql("SELECT sessions_count FROM courses WHERE id=?" + (lock ? " FOR UPDATE" : ""))
+        if (lock) {
+            // Các khóa cùng tên dùng chung giáo trình, luôn khóa theo cùng thứ tự khi sửa.
+            jdbc.sql("""
+                    SELECT k.id FROM courses k JOIN courses source ON %s
+                    WHERE source.id=? ORDER BY k.id FOR UPDATE OF k
+                    """.formatted(SyllabusSql.SAME_NAME)).param(courseId).query(UUID.class).list();
+        }
+        return jdbc.sql("SELECT sessions_count FROM courses WHERE id=?")
                 .param(courseId).query(Integer.class).optional();
     }
 
     public List<Lesson> lessons(UUID courseId) {
         return jdbc.sql("""
-                SELECT id, course_id, session_number, title, content, activity_type, version
-                FROM course_syllabus_sessions WHERE course_id=? ORDER BY session_number
+                SELECT l.id, l.course_id, l.session_number, l.title, l.content, l.activity_type, l.version
+                FROM courses k CROSS JOIN LATERAL (
+                """ + SyllabusSql.FOR_COURSE + """
+                ) l WHERE k.id=? ORDER BY l.session_number
                 """).param(courseId).query(Lesson.class).list();
     }
 
@@ -49,12 +58,12 @@ public class SyllabusRepository {
         jdbc.sql("""
                 UPDATE class_sessions cs
                 SET syllabus_session_id=NULL, topic_title='', content='', activity_type='class'
-                FROM classes c
-                WHERE cs.class_id=c.id AND c.course_id=:course
+                FROM classes c JOIN courses k ON k.id=c.course_id JOIN courses source ON %s
+                WHERE cs.class_id=c.id AND source.id=:course
                   AND c.status NOT IN ('completed', 'cancelled')
                   AND cs.syllabus_session_id=:syllabusId
                   AND cs.session_number<>:number
-                """).param("course", courseId).param("syllabusId", saved.id())
+                """.formatted(SyllabusSql.SAME_NAME)).param("course", courseId).param("syllabusId", saved.id())
                 .param("number", saved.sessionNumber()).update();
         jdbc.sql("""
                 UPDATE class_sessions cs
@@ -62,11 +71,11 @@ public class SyllabusRepository {
                     topic_title=:title,
                     content=:content,
                     activity_type=:activity
-                FROM classes c
-                WHERE cs.class_id=c.id AND c.course_id=:course
+                FROM classes c JOIN courses k ON k.id=c.course_id JOIN courses source ON %s
+                WHERE cs.class_id=c.id AND source.id=:course AND cs.session_number<=k.sessions_count
                   AND c.status NOT IN ('completed', 'cancelled')
                   AND cs.session_number=:number
-                """).param("course", courseId).param("syllabusId", saved.id())
+                """.formatted(SyllabusSql.SAME_NAME)).param("course", courseId).param("syllabusId", saved.id())
                 .param("title", saved.title()).param("content", saved.content())
                 .param("activity", saved.activityType()).param("number", saved.sessionNumber()).update();
     }

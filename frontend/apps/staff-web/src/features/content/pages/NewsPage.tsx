@@ -455,7 +455,7 @@ export function NewsPage() {
                 <img
                   src={previewTarget.thumbnailUrl}
                   alt={previewTarget.title}
-                  className="max-h-60 w-full rounded-xl object-cover"
+                  className="max-h-60 w-full rounded-xl object-contain"
                 />
               )}
             <p className="font-medium text-[#475569]">{previewTarget.excerpt}</p>
@@ -491,7 +491,7 @@ export function NewsPage() {
                       <img
                         src={safeSrc}
                         alt={blk.alt}
-                        className="max-h-64 w-full rounded-xl object-cover"
+                        className="max-h-64 w-full rounded-xl object-contain"
                       />
                       {blk.caption && (
                         <figcaption className="text-center text-xs text-[#64748B]">

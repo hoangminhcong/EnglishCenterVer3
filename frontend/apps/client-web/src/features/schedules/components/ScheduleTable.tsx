@@ -1,3 +1,4 @@
+import { useCanRequestConsultation } from '@/features/consultation/consultationAccess'
 import { formatDate } from '@/utils/format'
 import ScheduleStatusBadge from '@/features/schedules/components/ScheduleStatusBadge'
 import type { PublicScheduleItem, ScheduleReference } from '@/features/schedules/types'
@@ -15,6 +16,7 @@ function formatStudyTime(startTime: string, endTime: string): string {
 }
 
 export default function ScheduleTable({ items, startIndex }: ScheduleTableProps) {
+  const canRequestConsultation = useCanRequestConsultation()
   return (
     <div className="w-full overflow-hidden rounded-lg border border-[#DCEAF3] bg-white">
       <div className="overflow-x-auto">
@@ -42,9 +44,11 @@ export default function ScheduleTable({ items, startIndex }: ScheduleTableProps)
               <th scope="col" className="px-3 py-3.5 text-center">
                 Trạng thái
               </th>
-              <th scope="col" className="px-4 py-3.5 text-center">
-                Thao tác
-              </th>
+              {canRequestConsultation && (
+                <th scope="col" className="px-4 py-3.5 text-center">
+                  Thao tác
+                </th>
+              )}
             </tr>
           </thead>
 
@@ -86,17 +90,19 @@ export default function ScheduleTable({ items, startIndex }: ScheduleTableProps)
                     {reference ? <span className="whitespace-nowrap text-[#64748B]">Tham khảo</span> : <ScheduleStatusBadge status={item.status} />}
                   </td>
 
-                  <td className="px-4 py-4 text-center">
-                    {!reference && (item.status !== 'open' && item.status !== 'upcoming' ? (
-                      <button type="button" disabled className="cursor-not-allowed whitespace-nowrap rounded border border-gray-200 bg-gray-100 px-4 py-1.5 text-xs font-semibold text-gray-400">
-                        Đăng ký
-                      </button>
-                    ) : (
-                      <a href="#footer-consultation-form" className="inline-block whitespace-nowrap rounded border border-[#75BDEB] bg-white px-4 py-1.5 text-xs font-semibold text-[#2878B8] hover:bg-[#2878B8] hover:text-white">
-                        Đăng ký
-                      </a>
-                    ))}
-                  </td>
+                  {canRequestConsultation && (
+                    <td className="px-4 py-4 text-center">
+                      {!reference && (item.status !== 'open' && item.status !== 'upcoming' ? (
+                        <button type="button" disabled className="cursor-not-allowed whitespace-nowrap rounded border border-gray-200 bg-gray-100 px-4 py-1.5 text-xs font-semibold text-gray-400">
+                          Đăng ký
+                        </button>
+                      ) : (
+                        <a href="#footer-consultation-form" className="inline-block whitespace-nowrap rounded border border-[#75BDEB] bg-white px-4 py-1.5 text-xs font-semibold text-[#2878B8] hover:bg-[#2878B8] hover:text-white">
+                          Đăng ký
+                        </a>
+                      ))}
+                    </td>
+                  )}
                 </tr>
               )
             })}
