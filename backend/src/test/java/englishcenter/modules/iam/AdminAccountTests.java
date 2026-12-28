@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
@@ -20,6 +21,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -184,6 +186,13 @@ class AdminAccountTests {
         create("STUDENT").andExpect(status().isBadRequest());
         request(post("/staff/users"), Map.of("role", "ROOT", "username", "newuser",
                 "fullName", "An Nguyen", "email", "user@example.org")).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void enforcesSingleRolePerUserInDatabase() {
+        assertThatThrownBy(() -> db.update(
+                "INSERT INTO user_role_assignments(user_id,role_id) SELECT ?, id FROM roles WHERE code = 'SALES'",
+                admin)).isInstanceOf(DataIntegrityViolationException.class);
     }
 
     private ResultActions create(String role) throws Exception {

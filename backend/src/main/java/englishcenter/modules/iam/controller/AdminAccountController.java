@@ -36,6 +36,10 @@ public class AdminAccountController {
         return service.list(caller.user(), filter, page);
     }
 
+    // Bước 1 (Chặng 1 - Admin tạo tài khoản nhân sự): POST /api/v1/staff/users
+    // - Đã qua SecurityConfig yêu cầu JWT thuộc cổng PORTAL_STAFF.
+    // - @Valid kiểm tra dữ liệu đầu vào trong AdminRequests.Create (họ tên, username, email, role hợp lệ).
+    // - Trả 201 Created + Cache-Control: no-store để không lưu cache phản hồi có chứa mật khẩu tạm.
     @PostMapping("/users")
     ResponseEntity<Created> create(@AuthenticationPrincipal SessionPrincipal caller, @Valid @RequestBody Create input) {
         return ResponseEntity.status(CREATED).cacheControl(CacheControl.noStore()).body(service.create(caller, input));

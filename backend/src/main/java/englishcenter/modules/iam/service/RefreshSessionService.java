@@ -37,6 +37,9 @@ public class RefreshSessionService {
         }
     }
 
+    // Gia hạn phiên (refresh token rotation):
+    // - Sinh refresh token mới (giữ nguyên tiền tố "s." nếu là session cookie) và thay thế hash nguyên tử trong DB.
+    // - Mỗi refresh token chỉ dùng được 1 lần; hạn tối đa của phiên (expiresAt) giữ nguyên không kéo dài vô hạn.
     @Transactional
     public Renewal refresh(String portal, String token) {
         if (token == null || !TOKEN.matcher(token).matches()) throw invalidSession();
@@ -52,20 +55,27 @@ public class RefreshSessionService {
 
     @Transactional
     public Renewal start(AuthUserSession user, boolean rememberMe, String userAgent) {
+        // Staff mới được Admin tạo (hoặc vừa bị reset mật khẩu) có mustChangePassword = true:
+        // Chặn cấp phiên, trả accessToken rỗng và không set cookie -> buộc đổi mật khẩu ở /auth/first-login-password.
         if (user.mustChangePassword()) {
             return new Renewal(new AuthSessionResponse("", 0, user), null, null);
         }
+        // Tạo refresh token ngẫu nhiên: tiền tố "s." cho phiên tạm (hạn server 24h), không tiền tố nếu rememberMe (7 ngày).
         String token = (rememberMe ? "" : "s.") + TokenSecrets.generate();
         UUID sessionId = UUID.randomUUID();
         Instant expiry = clock.instant().plus(Duration.ofDays(rememberMe ? 7 : 1));
+        // DB chỉ lưu mã băm SHA-256 của refresh token để phòng lộ token gốc khi đọc DB.
         sessions.create(sessionId, user.userId(), user.portalType(), TokenSecrets.hash(token), expiry, userAgent);
         return issue(user, sessionId, expiry, token);
     }
 
+    // Đăng xuất: thu hồi phiên khớp với hash của refresh token trong cổng tương ứng.
     public void logout(String portal, String token) {
         if (token != null && TOKEN.matcher(token).matches()) sessions.revoke(portal, TokenSecrets.hash(token));
     }
 
+    // Phát hành JWT HS256 (hạn tối đa 15 phút và không vượt quá hạn phiên refresh).
+    // JWT chỉ mang userId (sub), sessionId (sid) và portal; quyền thực tế luôn kiểm tra lại từ DB trên mỗi request.
     private Renewal issue(AuthUserSession user, UUID sessionId, Instant expiry, String replacement) {
         Instant now = clock.instant().truncatedTo(ChronoUnit.SECONDS);
         long seconds = Math.min(AccessTokenIssuer.LIFETIME.toSeconds(), now.until(expiry, ChronoUnit.SECONDS));

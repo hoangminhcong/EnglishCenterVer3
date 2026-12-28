@@ -23,18 +23,23 @@ public class AdminAccountRepository {
         this.json = json;
     }
 
-    // Serialize reciprocal admin changes in a stable order, then recheck the caller's live session.
+    // Khóa dòng user_accounts theo thứ tự id tăng dần (ORDER BY id FOR UPDATE) để tránh deadlock khi 2 Admin sửa chéo nhau.
     public void lock(UUID actor, UUID target) {
         jdbc.sql("SELECT id FROM user_accounts WHERE id IN (?, ?) ORDER BY id FOR UPDATE")
                 .params(actor, target).query(UUID.class).list();
     }
 
+    // Lấy role_id và phạm vi mặc định (ALL hoặc OWN) từ bảng roles; chỉ chấp nhận vai trò thuộc cổng STAFF.
     public Role role(String code) {
         return jdbc.sql("SELECT id, default_scope_type FROM roles WHERE code = ? AND portal_type = 'STAFF'")
                 .param(code).query(Role.class).optional()
                 .orElseThrow(() -> new ApiException(BAD_REQUEST, "Vai trò nhân sự không hợp lệ."));
     }
 
+    // Tạo mới đồng bộ 3 bảng khi cấp tài khoản nhân sự:
+    // 1. user_accounts: gắn account_type='STAFF', portal_type='STAFF' và bật cờ must_change_password=TRUE.
+    // 2. employee_profiles: tạo hồ sơ nhân sự gắn với user_id, mã nhân viên dạng "NV-<uuid>".
+    // 3. user_role_assignments: gán đúng 1 vai trò và lưu lại Admin nào đã phân quyền.
     public void create(UUID actor, UUID id, String username, String email, String hash, UUID roleId, Profile profile) {
         jdbc.sql("""
                 INSERT INTO user_accounts(id, username, email, password_hash, full_name, phone, account_type,
@@ -77,6 +82,7 @@ public class AdminAccountRepository {
                 """).params(hash, id).update();
     }
 
+    // Ghi nhật ký kiểm toán thao tác quản trị tài khoản (CREATED / UPDATED / LOCKED / UNLOCKED / PASSWORD_RESET) dưới dạng JSONB.
     public void audit(UUID actor, UUID id, String action, Map<String, ?> detail) {
         jdbc.sql("""
                 INSERT INTO account_audit_logs(actor_user_id, target_user_id, action, detail)

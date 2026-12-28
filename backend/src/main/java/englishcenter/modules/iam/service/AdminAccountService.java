@@ -55,19 +55,28 @@ public class AdminAccountService {
         return directory.list(filter, page);
     }
 
+    // Bước 2 (Chặng 1 - Nghiệp vụ tạo tài khoản nhân sự):
+    // Chạy toàn bộ trong 1 transaction; lỗi ở bất kỳ bước nào sẽ rollback cả 4 bảng.
     @Transactional
     public Created create(SessionPrincipal caller, Create input) {
         UUID id = UUID.randomUUID();
+        // 1. Kiểm tra quyền Admin + khóa dòng user_accounts + xác minh lại phiên live trong DB.
         var actor = authorizeWrite(caller, id, "accounts.create");
+        // 2. Nếu tạo vai trò ADMIN thì bắt buộc phải có thêm quyền đặc biệt "accounts.grant_admin".
         if ("ADMIN".equals(input.role())) require(actor, "accounts.grant_admin");
+        // 3. Tra vai trò hợp lệ thuộc cổng STAFF (ADMIN/SALES/ACADEMIC/TEACHER/ACCOUNTANT) và lấy scope mặc định.
         var role = admin.role(input.role());
         var profile = new Profile(input.fullName(), value(input.phone(), ""));
+        // 4. Chuẩn hóa email/username (lowercase, trim) và kiểm tra trùng lặp -> trùng trả 409 CONFLICT.
         String email = identifierKey(input.email());
         if (accounts.identifierExists(identifierKey(input.username()), email)) {
             throw new ApiException(CONFLICT, "Tên đăng nhập hoặc email đã được sử dụng.");
         }
+        // 5. Sinh mật khẩu tạm ngẫu nhiên 20 ký tự (chỉ trả ra 1 lần trong response để Admin bàn giao).
         String temporary = temporaryPassword();
+        // 6. Ghi 3 bảng: user_accounts (must_change_password = TRUE), employee_profiles, user_role_assignments.
         admin.create(actor.userId(), id, input.username(), email, encoder.encode(temporary), role.id(), profile);
+        // 7. Ghi nhật ký kiểm toán (audit log) ai đã tạo tài khoản nào, với vai trò và phạm vi gì.
         admin.audit(actor.userId(), id, "CREATED", Map.of("role", input.role(), "scopeType", role.defaultScopeType()));
         return new Created(directory.get(id), temporary);
     }
@@ -129,6 +138,10 @@ public class AdminAccountService {
         return new PasswordReset(id, temporary, true);
     }
 
+    // Xác thực ghi an toàn chống race condition:
+    // 1. Kiểm tra quyền sơ bộ từ phiên trong SecurityContext.
+    // 2. Khóa (FOR UPDATE) bản ghi người thao tác & mục tiêu theo thứ tự UUID cố định để tránh deadlock.
+    // 3. Truy vấn lại phiên live từ DB và kiểm tra quyền lần 2 (chặn trường hợp Admin vừa bị khóa/hạ quyền).
     private AuthUserSession authorizeWrite(SessionPrincipal caller, UUID id, String permission) {
         require(caller.user(), permission);
         UUID actor = caller.user().userId();
@@ -139,6 +152,7 @@ public class AdminAccountService {
         return live;
     }
 
+    // Chỉ cho phép nhân sự cổng STAFF, vai trò ADMIN, phạm vi ALL và có đúng mã quyền yêu cầu.
     private static void require(AuthUserSession user, String permission) {
         if (!"STAFF".equals(user.portalType()) || !"ADMIN".equals(user.role()) || !"ALL".equals(user.scopeType())
                 || !user.permissions().contains(permission)) {
@@ -158,6 +172,7 @@ public class AdminAccountService {
         }
     }
 
+    // Sinh mật khẩu tạm 20 ký tự ngẫu nhiên, đảm bảo có đủ 4 nhóm: chữ hoa, chữ thường, số và ký tự đặc biệt.
     private static String temporaryPassword() {
         // Keep the full password random while satisfying the staff portal's four character classes.
         String candidate;

@@ -43,25 +43,43 @@ public class AdminDirectory {
         this.jdbc = jdbc;
     }
 
+    // Xây dựng ma trận phân quyền (chỉ đọc) trả về cho API GET /api/v1/staff/roles.
+    // Kết quả Matrix gồm 2 phần:
+    // - permissions: toàn bộ danh mục quyền trong hệ thống (trục hàng trên UI), gom theo module_group.
+    // - roles: 5 vai trò cố định của cổng STAFF (trục cột trên UI), kèm danh sách mã quyền và số lượng tài khoản đang giữ role đó.
     public Matrix matrix() {
+        // Bước 1: Lấy toàn bộ danh mục quyền, sắp xếp theo nhóm chức năng (module_group) rồi tới mã quyền (code).
         var permissions = jdbc.sql("SELECT code, module_group, label FROM permissions ORDER BY module_group, code")
                 .query(Permission.class).list();
+
+        // Bước 2: Tạo Map trung gian để gom quyền theo từng vai trò:
+        // key = role_code (VD: "ADMIN", "SALES"), value = danh sách permission code (VD: ["accounts.view", "roles.view", ...]).
         Map<String, List<String>> grants = new HashMap<>();
         jdbc.sql("""
                 SELECT r.code AS role_code, p.code FROM roles r
                 JOIN role_permissions rp ON rp.role_id = r.id JOIN permissions p ON p.id = rp.permission_id
                 WHERE r.portal_type = 'STAFF' ORDER BY p.code
-                """).query((rs, i) -> Map.entry(rs.getString("role_code"), rs.getString("code")))
-                .list().forEach(pair -> grants.computeIfAbsent(pair.getKey(), k -> new ArrayList<>()).add(pair.getValue()));
+                """)
+                // Mỗi dòng SQL biến thành 1 cặp (role_code, permission_code)
+                .query((rs, i) -> Map.entry(rs.getString("role_code"), rs.getString("code")))
+                .list()
+                // computeIfAbsent: nếu Map chưa có key role_code này thì tạo ArrayList rỗng trước,
+                // sau đó thêm permission_code vào danh sách của role đó.
+                .forEach(pair -> grants.computeIfAbsent(pair.getKey(), k -> new ArrayList<>()).add(pair.getValue()));
+
+        // Bước 3: Lấy thông tin 5 vai trò cố định của cổng STAFF, kèm subquery đếm số user đang được gán mỗi vai trò.
         var roles = jdbc.sql("""
                 SELECT r.code, r.label, r.short_badge, r.default_scope_type, r.default_landing_route, r.description,
                        (SELECT COUNT(*) FROM user_role_assignments a WHERE a.role_id = r.id) AS account_count
                 FROM roles r WHERE r.portal_type = 'STAFF'
+                -- Cố định thứ tự hiển thị 5 vai trò: ADMIN -> SALES -> ACADEMIC -> TEACHER -> ACCOUNTANT (ELSE 5)
                 ORDER BY CASE r.code WHEN 'ADMIN' THEN 1 WHEN 'SALES' THEN 2 WHEN 'ACADEMIC' THEN 3 WHEN 'TEACHER' THEN 4 ELSE 5 END
                 """).query((rs, i) -> new FixedRole(rs.getString("code"), rs.getString("label"),
                         rs.getString("short_badge"), rs.getString("default_scope_type"),
                         rs.getString("default_landing_route"), rs.getString("description"),
+                        // Ghép danh sách quyền đã gom ở Bước 2 vào role; nếu role chưa có quyền nào thì trả List.of() rỗng.
                         grants.getOrDefault(rs.getString("code"), List.of()), rs.getLong("account_count"))).list();
+
         return new Matrix(roles, permissions);
     }
 
@@ -106,10 +124,8 @@ public class AdminDirectory {
     }
 
     public ManagedUserAccountDto get(UUID id) {
-        var rows = jdbc.sql(COLUMNS + FROM + " WHERE u.id = ?").param(id).query(AdminDirectory::map).list();
-        if (rows.isEmpty()) throw new ApiException(NOT_FOUND, "Không tìm thấy tài khoản.");
-        if (rows.size() != 1) throw new ApiException(CONFLICT, "Tài khoản có nhiều vai trò. Vui lòng kiểm tra phân quyền.");
-        return rows.getFirst();
+        return jdbc.sql(COLUMNS + FROM + " WHERE u.id = ?").param(id).query(AdminDirectory::map).optional()
+                .orElseThrow(() -> new ApiException(NOT_FOUND, "Không tìm thấy tài khoản."));
     }
 
     private static ManagedUserAccountDto map(ResultSet rs, int index) throws SQLException {

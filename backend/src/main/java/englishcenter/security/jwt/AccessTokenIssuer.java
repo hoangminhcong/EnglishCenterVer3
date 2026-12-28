@@ -48,6 +48,9 @@ public class AccessTokenIssuer {
 
     public JwtDecoder decoder() { return decoder; }
 
+    // Phát hành JWT access token (ký HS256, dùng chung cho cả CLIENT và STAFF, hạn tối đa 15 phút):
+    // - sub: userId, sid: sessionId trong auth_sessions, portal: "CLIENT" | "STAFF", iss: "english-center".
+    // - Token KHÔNG chứa role/permissions; mọi request đều đối chiếu lại phiên và quyền trực tiếp từ DB.
     public String issue(UUID userId, UUID sessionId, String portal, Instant now, Instant expiresAt) {
         var claims = JwtClaimsSet.builder()
                 .issuer("english-center")

@@ -6,7 +6,7 @@ CREATE TABLE user_accounts (id UUID PRIMARY KEY, username VARCHAR, email VARCHAR
 CREATE TABLE employee_profiles (id UUID, user_id UUID);
 CREATE TABLE student_profiles (id UUID, user_id UUID, branch_id UUID);
 CREATE TABLE roles (id UUID, code VARCHAR, portal_type VARCHAR, default_scope_type VARCHAR, default_landing_route VARCHAR);
-CREATE TABLE user_role_assignments (user_id UUID, role_id UUID);
+CREATE TABLE user_role_assignments (user_id UUID NOT NULL UNIQUE, role_id UUID NOT NULL);
 CREATE TABLE role_permissions (role_id UUID, permission_id UUID);
 CREATE TABLE permissions (id UUID, code VARCHAR);
 INSERT INTO roles VALUES (RANDOM_UUID(), 'STUDENT','CLIENT','CLIENT','/student'), (RANDOM_UUID(),'TEACHER','STAFF','OWN','/teacher/dashboard');

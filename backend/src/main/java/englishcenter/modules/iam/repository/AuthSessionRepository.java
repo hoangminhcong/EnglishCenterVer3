@@ -21,6 +21,7 @@ public class AuthSessionRepository {
 
     public record Session(UUID id, UUID userId, Instant expiresAt) {}
 
+    // Lưu phiên đăng nhập mới vào auth_sessions (chỉ lưu hash refresh token) và cập nhật thời điểm last_login_at.
     public void create(UUID id, UUID userId, String portal, String hash, Instant expiry, String userAgent) {
         jdbc.sql("""
                 INSERT INTO auth_sessions(id, user_id, portal_type, refresh_token_hash, expires_at, user_agent)
@@ -29,6 +30,7 @@ public class AuthSessionRepository {
         jdbc.sql("UPDATE user_accounts SET last_login_at = CURRENT_TIMESTAMP WHERE id = ?").param(userId).update();
     }
 
+    // Xác thực lại mỗi request mang Bearer JWT: kiểm tra phiên sid chưa bị thu hồi, chưa hết hạn rồi tải lại user từ DB.
     public Optional<AuthUserSession> authenticated(UUID sessionId, UUID userId, String portal, Instant now) {
         boolean live = jdbc.sql("""
                 SELECT EXISTS (SELECT 1 FROM auth_sessions WHERE id = ? AND user_id = ? AND portal_type = ?
@@ -37,6 +39,7 @@ public class AuthSessionRepository {
         return live ? activeUser(userId, portal) : Optional.empty();
     }
 
+    // Thu hồi (đăng xuất) 1 phiên theo portal và hash refresh token.
     public void revoke(String portal, String hash) {
         jdbc.sql("""
                 UPDATE auth_sessions SET revoked_at = CURRENT_TIMESTAMP
@@ -44,13 +47,16 @@ public class AuthSessionRepository {
                 """).params(portal, hash).update();
     }
 
+    // Thu hồi toàn bộ các phiên khác của user (trừ phiên keep nếu có truyền vào).
+    // Dùng khi đổi mật khẩu, khóa tài khoản hoặc đổi vai trò.
     public void revokeOthers(UUID userId, UUID keep) {
         jdbc.sql("UPDATE auth_sessions SET revoked_at = CURRENT_TIMESTAMP WHERE user_id = ? AND revoked_at IS NULL"
                 + (keep == null ? "" : " AND id <> ?"))
                 .params(keep == null ? List.of(userId) : List.of(userId, keep)).update();
     }
 
-    // Only one concurrent request can replace a given hash. A failure later rolls back the update.
+    // Xoay vòng refresh token nguyên tử: chỉ 1 request đồng thời được phép đổi previousHash -> nextHash.
+    // Nếu giao dịch sau đó lỗi, UPDATE này sẽ tự rollback.
     public Optional<Session> rotate(String portal, String previousHash, String nextHash, Instant now) {
         int updated = jdbc.sql("""
                 UPDATE auth_sessions SET refresh_token_hash = ?
@@ -65,12 +71,20 @@ public class AuthSessionRepository {
                 .optional();
     }
 
+    // Chỉ trả về người dùng đang hoạt động và ĐÃ qua bước đổi mật khẩu lần đầu (dùng cho mọi API cần phiên live).
     public Optional<AuthUserSession> activeUser(UUID userId, String portal) {
         return user(userId, portal).filter(user -> !user.mustChangePassword());
     }
 
+    // Nạp thông tin phiên đầy đủ từ PostgreSQL:
+    // - Tài khoản phải đang ACTIVE và khớp portal_type ("CLIENT" hoặc "STAFF").
+    // - Bảng user_role_assignments có ràng buộc UNIQUE (user_id) nên mỗi user chỉ có tối đa 1 vai trò.
+    // - Phải có đúng loại hồ sơ tương ứng:
+    //   + Học viên (CLIENT): có student_profiles (lấy student_id, branch_id) và role = 'STUDENT'.
+    //   + Nhân sự (STAFF): có employee_profiles (lấy employee_id) và role <> 'STUDENT'.
+    // - Nạp danh sách mã quyền (permissions) mới nhất từ role_permissions để phân quyền tức thời.
     public Optional<AuthUserSession> user(UUID userId, String portal) {
-        var roles = jdbc.sql("""
+        return jdbc.sql("""
                 SELECT u.id, u.username, u.email, u.full_name, u.phone, u.account_type, u.must_change_password,
                        r.id AS role_id, r.code, r.default_landing_route, s.id AS student_id, e.id AS employee_id,
                        r.default_scope_type AS scope_type,
@@ -87,13 +101,13 @@ public class AuthSessionRepository {
                         rs.getObject("employee_id", UUID.class), rs.getString("username"), rs.getString("email"),
                         rs.getString("full_name"), rs.getString("phone"), rs.getString("account_type"), portal,
                         rs.getString("code"), rs.getString("scope_type"), rs.getObject("branch_id", UUID.class),
+                        // ==> Nạp danh sách mã quyền (VD: accounts.view, sales.leads.update...) theo role_id từ DB.
                         permissions(rs.getObject("role_id", UUID.class)), rs.getString("default_landing_route"),
                         rs.getBoolean("must_change_password")))
-                .list();
-        // The contract represents exactly one role. Never implicitly merge staff grants.
-        return roles.size() == 1 ? Optional.of(roles.getFirst()) : Optional.empty();
+                .optional();
     }
 
+    // Truy vấn danh sách mã quyền (p.code) thuộc về 1 vai trò (roleId) từ bảng permissions JOIN role_permissions.
     private List<String> permissions(UUID roleId) {
         return jdbc.sql("""
                 SELECT p.code FROM permissions p JOIN role_permissions rp ON rp.permission_id = p.id

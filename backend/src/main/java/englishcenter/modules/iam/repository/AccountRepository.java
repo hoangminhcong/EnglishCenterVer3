@@ -43,6 +43,8 @@ public class AccountRepository {
         @Override public String toString() { return "Account[redacted]"; }
     }
 
+    // Tìm tài khoản đăng nhập theo username hoặc email (không phân biệt hoa thường) và khóa FOR UPDATE
+    // để đồng bộ với các thao tác khóa tài khoản / đổi mật khẩu đang diễn ra song song.
     public Optional<Account> login(String identifier) {
         List<Account> accounts = jdbc.sql("""
                 SELECT id, portal_type, status, password_hash, must_change_password FROM user_accounts
@@ -54,6 +56,7 @@ public class AccountRepository {
         return accounts.size() == 1 ? Optional.of(accounts.getFirst()) : Optional.empty();
     }
 
+    // Kiểm tra chéo: username hoặc email đã tồn tại ở cột username hay email của user_accounts chưa (không phân biệt hoa thường).
     public boolean identifierExists(String username, String email) {
         return jdbc.sql("""
                 SELECT EXISTS (SELECT 1 FROM user_accounts
@@ -65,6 +68,11 @@ public class AccountRepository {
         return registerRaw(input.username(), email, hash, input.fullName(), input.phone());
     }
 
+    // Tạo đồng bộ 4 bảng cho tài khoản học viên mới:
+    // 1. user_accounts (account_type='STUDENT', portal_type='CLIENT').
+    // 2. student_profiles với mã học viên dạng "HV-<uuid>".
+    // 3. user_role_assignments gắn vai trò STUDENT.
+    // 4. account_audit_logs ghi sự kiện CREATED.
     public UUID registerRaw(String username, String email, String hash, String fullName, String phone) {
         UUID id = UUID.randomUUID();
         jdbc.sql("""
@@ -87,6 +95,7 @@ public class AccountRepository {
         @Override public String toString() { return "PendingRegistration[redacted]"; }
     }
 
+    // Kiểm tra email có đang gắn với lead đã ghi danh (ENROLLED) mà chưa liên kết tài khoản học viên nào không.
     public boolean hasUnlinkedEnrolledLeadByEmail(String email) {
         return jdbc.sql("""
                 SELECT EXISTS (
@@ -100,6 +109,7 @@ public class AccountRepository {
                 """).param(email).query(Boolean.class).single();
     }
 
+    // Lưu đăng ký tạm chờ xác thực email: vô hiệu hóa các link cũ chưa dùng của cùng email trước khi tạo bản ghi mới.
     public void createPendingRegistration(RegisterStudentRequest input, String email, String passwordHash,
                                           String tokenHash, Instant expiresAt) {
         jdbc.sql("UPDATE pending_student_registrations SET used_at = CURRENT_TIMESTAMP WHERE LOWER(email) = LOWER(?) AND used_at IS NULL")
@@ -111,6 +121,7 @@ public class AccountRepository {
                         tokenHash, expiresAt.atOffset(ZoneOffset.UTC)).update();
     }
 
+    // Tiêu thụ token xác thực đăng ký (dùng 1 lần): khóa dòng FOR UPDATE, kiểm tra chưa dùng & còn hạn rồi đánh dấu used_at.
     public Optional<PendingRegistration> consumePendingRegistration(String tokenHash, Instant now) {
         var found = jdbc.sql("""
                 SELECT id, username, email, password_hash, full_name, phone
@@ -134,6 +145,10 @@ public class AccountRepository {
         return updated == 1 ? found : Optional.empty();
     }
 
+    // Nối toàn bộ dữ liệu học tập đã có trước khi học viên tạo tài khoản theo email khớp:
+    // 1. Gắn linked_student_id cho bảng leads.
+    // 2. Gắn student_id cho các bản ghi enrollments (ENROLLED) và hàng đợi xếp lớp placement_queue.
+    // 3. Đồng bộ learning_status trên student_profiles theo trạng thái ghi danh mới nhất (ưu tiên STUDYING).
     public void linkExistingEnrollmentsByEmail(UUID userId, String email) {
         UUID studentId = jdbc.sql("SELECT id FROM student_profiles WHERE user_id = ?")
                 .param(userId).query(UUID.class).single();

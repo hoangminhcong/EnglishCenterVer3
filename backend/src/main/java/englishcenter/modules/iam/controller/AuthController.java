@@ -37,6 +37,11 @@ public class AuthController {
         this.secure = secure;
     }
 
+    // Bước 1 (Đăng nhập - dùng chung cho cả STAFF và CLIENT): POST /api/v1/auth/login
+    // - Endpoint công khai (permitAll, yêu cầu Content-Type: application/json).
+    // - Input gồm identifier (username hoặc email), password, portal ("STAFF" | "CLIENT") và rememberMe.
+    // - Nếu Staff phải đổi mật khẩu lần đầu (mustChangePassword=true), respond() KHÔNG set cookie và trả accessToken rỗng.
+    // - Đăng nhập thành công: trả 200 OK kèm JWT access token + header Set-Cookie HttpOnly (ec_refresh_staff / ec_refresh_client).
     @PostMapping("/login")
     ResponseEntity<AuthSessionResponse> login(@Valid @RequestBody Login input, HttpServletRequest request) {
         return respond(accounts.login(input, agent(request)), HttpStatus.OK, request);
@@ -44,6 +49,13 @@ public class AuthController {
 
     public record PendingVerificationResponse(boolean verificationRequired, String message) {}
 
+    // Bước 1 (Đăng ký học viên - cổng CLIENT): POST /api/v1/auth/register
+    // - Endpoint công khai (permitAll trong SecurityConfig, yêu cầu Content-Type: application/json).
+    // - Có 2 nhánh trả về:
+    //   1. Nếu email trùng khách hàng đã ghi danh tại trung tâm nhưng chưa liên kết tài khoản:
+    //      -> Trả 202 Accepted (verificationRequired = true), yêu cầu học viên mở email xác nhận.
+    //   2. Nếu đăng ký mới bình thường:
+    //      -> Tạo tài khoản xong trả 201 Created kèm JWT access token + cookie HttpOnly ec_refresh_client.
     @PostMapping("/register")
     ResponseEntity<?> register(@Valid @RequestBody RegisterStudentRequest input,
                                HttpServletRequest request) {
@@ -56,12 +68,18 @@ public class AuthController {
         return respond(result.session(), HttpStatus.CREATED, request);
     }
 
+    // Bước 2 (Xác nhận đăng ký tạm qua link email): POST /api/v1/auth/verify-registration
+    // - Dành cho nhánh 202 Accepted ở trên khi học viên bấm link trong email (token dùng 1 lần, hạn 15 phút).
+    // - Xác nhận thành công sẽ tạo tài khoản, tự động nối các lớp/ghi danh sẵn có và cấp JWT + cookie phiên.
     @PostMapping("/verify-registration")
     ResponseEntity<AuthSessionResponse> verifyRegistration(@Valid @RequestBody VerifyRegistration input,
                                                            HttpServletRequest request) {
         return respond(accounts.verifyRegistration(input, agent(request)), HttpStatus.OK, request);
     }
 
+    // Chặng 2 (Kích hoạt tài khoản Staff lần đầu): POST /api/v1/auth/first-login-password
+    // - Sau khi Staff đăng nhập bằng mật khẩu tạm ở /auth/login (nhận mustChangePassword=true, chưa có token/cookie),
+    //   FE chuyển sang màn đổi mật khẩu lần đầu và gọi API này để đặt mật khẩu mới và nhận JWT + cookie ec_refresh_staff.
     @PostMapping("/first-login-password")
     ResponseEntity<AuthSessionResponse> first(@Valid @RequestBody FirstPassword input, HttpServletRequest request) {
         return respond(accounts.firstPassword(input, agent(request)), HttpStatus.OK, request);
@@ -100,6 +118,7 @@ public class AuthController {
         return new MessageResponse("Mật khẩu đã được đặt lại. Vui lòng đăng nhập lại.");
     }
 
+    // Đăng xuất: thu hồi phiên (đánh dấu revoked_at) theo refresh cookie tương ứng với X-Portal và xóa cookie (maxAge=0).
     @PostMapping("/logout")
     ResponseEntity<MessageResponse> logout(@RequestHeader("X-Portal") String portal, HttpServletRequest request) {
         sessions.logout(portal, readCookie(portal, request));
@@ -108,11 +127,17 @@ public class AuthController {
                 .body(new MessageResponse("Đã đăng xuất."));
     }
 
+    // Gia hạn phiên: gửi kèm header X-Portal ("STAFF" | "CLIENT") và cookie HttpOnly chứa refresh token.
+    // - Backend xoay vòng (rotate) refresh token mới trong DB và trả về JWT access token mới.
     @PostMapping("/refresh")
     ResponseEntity<AuthSessionResponse> refresh(@RequestHeader("X-Portal") String portal, HttpServletRequest request) {
         return respond(sessions.refresh(portal, readCookie(portal, request)), HttpStatus.OK, request);
     }
 
+    // Đóng gói phản hồi đăng nhập/refresh:
+    // - Gắn Cache-Control: no-store để trình duyệt/proxy không lưu token.
+    // - Chỉ set cookie khi refreshToken != null (trường hợp mustChangePassword=true sẽ bỏ qua bước này).
+    // - Token có tiền tố "s." là session cookie (tự mất khi đóng trình duyệt); không có "s." (rememberMe) sẽ set maxAge.
     private ResponseEntity<AuthSessionResponse> respond(Renewal result, HttpStatus status, HttpServletRequest request) {
         var response = ResponseEntity.status(status).cacheControl(CacheControl.noStore());
         if (result.refreshToken() != null) {
@@ -125,6 +150,7 @@ public class AuthController {
         return response.body(result.body());
     }
 
+    // Tách biệt tên cookie giữa hai cổng để đăng nhập Staff và Client trên cùng trình duyệt không ghi đè nhau.
     private String cookieName(String portal) {
         return "CLIENT".equals(portal) ? "ec_refresh_client" : "ec_refresh_staff";
     }
@@ -134,6 +160,7 @@ public class AuthController {
         return cookie == null ? null : cookie.getValue();
     }
 
+    // Cấu hình cookie bảo mật: HttpOnly (JS không đọc được), SameSite=Strict (chống CSRF), chỉ gửi tới /auth.
     private ResponseCookie.ResponseCookieBuilder cookie(String portal, String token, HttpServletRequest request) {
         return ResponseCookie.from(cookieName(portal), token).httpOnly(true).secure(secure || request.isSecure())
                 .sameSite("Strict").path(request.getContextPath() + "/auth");

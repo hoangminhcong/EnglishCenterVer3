@@ -126,6 +126,10 @@ class SecurityConfig {
                 .exceptionHandling(errors -> errors.authenticationEntryPoint(unauthorized)
                         .accessDeniedHandler((request, response, failure) ->
                                 writeError(response, mapper, HttpStatus.FORBIDDEN)))
+                // Xác thực Bearer JWT trên mỗi request:
+                // 1. Giải mã & kiểm tra chữ ký HS256, issuer và thời hạn token.
+                // 2. Đọc sid (sessionId), sub (userId), portal rồi truy vấn DB (sessions.authenticated) để đảm bảo phiên còn sống.
+                // 3. Gắn authority PORTAL_CLIENT (học viên) hoặc PORTAL_STAFF (nhân sự) vào SecurityContext.
                 .oauth2ResourceServer(resource -> resource.authenticationEntryPoint(unauthorized)
                         .jwt(jwt -> jwt.decoder(tokens.decoder()).jwtAuthenticationConverter(token -> {
                             UUID id = UUID.fromString(token.getClaimAsString("sid"));
@@ -138,6 +142,7 @@ class SecurityConfig {
                         })))
                 .authorizeHttpRequests(routes -> routes.requestMatchers(cookieAction, form).permitAll()
                         .requestMatchers(website).permitAll()
+                        // Các API chỉ dành cho học viên đã đăng nhập cổng CLIENT.
                         .requestMatchers(paths.matcher(HttpMethod.GET, "/students/me/portal-overview"),
                                 studentSubmit, studentRequest, studentTests, studentAttempts, studentHistory,
                                 studentVocabulary)
