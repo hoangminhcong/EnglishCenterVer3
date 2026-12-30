@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import static englishcenter.modules.accounting.service.AccountingService.*;
 import static org.springframework.http.HttpStatus.*;
 
+// [Phụ trách: Đạt] Phase 14 · Nghiệp vụ tính lương, định mức đơn giá, chi lương và khóa kỳ lương (API #152–156).
 @Service
 @Transactional(readOnly = true)
 public class PayrollService {
@@ -30,6 +31,7 @@ public class PayrollService {
         this.clock = clock;
     }
 
+    // [#152 | Đạt] Tải bảng lương tháng (tự làm mới công dạy GV, lớp Giáo vụ, doanh số Sale nếu kỳ chưa khóa).
     public Payroll payroll(AuthUserSession user, String month) {
         require(user, "payroll.view");
         return load(start(month), null);
@@ -104,6 +106,7 @@ public class PayrollService {
         if (payroll.locked()) throw new ApiException(CONFLICT, "Kỳ lương đã khóa sổ.");
     }
 
+    // [#153 | Đạt] Cập nhật định mức lương cứng, hoa hồng, phụ cấp lớp và đơn giá giảng dạy theo khóa (chỉ khi kỳ mở).
     @Transactional
     public void configure(AuthUserSession user, String month, Configure body) {
         require(user, "payroll.update");
@@ -123,12 +126,14 @@ public class PayrollService {
         repo.configure(rates, user.userId());
     }
 
+    // [#154 | Đạt] Điều chỉnh lương cứng, phụ cấp, % hoa hồng hoặc đơn giá dạy cá nhân của 1 nhân sự chưa chi trả.
     @Transactional
     public void edit(AuthUserSession user, String month, UUID employeeId, Edit body) {
         require(user, "payroll.update");
         change(user, start(month), employeeId, body.revision(), body, null);
     }
 
+    // [#155 | Đạt] Xác nhận đã chi lương cho nhân sự (kiểm tra kỳ không ở tương lai, đơn giá > 0, khớp số tiền và ghi salary_payments).
     @Transactional
     public void pay(AuthUserSession user, String month, UUID employeeId, Pay body) {
         require(user, "payroll.pay");
@@ -161,6 +166,7 @@ public class PayrollService {
         if (next.paid()) repo.pay(date, next, user.userId(), LocalDate.now(clock));
     }
 
+    // [#156 | Đạt] Khóa hoặc mở lại kỳ lương tháng (có kiểm tra version kỳ và version cấu hình).
     @Transactional
     public void lock(AuthUserSession user, String month, Lock body) {
         require(user, "payroll.lock");

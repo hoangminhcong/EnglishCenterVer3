@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import static org.springframework.http.HttpStatus.*;
 
+// [Phụ trách: Anh Đoàn] Phase 12 · Nghiệp vụ phòng thi TOEIC trực tuyến, lưu tiến độ/audio 1 lần, chấm điểm server và lịch sử thi (API #21–32).
 @Service
 @Transactional(readOnly = true)
 public class ToeicExamService {
@@ -40,11 +41,13 @@ public class ToeicExamService {
         this.clock = clock;
     }
 
+    // [#21 | Anh Đoàn] Lấy danh mục các đề thi TOEIC Online đã xuất bản cho học viên.
     public List<PublicTestCatalogItem> listPublished(AuthUserSession user, String collectionGroup, String q) {
         requireStudent(user);
         return repo.listPublished(collectionGroup, q).stream().map(this::toCatalogItem).toList();
     }
 
+    // [#22 | Anh Đoàn] Xem chi tiết cấu trúc đề thi TOEIC theo slug (tuyệt đối không trả đáp án đúng).
     public PublicTestDetail getBySlug(AuthUserSession user, String slug) {
         requireStudent(user);
         var meta = repo.findPublishedBySlug(slug)
@@ -52,6 +55,7 @@ public class ToeicExamService {
         return toDetail(meta);
     }
 
+    // [#23 | Anh Đoàn] Lấy chi tiết đúng phiên bản bất biến của đề thi theo testId và versionId.
     public PublicTestDetail getById(AuthUserSession user, UUID testId, UUID versionId) {
         requireStudent(user);
         var meta = repo.findByIdAndVersion(testId, versionId)
@@ -59,12 +63,14 @@ public class ToeicExamService {
         return toDetail(meta);
     }
 
+    // [#24 | Anh Đoàn] Kiểm tra học viên có lượt thi đang làm dở (in_progress) cho testSlug hay không.
     public InProgressAttemptResponse getInProgressBySlug(AuthUserSession user, String testSlug) {
         UUID studentId = requireStudent(user);
         var row = repo.findInProgressBySlug(studentId, testSlug);
         return new InProgressAttemptResponse(row.map(this::hydrateAttempt).orElse(null));
     }
 
+    // [#25 | Anh Đoàn] Khởi tạo lượt thi mới (Full Test hoặc chọn Part), chặn trùng lượt in_progress và khởi tạo trạng thái audio.
     @Transactional
     public TestAttemptDto startAttempt(AuthUserSession user, StartAttemptRequest input) {
         UUID studentId = requireStudent(user);
@@ -118,6 +124,7 @@ public class ToeicExamService {
         return hydrateAttempt(repo.findAttempt(attemptId, studentId).orElseThrow());
     }
 
+    // [#26 | Anh Đoàn] Lấy trạng thái hiện tại, đáp án, câu gắn cờ và trạng thái audio của 1 lượt thi.
     public TestAttemptDto getAttempt(AuthUserSession user, UUID attemptId) {
         UUID studentId = requireStudent(user);
         var row = repo.findAttempt(attemptId, studentId)
@@ -125,6 +132,7 @@ public class ToeicExamService {
         return hydrateAttempt(row);
     }
 
+    // [#27 | Anh Đoàn] Lưu tiến độ làm bài (đáp án, cờ xem lại, trạng thái audio đơn điệu 1 lần, tạm dừng đồng hồ máy chủ).
     @Transactional
     public TestAttemptDto saveProgress(AuthUserSession user, UUID attemptId, SaveAttemptProgressRequest input) {
         UUID studentId = requireStudent(user);
@@ -217,6 +225,7 @@ public class ToeicExamService {
         return hydrateAttempt(repo.findAttempt(attemptId, studentId).orElseThrow());
     }
 
+    // [#29 | Anh Đoàn] Hủy bỏ lượt thi đang làm dở (chuyển trạng thái sang discarded).
     @Transactional
     public MessageResponse discardAttempt(AuthUserSession user, UUID attemptId) {
         UUID studentId = requireStudent(user);
@@ -228,6 +237,7 @@ public class ToeicExamService {
         return new MessageResponse("Đã hủy lượt thi đang làm dở.");
     }
 
+    // [#28 | Anh Đoàn] Nộp bài thi TOEIC và chấm điểm hoàn toàn trên server, quy đổi thang điểm 5–495 và tăng lượt thi.
     @Transactional
     public TestAttemptResultDto submitAttempt(AuthUserSession user, UUID attemptId, SubmitAttemptRequest input) {
         UUID studentId = requireStudent(user);
@@ -358,6 +368,7 @@ public class ToeicExamService {
                 partStats, strongParts, improvementParts, reviews);
     }
 
+    // [#30 | Anh Đoàn] Xem kết quả chi tiết kèm lời giải/transcript sau khi nộp bài.
     public TestAttemptResultDto getResult(AuthUserSession user, UUID attemptId) {
         UUID studentId = requireStudent(user);
         var attempt = repo.findAttempt(attemptId, studentId)
@@ -367,6 +378,7 @@ public class ToeicExamService {
         return buildResultDto(attempt, result);
     }
 
+    // [#31 | Anh Đoàn] Xem danh sách lịch sử các lượt thi của học viên (lọc theo đề, trạng thái, khoảng ngày và sắp xếp).
     public List<TestHistoryRecordDto> listHistory(AuthUserSession user, String testSlug, String status,
             LocalDate fromDate, LocalDate toDate, HistorySortOrder sortOrder) {
         UUID studentId = requireStudent(user);
@@ -397,6 +409,7 @@ public class ToeicExamService {
         return records;
     }
 
+    // [#32 | Anh Đoàn] Xem chi tiết 1 lượt thi trong lịch sử (bài làm, kết quả và đúng phiên bản đề thi lúc làm).
     public TestHistoryDetailDto getHistoryDetail(AuthUserSession user, UUID attemptId) {
         UUID studentId = requireStudent(user);
         var row = repo.findAttempt(attemptId, studentId)

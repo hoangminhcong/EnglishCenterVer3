@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import static org.springframework.http.HttpStatus.*;
 
+// [Phụ trách: Anh Đoàn] Phase 11 · Nghiệp vụ soạn thảo, quản lý working draft, nhân bản và xuất bản đề thi TOEIC (API #79–87).
 @Service
 @Transactional(readOnly = true)
 public class ToeicAuthoringService {
@@ -26,11 +27,13 @@ public class ToeicAuthoringService {
         this.conversions = conversions;
     }
 
+    // [#79 | Anh Đoàn] Lấy danh sách đề thi TOEIC trong kho biên tập kèm số câu hỏi và số lỗi kiểm định.
     public List<TestSummary> list(AuthUserSession user, TestStatus status, String collectionGroup, String q) {
         requireAdmin(user, "tests.view");
         return repo.listTests(status, collectionGroup, q).stream().map(this::toSummary).toList();
     }
 
+    // [#80 | Anh Đoàn] Xem chi tiết cấu trúc 7 Part, đáp án, lịch sử phiên bản và working draft (nếu có) của đề thi.
     public TestDetail detail(AuthUserSession user, UUID id) {
         requireAdmin(user, "tests.view");
         var test = repo.findTest(id)
@@ -38,6 +41,7 @@ public class ToeicAuthoringService {
         return toDetail(test);
     }
 
+    // [#81 | Anh Đoàn] Khởi tạo bản nháp đề thi TOEIC L&R mới gồm sẵn 7 Part trống với mã và slug duy nhất.
     @Transactional
     public TestDetail createDraft(AuthUserSession user, CreateDraftTestRequest input) {
         requireAdmin(user, "tests.create");
@@ -58,6 +62,7 @@ public class ToeicAuthoringService {
         return toDetail(repo.findTest(testId).orElseThrow());
     }
 
+    // [#82 | Anh Đoàn] Lưu biên tập đề thi (kiểm tra version, URL media; nếu đề đã xuất bản thì lưu vào working draft để giữ nguyên bản live).
     @Transactional
     public TestDetail update(AuthUserSession user, UUID id, UpdateTestRequest input) {
         requireAdmin(user, "tests.update");
@@ -115,6 +120,7 @@ public class ToeicAuthoringService {
         return toDetail(repo.findTest(id).orElseThrow());
     }
 
+    // [#83 | Anh Đoàn] Nhân bản đề thi có sẵn thành bản nháp mới độc lập (sinh mới toàn bộ UUID nhóm/câu hỏi/phương án).
     @Transactional
     public TestDetail cloneTest(AuthUserSession user, UUID sourceId) {
         requireAdmin(user, "tests.create");
@@ -139,6 +145,7 @@ public class ToeicAuthoringService {
         return toDetail(repo.findTest(newTestId).orElseThrow());
     }
 
+    // [#84 | Anh Đoàn] Mở bản nháp chỉnh sửa (working draft) sao chép từ phiên bản đang phát hành.
     @Transactional
     public TestDetail openWorkingDraft(AuthUserSession user, UUID id) {
         requireAdmin(user, "tests.update");
@@ -151,6 +158,7 @@ public class ToeicAuthoringService {
         return toDetail(repo.findTest(id).orElseThrow());
     }
 
+    // [#85 | Anh Đoàn] Hủy bỏ bản nháp chỉnh sửa đang mở mà không ảnh hưởng phiên bản đang phát hành.
     @Transactional
     public TestDetail discardWorkingDraft(AuthUserSession user, UUID id) {
         requireAdmin(user, "tests.update");
@@ -159,6 +167,7 @@ public class ToeicAuthoringService {
         return toDetail(repo.findTest(id).orElseThrow());
     }
 
+    // [#86 | Anh Đoàn] Kiểm định toàn bộ đề thi và xuất bản phiên bản bất biến (v1 hoặc sinh UUID mới cho v2+).
     @Transactional
     public TestDetail publish(AuthUserSession user, UUID id, PublishTestRequest input) {
         requireAdmin(user, "tests.publish");
@@ -200,6 +209,7 @@ public class ToeicAuthoringService {
         return toDetail(repo.findTest(id).orElseThrow());
     }
 
+    // [#87 | Anh Đoàn] Đổi trạng thái đề thi (published / hidden / archived; kiểm định lại khi khôi phục published).
     @Transactional
     public TestSummary updateStatus(AuthUserSession user, UUID id, UpdateTestStatusRequest input) {
         requireAdmin(user, "tests.publish");

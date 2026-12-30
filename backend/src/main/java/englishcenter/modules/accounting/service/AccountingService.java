@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import static org.springframework.http.HttpStatus.*;
 
+// [Phụ trách: Đạt] Phase 14 · Nghiệp vụ Kế toán: tổng quan tài chính, duyệt thu, hoàn học phí trước khai giảng và chi phí vận hành (API #146–151, #157).
 @Service
 @Transactional(readOnly = true)
 public class AccountingService {
@@ -45,22 +46,26 @@ public class AccountingService {
         throw new ApiException(BAD_REQUEST, "Kỳ phải có dạng YYYY-MM.");
     }
 
+    // [#146 | Đạt] Tổng hợp số liệu tài chính theo tháng (doanh thu, hoàn tiền, lương, chi phí, lợi nhuận).
     public Overview overview(AuthUserSession user, String month) {
         require(user, "dashboard.view");
         return repo.overview(start(month));
     }
 
+    // [#147 | Đạt] Xem danh sách khoản chờ duyệt, phiếu thu và phiếu hoàn học phí trong tháng.
     public Payments payments(AuthUserSession user, String month) {
         require(user, "payments.view");
         return repo.payments(start(month), LocalDate.now(clock));
     }
 
+    // [#157 | Đạt] Tra cứu tất cả biên lai đã duyệt còn số dư và đủ điều kiện hoàn trước ngày khai giảng (không giới hạn kỳ).
     public List<RefundOption> refundablePayments(AuthUserSession user) {
         require(user, "payments.view");
         require(user, "refunds.create");
         return repo.refundablePayments(LocalDate.now(clock));
     }
 
+    // [#148 | Đạt] Duyệt thu đủ học phí (tạo phiếu thu PT-, chống trùng mã giao dịch ngân hàng và khóa sửa/hủy ở Sale).
     @Transactional
     public void approve(AuthUserSession user, UUID id, Approval body) {
         require(user, "payments.update");
@@ -73,6 +78,7 @@ public class AccountingService {
         }
     }
 
+    // [#149 | Đạt] Lập phiếu hoàn học phí trước ngày khai giảng: khóa biên lai, kiểm tra số dư còn lại và hủy ghi danh ở lần hoàn đầu.
     @Transactional
     public void refund(AuthUserSession user, Refund body) {
         require(user, "refunds.create");
@@ -94,11 +100,13 @@ public class AccountingService {
         if (receipt.enrolled()) repo.cancelEnrollment(id);
     }
 
+    // [#150 | Đạt] Xem danh sách chi phí vận hành và số dư sổ quỹ trong tháng.
     public Expenses expenses(AuthUserSession user, String month) {
         require(user, "expenses.view");
         return repo.expenses(start(month));
     }
 
+    // [#151 | Đạt] Lập phiếu chi vận hành mới (kiểm tra cơ sở còn hoạt động và chống tạo trùng).
     @Transactional
     public void expense(AuthUserSession user, NewExpense body) {
         require(user, "expenses.create");

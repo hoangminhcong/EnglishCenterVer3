@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import static org.springframework.http.HttpStatus.*;
 
+// [Phụ trách: Công] Phase 07 / 09 · Nghiệp vụ Giáo vụ (mở lớp, duyệt giảng viên, giáo trình: #108–113) và lịch giảng dạy Giảng viên (#121–125).
 @Service
 @Transactional(readOnly = true)
 public class AcademicService {
@@ -33,11 +34,13 @@ public class AcademicService {
         this.clock = clock;
     }
 
+    // [#108 | Công] Lấy danh sách lớp học (CLASSES) hoặc lớp có đơn nhận dạy chờ duyệt (APPROVAL) cho Giáo vụ.
     public List<CenterClass> classes(AuthUserSession user, AcademicTab tab, ClassFilter filter) {
         requireAcademic(user, "classes.view");
         return training.academicClasses(filter, tab == AcademicTab.APPROVAL, user.permissions().contains("classes.update"));
     }
 
+    // [#109 | Công] Tạo lớp học mới (tự sinh mã lớp theo khóa + cơ sở), kiểm tra khóa/cơ sở/ca học đang hoạt động.
     @Transactional
     public CenterClass create(AuthUserSession user, CreateClass input) {
         requireAcademic(user, "classes.create");
@@ -46,6 +49,7 @@ public class AcademicService {
         return training.findClass(id);
     }
 
+    // [#110 | Công] Duyệt mở lớp: khóa lớp và đơn nhận dạy, kiểm tra version & trùng lịch GV, sinh buổi học và từ chối các đơn chờ còn lại.
     @Transactional
     public CenterClass approve(AuthUserSession user, UUID id, ApproveClass input) {
         requireAcademic(user, "classes.update");
@@ -85,6 +89,7 @@ public class AcademicService {
         return new ApiException(CONFLICT, "Lớp đã thay đổi hoặc không còn nhận giảng viên. Vui lòng tải lại.");
     }
 
+    // [#121 | Công] Tổng quan Giảng viên: các buổi dạy trong ngày today và danh sách lớp đang giảng dạy.
     public TeacherDashboard dashboard(AuthUserSession user, LocalDate today) {
         UUID teacher = requireTeacher(user, "teacher.dashboard.view");
         LocalDate date = today == null ? LocalDate.now(clock) : today;
@@ -92,11 +97,13 @@ public class AcademicService {
                 training.assignedClasses(teacher, TeachingStatus.TEACHING, null));
     }
 
+    // [#122 | Công] Lấy danh sách lớp đã phân công cho Giảng viên (lọc theo trạng thái dạy và từ khóa).
     public TeacherItems<CenterClass> assigned(AuthUserSession user, TeachingStatus status, String q) {
         UUID teacher = requireTeacher(user, "teacher.classes.view");
         return new TeacherItems<>(training.assignedClasses(teacher, status, q));
     }
 
+    // [#125 | Công] Xem kế hoạch giảng dạy từng buổi của 1 lớp sau khi xác minh Giảng viên phụ trách lớp đó.
     public TeacherItems<TeacherSession> plans(AuthUserSession user, UUID classId, TeachingStatus status,
                                               boolean todayOnly, String q) {
         UUID teacher = requireTeacher(user, "teaching-plan.view");
@@ -108,6 +115,7 @@ public class AcademicService {
                 classId, status, q));
     }
 
+    // [#123 | Công] Xem lịch giảng dạy theo tháng (MINE) hoặc danh sách lớp đang mở nhận đơn kèm kiểm tra trùng lịch (OPEN).
     public TeacherSchedule schedule(AuthUserSession user, ScheduleTab tab, Integer month, Integer year) {
         UUID teacher = requireTeacher(user, "teacher.schedule.view");
         var today = YearMonth.now(clock);
@@ -119,6 +127,7 @@ public class AcademicService {
         return new TeacherSchedule(academic.schedule(teacher, when.atDay(1), when.plusMonths(1).atDay(1)), List.of());
     }
 
+    // [#124 | Công] Giảng viên nộp đơn nhận dạy lớp mở: khóa lớp & lịch GV, kiểm tra trùng lịch và chống nộp trùng đơn (409).
     @Transactional
     public Application apply(AuthUserSession user, TeachingRequest request) {
         UUID teacher = requireTeacher(user, "teacher.schedule.request");
@@ -131,12 +140,14 @@ public class AcademicService {
                 .orElseThrow(() -> new ApiException(CONFLICT, "Bạn đã nộp đơn nhận dạy lớp này."));
     }
 
+    // [#111 | Công] Xem danh sách nội dung các buổi học trong khung giáo trình của một khóa học.
     public Syllabus lessons(AuthUserSession user, UUID courseId) {
         requireAcademic(user, "course-content.view");
         sessionLimit(courseId, false);
         return new Syllabus(syllabus.lessons(courseId));
     }
 
+    // [#112 (id == null), #113 (id != null) | Công] Thêm mới hoặc sửa buổi học trong giáo trình (kiểm tra giới hạn số buổi, trùng số buổi và version).
     @Transactional
     public Lesson saveLesson(AuthUserSession user, UUID courseId, UUID id, LessonInput input) {
         requireAcademic(user, "course-content.update");

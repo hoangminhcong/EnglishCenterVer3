@@ -33,6 +33,7 @@ import static org.springframework.http.HttpStatus.CONFLICT;
 import static org.springframework.http.HttpStatus.FORBIDDEN;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
 
+// [Phụ trách: Anh Đoàn] Phase 13 · Nghiệp vụ Vườn Từ (vườn, chậu, từ vựng, vòng học, Speed Review, lịch ôn, streak & helper AI: API #36–49).
 @Service
 public class VocabularyService {
     private static final ZoneId VN_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
@@ -58,7 +59,7 @@ public class VocabularyService {
         this.clock = clock;
     }
 
-    // #36 GET /students/me/vocabulary/library
+    // [#36 | Anh Đoàn] Lấy toàn bộ thư viện Vườn Từ của học viên (vườn, chậu, tiến độ nở hoa, lịch ôn và streak).
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public VocabularyLibraryDto getLibrary(AuthUserSession user) {
         UUID studentId = requireEnrolledStudent(user);
@@ -79,7 +80,7 @@ public class VocabularyService {
         return new VocabularyLibraryDto(courseDtos, activity);
     }
 
-    // #37 POST /students/me/vocabulary/courses
+    // [#37 | Anh Đoàn] Tạo vườn từ vựng mới cho học viên đã ghi danh.
     @Transactional
     public VocabCourseSummaryDto createCourse(AuthUserSession user, CreateCourseRequest request) {
         UUID studentId = requireEnrolledStudent(user);
@@ -89,7 +90,7 @@ public class VocabularyService {
         return new VocabCourseSummaryDto(created.id(), created.title(), created.coverImage(), List.of());
     }
 
-    // #38 PATCH /students/me/vocabulary/courses/{id}
+    // [#38 | Anh Đoàn] Đổi tên vườn từ vựng thuộc quyền sở hữu của học viên.
     @Transactional
     public VocabCourseSummaryDto renameCourse(AuthUserSession user, UUID courseId, RenameRequest request) {
         UUID studentId = requireEnrolledStudent(user);
@@ -103,7 +104,7 @@ public class VocabularyService {
                 repo.listPotSummariesByCourse(courseId, studentId));
     }
 
-    // #39 DELETE /students/me/vocabulary/courses/{id}
+    // [#39 | Anh Đoàn] Xóa vườn từ vựng cùng toàn bộ chậu từ bên trong.
     @Transactional
     public void deleteCourse(AuthUserSession user, UUID courseId) {
         UUID studentId = requireEnrolledStudent(user);
@@ -112,7 +113,7 @@ public class VocabularyService {
         }
     }
 
-    // #40 POST /students/me/vocabulary/courses/{courseId}/pots
+    // [#40 | Anh Đoàn] Tạo chậu từ mới (tối đa 500 từ, tự điền IPA/POS qua AI ngoài transaction và chia batch 5 từ).
     public VocabPotSummaryDto createPot(AuthUserSession user, UUID courseId, CreatePotRequest request) {
         UUID studentId = requireEnrolledStudent(user);
         String title = normalizeTitle(request.title());
@@ -146,7 +147,7 @@ public class VocabularyService {
         });
     }
 
-    // #41 PATCH /students/me/vocabulary/pots/{id}
+    // [#41 | Anh Đoàn] Đổi tên chậu từ vựng thuộc sở hữu của học viên.
     @Transactional
     public VocabPotSummaryDto renamePot(AuthUserSession user, UUID potId, RenameRequest request) {
         UUID studentId = requireEnrolledStudent(user);
@@ -158,7 +159,7 @@ public class VocabularyService {
                 .orElseThrow(() -> new ApiException(NOT_FOUND, "Không tìm thấy chậu cây này."));
     }
 
-    // #42 DELETE /students/me/vocabulary/pots/{id}
+    // [#42 | Anh Đoàn] Xóa chậu từ vựng cùng toàn bộ danh sách từ bên trong.
     @Transactional
     public void deletePot(AuthUserSession user, UUID potId) {
         UUID studentId = requireEnrolledStudent(user);
@@ -167,7 +168,7 @@ public class VocabularyService {
         }
     }
 
-    // #43 GET /students/me/vocabulary/pots/{id}/words
+    // [#43 | Anh Đoàn] Lấy danh sách chi tiết toàn bộ từ vựng trong 1 chậu.
     @Transactional(readOnly = true)
     public List<VocabWordDto> listPotWords(AuthUserSession user, UUID potId) {
         UUID studentId = requireEnrolledStudent(user);
@@ -177,7 +178,7 @@ public class VocabularyService {
         return repo.listPotWords(potId, studentId);
     }
 
-    // #44 POST /students/me/vocabulary/pots/{id}/words
+    // [#44 | Anh Đoàn] Thêm từ mới vào chậu (lọc trùng (en, vi), điền IPA/POS ngoài transaction, giới hạn 500 từ/chậu).
     public AppendWordsResponse appendPotWords(AuthUserSession user, UUID potId, AppendWordsRequest request) {
         UUID studentId = requireEnrolledStudent(user);
         if (repo.findPot(potId, studentId).isEmpty()) {
@@ -236,7 +237,7 @@ public class VocabularyService {
         });
     }
 
-    // #45 PATCH /students/me/vocabulary/words/{id}
+    // [#45 | Anh Đoàn] Cập nhật danh sách từ đồng nghĩa (synonyms) cho 1 từ vựng.
     @Transactional
     public VocabWordDto updateWordSynonyms(AuthUserSession user, UUID wordId, UpdateSynonymsRequest request) {
         UUID studentId = requireEnrolledStudent(user);
@@ -248,7 +249,7 @@ public class VocabularyService {
                 .orElseThrow(() -> new ApiException(NOT_FOUND, "Không tìm thấy từ này."));
     }
 
-    // #46 POST /students/me/vocabulary/pots/{id}/study-rounds
+    // [#46 | Anh Đoàn] Lưu hoàn thành vòng học (Vòng 1/2) theo nhóm từ, nâng level (0 -> 3 -> 6) và cập nhật streak.
     @Transactional
     public ProgressResponse saveStudyRound(AuthUserSession user, UUID potId, StudyRoundRequest request) {
         UUID studentId = requireEnrolledStudent(user);
@@ -280,7 +281,7 @@ public class VocabularyService {
         return new ProgressResponse(pot, activity);
     }
 
-    // #47 POST /students/me/vocabulary/pots/{id}/speed-reviews
+    // [#47 | Anh Đoàn] Lưu kết quả Speed Review, chống trùng chiến thắng theo attemptId, tính hạn héo 07:00 VN và cập nhật streak.
     @Transactional
     public ProgressResponse saveSpeedReview(AuthUserSession user, UUID potId, SpeedReviewRequest request) {
         UUID studentId = requireEnrolledStudent(user);
@@ -326,7 +327,7 @@ public class VocabularyService {
         return new ProgressResponse(summary, activity);
     }
 
-    // #48 PATCH /students/me/vocabulary/pots/{id}/schedule
+    // [#48 | Anh Đoàn] Đổi lịch ôn (nextWitherAt) cho chậu từ đã nở hoa (reviewWins >= 2 và đủ 100% từ level 6).
     @Transactional
     public VocabPotSummaryDto reschedulePot(AuthUserSession user, UUID potId, ReschedulePotRequest request) {
         UUID studentId = requireEnrolledStudent(user);
@@ -340,7 +341,7 @@ public class VocabularyService {
         return repo.findPotSummary(potId, studentId).orElseThrow();
     }
 
-    // #49 POST /students/me/vocabulary/activity
+    // [#49 | Anh Đoàn] Ghi nhận hoạt động học trong ngày theo múi giờ Việt Nam để duy trì chuỗi ngày học (streak).
     @Transactional
     public VocabActivityDto recordDailyActivity(AuthUserSession user, RecordActivityRequest request) {
         UUID studentId = requireEnrolledStudent(user);
@@ -348,13 +349,13 @@ public class VocabularyService {
         return recordActivityTx(studentId, completedAt);
     }
 
-    // Cerebras AI helper: live IPA/POS lookup (replaces missing client-side .gz dictionaries)
+    // [Helper nội bộ | Anh Đoàn] Tra cứu tự động phiên âm IPA và từ loại (POS) qua Cerebras AI.
     public LookupTermsResponse lookupTerms(AuthUserSession user, LookupTermsRequest request) {
         requireEnrolledStudent(user);
         return new LookupTermsResponse(enrichment.lookupTerms(request.terms()));
     }
 
-    // Cerebras AI helper: parse messy OCR / pasted vocabulary text into structured entries
+    // [Helper nội bộ | Anh Đoàn] Tách văn bản OCR hoặc ghi chú dán tự do thành danh sách từ vựng có cấu trúc.
     public ParseTextResponse parseRawText(AuthUserSession user, ParseTextRequest request) {
         requireEnrolledStudent(user);
         var limits = repo.wordColumnLimits();
@@ -362,7 +363,7 @@ public class VocabularyService {
                 request.rawText(), limits.maxEn(), limits.maxVi(), limits.maxIpa()));
     }
 
-    // Cerebras Vision AI helper: directly read cropped/compressed notebook photo into structured entries
+    // [Helper nội bộ | Anh Đoàn] Quét trực tiếp ảnh trang vở từ vựng qua Vision AI thành danh sách từ có cấu trúc.
     public ParseTextResponse scanVocabularyImage(AuthUserSession user, ScanImageRequest request) {
         requireEnrolledStudent(user);
         String dataUrl = request.imageDataUrl() == null ? "" : request.imageDataUrl().strip();

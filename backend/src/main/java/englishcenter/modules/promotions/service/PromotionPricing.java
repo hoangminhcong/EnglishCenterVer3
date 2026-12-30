@@ -21,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import static org.springframework.http.HttpStatus.*;
 
+// [Phụ trách: Đạt] Phase 04 / 05 / 06 · Bộ máy tính giá sau ưu đãi cho Website công khai (#145) và luồng ghi danh Sale (#101, #104–106).
 @Service
 @Transactional(readOnly = true)
 public class PromotionPricing {
@@ -99,6 +100,7 @@ public class PromotionPricing {
                 .map(r -> quote(r, price)).orElseGet(() -> Quote.standard(price));
     }
 
+    // [#145 | Đạt] Công bố giá tự động sau ưu đãi theo khóa và lịch khai giảng công khai (không lộ voucher).
     public List<Price> published() {
         return catalog(repository.list(true), false);
     }
@@ -126,6 +128,7 @@ public class PromotionPricing {
         return prices;
     }
 
+    // [Dùng bởi #101 (Sale) | Đạt] Lọc danh sách ưu đãi còn hiệu lực, còn lượt và các lớp phù hợp cho học viên ở bước 2 ghi danh.
     public List<Choice> choices(Product product, Customer customer, UUID existingId, List<CenterClass> classes) {
         if (classes.isEmpty()) return List.of();
         var now = OffsetDateTime.now(clock);
@@ -157,6 +160,7 @@ public class PromotionPricing {
         return code==null && (t.targetAudience()!=Audience.GROUP || selected!=null);
     }
 
+    // [Dùng bởi #104–106 (Sale) | Đạt] Tính báo giá sau ưu đãi/voucher/nhóm theo lớp đã chọn; khi lock=true sẽ khóa dòng để chốt giá.
     public Quote preview(Product product, Customer customer, UUID campusId, UUID classId, int groupSize,
                          String voucher, UUID selected, UUID existingId, boolean unchanged, long agreed, boolean lock) {
         String code = voucher == null || voucher.isBlank() ? null : voucher.strip().toUpperCase(Locale.ROOT);
@@ -185,6 +189,7 @@ public class PromotionPricing {
         return q;
     }
 
+    // [Dùng bởi #105–106 (Sale) | Đạt] Giữ suất ưu đãi (reserve) và lưu snapshot lịch sử áp dụng trong cùng transaction ghi danh.
     @Transactional
     public void record(UUID enrollment, Customer customer, int groupSize, Quote quote) {
         if (quote.promotionId()==null) return;

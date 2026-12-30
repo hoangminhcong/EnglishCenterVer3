@@ -7,6 +7,7 @@ import englishcenter.modules.iam.repository.AccountRepository.StudentAccount;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+// [Phụ trách: Anh Đoàn · hỗ trợ Sale (Công)] Đối chiếu hồ sơ khách hàng (lead) với tài khoản học viên đang hoạt động theo email.
 @Service
 @Transactional(readOnly = true)
 public class StudentLinkService {
@@ -18,6 +19,7 @@ public class StudentLinkService {
 
     public record StudentLink(UUID studentId, UUID clientStudentId, String username) {}
 
+    // Tìm tài khoản học viên liên kết (giữ nguyên chủ cũ nếu đã linkedId, ngược lại đối chiếu duy nhất theo email đang hoạt động).
     public StudentLink resolve(UUID linkedId, String email, boolean lock) {
         if (linkedId != null) {
             // Không tự đổi chủ một ghi danh đã liên kết khi Sale sửa thông tin liên hệ.

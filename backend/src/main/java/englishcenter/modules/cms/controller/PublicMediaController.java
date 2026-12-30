@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+// [Phụ trách: Anh Đoàn] Phase 03 / 05 · Phục vụ tệp media nhị phân công khai từ media_assets (API #137).
 @RestController
 @RequestMapping("/public/media")
 public class PublicMediaController {
@@ -26,6 +27,7 @@ public class PublicMediaController {
         this.media = media;
     }
 
+    // [#137 | Anh Đoàn] Đọc nội dung nhị phân (ảnh/audio) theo UUID, hỗ trợ Range và ETag.
     @GetMapping("/{id}")
     ResponseEntity<byte[]> read(
             @PathVariable UUID id,

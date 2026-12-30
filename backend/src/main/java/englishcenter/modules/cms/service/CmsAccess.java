@@ -7,6 +7,7 @@ import java.util.Arrays;
 
 import static org.springframework.http.HttpStatus.FORBIDDEN;
 
+// [Phụ trách: Anh Đoàn] Phase 03 · Tiện ích kiểm tra quyền Admin (STAFF/ADMIN/ALL) cho các thao tác CMS và Media.
 final class CmsAccess {
     private CmsAccess() {}
 

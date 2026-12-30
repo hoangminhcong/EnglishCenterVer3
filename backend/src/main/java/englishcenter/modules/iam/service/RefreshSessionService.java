@@ -17,6 +17,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+// [Phụ trách: Anh Đoàn] Phase 01 · Quản lý vòng đời phiên đăng nhập, phát hành JWT và xoay vòng refresh token (API #4, #135).
 @Service
 public class RefreshSessionService {
     private static final Pattern TOKEN = Pattern.compile("(?:s[.])?[A-Za-z0-9_-]{43}");
@@ -37,6 +38,7 @@ public class RefreshSessionService {
         }
     }
 
+    // [#135 | Anh Đoàn] Gia hạn phiên bằng xoay vòng refresh token một lần và cấp JWT access token mới.
     // Gia hạn phiên (refresh token rotation):
     // - Sinh refresh token mới (giữ nguyên tiền tố "s." nếu là session cookie) và thay thế hash nguyên tử trong DB.
     // - Mỗi refresh token chỉ dùng được 1 lần; hạn tối đa của phiên (expiresAt) giữ nguyên không kéo dài vô hạn.
@@ -53,6 +55,7 @@ public class RefreshSessionService {
         return issue(user, session.id(), session.expiresAt(), replacement);
     }
 
+    // [Dùng bởi #1, #2, #8, #138 | Anh Đoàn] Khởi tạo phiên auth_sessions, lưu SHA-256 refresh token và phát hành JWT.
     @Transactional
     public Renewal start(AuthUserSession user, boolean rememberMe, String userAgent) {
         // Staff mới được Admin tạo (hoặc vừa bị reset mật khẩu) có mustChangePassword = true:
@@ -69,7 +72,7 @@ public class RefreshSessionService {
         return issue(user, sessionId, expiry, token);
     }
 
-    // Đăng xuất: thu hồi phiên khớp với hash của refresh token trong cổng tương ứng.
+    // [#4 | Anh Đoàn] Đăng xuất: thu hồi phiên khớp với hash của refresh token trong cổng tương ứng.
     public void logout(String portal, String token) {
         if (token != null && TOKEN.matcher(token).matches()) sessions.revoke(portal, TokenSecrets.hash(token));
     }

@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import static org.springframework.http.HttpStatus.*;
 
+// [Phụ trách: Công] Phase 10 · Nghiệp vụ Cổng học viên (Student Portal): tổng quan khóa học, nộp BTVN và gửi yêu cầu học vụ (API #33–35).
 @Service
 public class StudentPortalService {
     private static final DateTimeFormatter CODE_DATE = DateTimeFormatter.BASIC_ISO_DATE;
@@ -31,12 +32,14 @@ public class StudentPortalService {
         this.clock = clock;
     }
 
+    // Chọn lượt ghi danh hiện hành: ưu tiên đang học (STUDYING), sau đó đến bản ghi gần nhất chưa chuyển lớp.
     private static Enrollment currentEnrollment(List<Enrollment> history) {
         return history.stream().filter(e -> "STUDYING".equals(e.academicStatus())).findFirst()
                 .orElseGet(() -> history.stream().filter(e -> !"TRANSFERRED".equals(e.academicStatus()))
                         .findFirst().orElse(null));
     }
 
+    // [#33 | Công] Tổng hợp dữ liệu cổng học viên (hasEnrollment, lớp hiện tại, lịch học, điểm danh, BTVN, bảng điểm, đơn học vụ).
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Overview overview(AuthUserSession user) {
         UUID studentId = requireStudent(user);
@@ -54,6 +57,7 @@ public class StudentPortalService {
                 portal.grades(current), requests);
     }
 
+    // [#34 | Công] Học viên nộp mới/sửa BTVN hoặc tự nhập điểm luyện tập (chặn khi bài đã đóng/đã đạt, kiểm tra version & URL HTTP(S)).
     @Transactional
     public Submission submitAssignment(AuthUserSession user, UUID assignmentId, SubmitAssignmentRequest input) {
         UUID studentId = requireStudent(user);
@@ -107,6 +111,7 @@ public class StudentPortalService {
         return portal.findSubmission(assignmentId, enrollment.id()).orElseThrow();
     }
 
+    // [#35 | Công] Học viên gửi yêu cầu học vụ sau Final Test (REPEAT/HOLD/RETURN/CONTINUE), chống trùng đơn PENDING và đồng bộ vào placement_queue.
     @Transactional
     public AcademicRequest createAcademicRequest(AuthUserSession user, CreateAcademicRequest input) {
         UUID studentId = requireStudent(user);

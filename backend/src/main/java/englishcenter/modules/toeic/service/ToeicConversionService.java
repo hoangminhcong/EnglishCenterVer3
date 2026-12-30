@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import static org.springframework.http.HttpStatus.*;
 
+// [Phụ trách: Anh Đoàn] Phase 11 · Nghiệp vụ quản lý và kích hoạt bảng quy đổi điểm TOEIC 0–100 câu đúng (API #74–78).
 @Service
 @Transactional(readOnly = true)
 public class ToeicConversionService {
@@ -28,11 +29,13 @@ public class ToeicConversionService {
         this.clock = clock;
     }
 
+    // [#74 | Anh Đoàn] Lấy danh sách tất cả bảng quy đổi điểm TOEIC kèm 101 dòng quy đổi Listening & Reading.
     public List<ConversionTable> list(AuthUserSession user) {
         requireAdminWithAny(user, "toeic_config.view", "tests.view");
         return repo.listAll();
     }
 
+    // [#75 | Anh Đoàn] Tạo bảng quy đổi điểm TOEIC mới (kiểm tra trùng số câu đúng và bội số 5 điểm 5–495).
     @Transactional
     public ConversionTable create(AuthUserSession user, UpsertConversionRequest input) {
         requireAdminWithAny(user, "toeic_config.create");
@@ -45,6 +48,7 @@ public class ToeicConversionService {
         return repo.findById(id).orElseThrow();
     }
 
+    // [#76 | Anh Đoàn] Cập nhật tên, ngày hiệu lực và danh sách mức điểm quy đổi của bảng.
     @Transactional
     public ConversionTable update(AuthUserSession user, UUID id, UpsertConversionRequest input) {
         requireAdminWithAny(user, "toeic_config.update");
@@ -55,6 +59,7 @@ public class ToeicConversionService {
         return repo.findById(id).orElseThrow();
     }
 
+    // [#77 | Anh Đoàn] Xóa bảng quy đổi điểm (chặn xóa nếu đang active hoặc đang gắn với đề thi TOEIC).
     @Transactional
     public void delete(AuthUserSession user, UUID id) {
         requireAdminWithAny(user, "toeic_config.update");
@@ -75,6 +80,7 @@ public class ToeicConversionService {
         }
     }
 
+    // [#78 | Anh Đoàn] Kích hoạt bảng quy đổi chính thức (lưu trữ bảng active cũ nguyên tử trong cùng transaction).
     @Transactional
     public ConversionTable activate(AuthUserSession user, UUID id) {
         requireAdminWithAny(user, "toeic_config.activate");

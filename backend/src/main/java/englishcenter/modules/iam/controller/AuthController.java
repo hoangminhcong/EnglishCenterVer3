@@ -21,6 +21,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.util.WebUtils;
 
+// [Phụ trách: Anh Đoàn] Phase 01 · Xác thực, quản lý phiên & hồ sơ cá nhân (API #1–10, #135, #138).
 @RestController
 @RequestMapping("/auth")
 public class AuthController {
@@ -37,6 +38,7 @@ public class AuthController {
         this.secure = secure;
     }
 
+    // [#1 | Anh Đoàn] Đăng nhập hợp nhất cho cả cổng STAFF và CLIENT.
     // Bước 1 (Đăng nhập - dùng chung cho cả STAFF và CLIENT): POST /api/v1/auth/login
     // - Endpoint công khai (permitAll, yêu cầu Content-Type: application/json).
     // - Input gồm identifier (username hoặc email), password, portal ("STAFF" | "CLIENT") và rememberMe.
@@ -49,6 +51,7 @@ public class AuthController {
 
     public record PendingVerificationResponse(boolean verificationRequired, String message) {}
 
+    // [#2 | Anh Đoàn] Đăng ký tài khoản học viên mới (201) hoặc gửi email xác nhận nếu đã ghi danh (202).
     // Bước 1 (Đăng ký học viên - cổng CLIENT): POST /api/v1/auth/register
     // - Endpoint công khai (permitAll trong SecurityConfig, yêu cầu Content-Type: application/json).
     // - Có 2 nhánh trả về:
@@ -68,6 +71,7 @@ public class AuthController {
         return respond(result.session(), HttpStatus.CREATED, request);
     }
 
+    // [#138 | Anh Đoàn] Xác nhận liên kết email một lần để tạo tài khoản và gắn lớp đã ghi danh.
     // Bước 2 (Xác nhận đăng ký tạm qua link email): POST /api/v1/auth/verify-registration
     // - Dành cho nhánh 202 Accepted ở trên khi học viên bấm link trong email (token dùng 1 lần, hạn 15 phút).
     // - Xác nhận thành công sẽ tạo tài khoản, tự động nối các lớp/ghi danh sẵn có và cấp JWT + cookie phiên.
@@ -77,6 +81,7 @@ public class AuthController {
         return respond(accounts.verifyRegistration(input, agent(request)), HttpStatus.OK, request);
     }
 
+    // [#8 | Anh Đoàn] Đổi mật khẩu bắt buộc lần đầu khi kích hoạt tài khoản nhân sự.
     // Chặng 2 (Kích hoạt tài khoản Staff lần đầu): POST /api/v1/auth/first-login-password
     // - Sau khi Staff đăng nhập bằng mật khẩu tạm ở /auth/login (nhận mustChangePassword=true, chưa có token/cookie),
     //   FE chuyển sang màn đổi mật khẩu lần đầu và gọi API này để đặt mật khẩu mới và nhận JWT + cookie ec_refresh_staff.
@@ -85,39 +90,46 @@ public class AuthController {
         return respond(accounts.firstPassword(input, agent(request)), HttpStatus.OK, request);
     }
 
+    // [#3 | Anh Đoàn] Khôi phục và lấy thông tin phiên hiện tại, vai trò và danh sách quyền.
     @GetMapping("/me")
     AuthUserSession me(@AuthenticationPrincipal SessionPrincipal current) {
         return current.user();
     }
 
+    // [#5 | Anh Đoàn] Xem hồ sơ cá nhân của nhân sự đang đăng nhập (/profile).
     @GetMapping("/me/profile")
     StaffProfileDto profile(@AuthenticationPrincipal SessionPrincipal current) {
         return accounts.profile(current.user());
     }
 
+    // [#6 | Anh Đoàn] Nhân sự tự cập nhật thông tin liên hệ được phép trên trang /profile.
     @PatchMapping("/me/profile")
     StaffProfileDto update(@AuthenticationPrincipal SessionPrincipal current, @Valid @RequestBody UpdateProfile input) {
         return accounts.update(current.user(), input);
     }
 
+    // [#7 | Anh Đoàn] Đổi mật khẩu khi đang đăng nhập (dùng chung STAFF & CLIENT).
     @PostMapping("/change-password")
     MessageResponse change(@AuthenticationPrincipal SessionPrincipal current, @Valid @RequestBody ChangePassword input) {
         accounts.changePassword(current, input);
         return new MessageResponse("Mật khẩu đã được cập nhật.");
     }
 
+    // [#9 | Anh Đoàn] Gửi email chứa liên kết đặt lại mật khẩu cho tài khoản đã tạo.
     @PostMapping("/forgot-password")
     MessageResponse forgot(@Valid @RequestBody ForgotPassword input) {
         accounts.forgot(input);
         return new MessageResponse("Đã gửi liên kết đặt lại mật khẩu.");
     }
 
+    // [#10 | Anh Đoàn] Đặt lại mật khẩu mới từ liên kết một lần (hạn 15 phút) và thu hồi phiên cũ.
     @PostMapping("/reset-password")
     MessageResponse reset(@Valid @RequestBody ResetPassword input) {
         accounts.reset(input);
         return new MessageResponse("Mật khẩu đã được đặt lại. Vui lòng đăng nhập lại.");
     }
 
+    // [#4 | Anh Đoàn] Đăng xuất, thu hồi phiên hiện tại và xóa cookie refresh.
     // Đăng xuất: thu hồi phiên (đánh dấu revoked_at) theo refresh cookie tương ứng với X-Portal và xóa cookie (maxAge=0).
     @PostMapping("/logout")
     ResponseEntity<MessageResponse> logout(@RequestHeader("X-Portal") String portal, HttpServletRequest request) {
@@ -127,6 +139,7 @@ public class AuthController {
                 .body(new MessageResponse("Đã đăng xuất."));
     }
 
+    // [#135 | Anh Đoàn] Gia hạn phiên đăng nhập bằng refresh cookie HttpOnly và xoay vòng token.
     // Gia hạn phiên: gửi kèm header X-Portal ("STAFF" | "CLIENT") và cookie HttpOnly chứa refresh token.
     // - Backend xoay vòng (rotate) refresh token mới trong DB và trả về JWT access token mới.
     @PostMapping("/refresh")

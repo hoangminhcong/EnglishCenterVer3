@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import static org.springframework.http.HttpStatus.*;
 
+// [Phụ trách: Đạt] Phase 04 · Quản lý chương trình ưu đãi/voucher và lịch sử áp dụng (API #140–144).
 @Service
 @Transactional(readOnly=true)
 public class PromotionService {
@@ -45,12 +46,14 @@ public class PromotionService {
         return new Program(r.id(), r.terms(), r.used(), r.everUsed(), PromotionPricing.state(r, OffsetDateTime.now(clock)));
     }
 
+    // [#140 | Đạt] Lấy danh sách ưu đãi kèm trạng thái hiển thị, cơ sở và giá tự động theo khóa/combo.
     public Catalog catalog(AuthUserSession user) {
         require(user, "courses.view");
         var rules = repository.list(false);
         return new Catalog(rules.stream().map(this::program).toList(), pricing.catalog(rules,true), repository.campuses());
     }
 
+    // [#144 | Đạt] Xem lịch sử sử dụng của một chương trình ưu đãi (học viên, lớp, mức giảm, thời điểm dùng/hủy).
     public List<Usage> history(AuthUserSession user, UUID id) {
         require(user, "courses.view");
         get(id,false);
@@ -86,6 +89,7 @@ public class PromotionService {
         return current;
     }
 
+    // [#141 (id == null), #142 (id != null) | Đạt] Tạo mới hoặc cập nhật chương trình ưu đãi (kiểm tra version, khóa mã/mức giảm nếu đã phát sinh lịch sử).
     @Transactional
     public Program save(AuthUserSession user, UUID id, Terms t) {
         boolean create = id==null;
@@ -115,6 +119,7 @@ public class PromotionService {
         return program(get(id,false));
     }
 
+    // [#143 | Đạt] Bật/tắt trạng thái cài đặt của chương trình ưu đãi (có kiểm tra version).
     @Transactional
     public Program change(AuthUserSession user, UUID id, Switch body) {
         require(user, "courses.update");

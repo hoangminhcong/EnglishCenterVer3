@@ -19,6 +19,7 @@ import tools.jackson.databind.ObjectMapper;
 
 import static org.springframework.http.HttpStatus.*;
 
+// [Phụ trách: Công] Phase 08 · Nghiệp vụ Giáo vụ quản lý học viên, hàng đợi xếp lớp, cam kết, duyệt bảo lưu và chuyển lớp (API #114–120).
 @Service
 @Transactional(readOnly = true)
 public class PlacementService {
@@ -34,23 +35,27 @@ public class PlacementService {
         this.clock = clock;
     }
 
+    // [Dùng chung Sale & Giáo vụ | Công] Chặn đăng ký/xếp lớp trùng khi học viên đang giữ chỗ hoặc đang học lớp khác.
     public void requireAvailable(UUID studentId, UUID leadId, String email, UUID excluded, boolean lock) {
         if (placements.hasOtherActiveEnrollment(studentId, leadId, email, excluded, lock)) {
             throw new ApiException(CONFLICT, "Học viên đã được xếp lớp hoặc đang học. Chưa thể đăng ký thêm khóa học.");
         }
     }
 
+    // [#114 | Công] Tra cứu danh sách học viên có phân trang (trạng thái ASSIGNED/STUDYING/ON_HOLD/STOPPED tính theo ngày VN).
     public StudentPage students(AuthUserSession user, StudentFilter filter, PageQuery page) {
         requireAcademic(user, "students.view");
         return placements.students(filter, page, user.permissions().contains("classes.transfer_students"));
     }
 
+    // [#115 | Công] Tra cứu hàng đợi xếp lớp (NEW/CONTINUE/RETAKE/RETURN/HOLD) và yêu cầu bảo lưu chờ duyệt.
     public QueuePage queue(AuthUserSession user, QueueFilter filter, PageQuery page) {
         requireAcademic(user, "class-placement.view");
         return placements.queue(filter, page, user.permissions().contains("student-status.manage"),
                 user.permissions().contains("class-placement.assign"));
     }
 
+    // [#116 | Công] Cập nhật trạng thái cam kết đầu ra (VALID/LOST) trên hồ sơ hàng đợi WAITING có kiểm tra version.
     @Transactional
     public QueueItem updateCommitment(AuthUserSession user, UUID queueId, UpdateCommitmentRequest input) {
         requireAcademic(user, "class-placement.assign");
@@ -67,6 +72,7 @@ public class PlacementService {
                 .orElseThrow();
     }
 
+    // [#117 | Công] Duyệt yêu cầu bảo lưu (APPROVE_HOLD): kiểm tra version và đồng bộ ON_HOLD sang enrollments, placement_queue, student_profiles.
     @Transactional
     public HoldResult resolveHold(AuthUserSession user, UUID requestId, ResolveHoldRequest input) {
         requireAcademic(user, "student-status.manage");
@@ -95,6 +101,7 @@ public class PlacementService {
         return new HoldResult("ON_HOLD");
     }
 
+    // [#118 | Công] Xem trước thông tin xếp lớp từ hàng đợi (tính phí học lại nếu RETAKE/RETURN+REPEAT và mất cam kết) hoặc chuyển lớp.
     public PlacementPreview preview(AuthUserSession user, PlacementPreviewRequest input) {
         boolean hasQueue = input.queueId() != null;
         boolean hasEnrollment = input.enrollmentId() != null;
@@ -122,6 +129,7 @@ public class PlacementService {
                 target.teacher(), enrollment.commitment(), 0L, enrollment.version());
     }
 
+    // [#119 | Công] Xác nhận xếp lớp từ hàng đợi (Idempotency-Key, khóa lớp kiểm tra sĩ số, đóng ghi danh cũ và tạo ghi danh mới).
     @Transactional
     public StudentEnrollment confirmPlacement(AuthUserSession user, PlacementConfirmRequest input, String key) {
         requireAcademic(user, "class-placement.assign");
@@ -170,6 +178,7 @@ public class PlacementService {
         return created;
     }
 
+    // [#120 | Công] Xếp lại/chuyển lớp cho học viên Đã xếp trước ngày khai giảng và ghi lịch sử class_transfer_history.
     @Transactional
     public StudentEnrollment transfer(AuthUserSession user, ClassTransferRequest input) {
         requireAcademic(user, "classes.transfer_students");
@@ -240,6 +249,7 @@ public class PlacementService {
         }
     }
 
+    // Tính phí học lại: mất giá niêm yết nếu học lại (RETAKE hoặc RETURN+REPEAT) kèm mất cam kết (LOST), ngược lại 0đ.
     private static long retakeFee(PlacementRepository.QueueState queue, PlacementRepository.TargetClass target) {
         boolean isRetake = "RETAKE".equals(queue.queueType())
                 || ("RETURN".equals(queue.queueType()) && "REPEAT".equals(queue.resumeMode()));

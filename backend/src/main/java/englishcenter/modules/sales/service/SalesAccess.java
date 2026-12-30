@@ -7,7 +7,7 @@ import englishcenter.modules.iam.dto.AuthUserSession;
 
 import static org.springframework.http.HttpStatus.*;
 
-// Tiện ích kiểm tra quyền truy cập và optimistic locking (version) dùng chung trong module sales.
+// [Phụ trách: Công] Phase 06 · Tiện ích kiểm tra quyền truy cập (SALES/OWN) và optimistic locking (version) dùng chung trong module sales.
 final class SalesAccess {
     private SalesAccess() {}
 

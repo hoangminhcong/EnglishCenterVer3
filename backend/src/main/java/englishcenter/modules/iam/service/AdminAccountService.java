@@ -24,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 import static englishcenter.common.normalization.ContactNormalizer.identifierKey;
 import static org.springframework.http.HttpStatus.*;
 
+// [Phụ trách: Anh Đoàn] Phase 02 · Nghiệp vụ Admin quản trị tài khoản nhân sự/học viên, khóa/mở khóa và cấp mật khẩu tạm (API #50–56).
 @Service
 public class AdminAccountService {
     private final AdminDirectory directory;
@@ -43,18 +44,21 @@ public class AdminAccountService {
         this.clock = clock;
     }
 
+    // [#50 | Anh Đoàn] Xem ma trận 5 vai trò nhân sự cố định và danh sách quyền đi kèm.
     @Transactional(readOnly = true)
     public Matrix roles(AuthUserSession user) {
         require(user, "roles.view");
         return directory.matrix();
     }
 
+    // [#51 | Anh Đoàn] Tra cứu danh sách tài khoản Nhân sự / Học viên theo bộ lọc và phân trang.
     @Transactional(readOnly = true)
     public Accounts list(AuthUserSession user, Filter filter, PageQuery page) {
         require(user, "accounts.view");
         return directory.list(filter, page);
     }
 
+    // [#52 | Anh Đoàn] Tạo tài khoản nhân sự mới, cấp mật khẩu tạm 20 ký tự và ghi audit log.
     // Bước 2 (Chặng 1 - Nghiệp vụ tạo tài khoản nhân sự):
     // Chạy toàn bộ trong 1 transaction; lỗi ở bất kỳ bước nào sẽ rollback cả 4 bảng.
     @Transactional
@@ -81,6 +85,7 @@ public class AdminAccountService {
         return new Created(directory.get(id), temporary);
     }
 
+    // [#53 | Anh Đoàn] Cập nhật thông tin/vai trò nhân sự (kiểm tra version, thu hồi phiên nếu đổi vai trò, ghi audit log).
     @Transactional
     public ManagedUserAccountDto update(SessionPrincipal caller, UUID id, Update input) {
         var actor = authorizeWrite(caller, id, "accounts.update");
@@ -104,6 +109,7 @@ public class AdminAccountService {
         return directory.get(id);
     }
 
+    // [#54 (lock=true), #55 (lock=false) | Anh Đoàn] Khóa hoặc mở khóa tài khoản nhân sự/học viên (thu hồi phiên khi khóa, ghi audit log).
     @Transactional
     public ManagedUserAccountDto changeStatus(SessionPrincipal caller, UUID id, boolean lock, StatusChange input) {
         var actor = authorizeWrite(caller, id, "accounts.lock");
@@ -124,6 +130,7 @@ public class AdminAccountService {
         return directory.get(id);
     }
 
+    // [#56 | Anh Đoàn] Cấp lại mật khẩu tạm mới cho nhân sự, bật mustChangePassword và thu hồi mọi phiên cũ.
     @Transactional
     public PasswordReset reset(SessionPrincipal caller, UUID id) {
         var actor = authorizeWrite(caller, id, "accounts.reset_password");

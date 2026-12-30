@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import static org.springframework.http.HttpStatus.FORBIDDEN;
 
+// [Phụ trách: Anh Đoàn] Phase 12 · Tổng hợp số liệu Dashboard và Báo cáo thống kê toàn trung tâm cho Admin (API #92–93).
 @Service
 @Transactional(readOnly = true)
 public class AdminReportService {
@@ -30,6 +31,7 @@ public class AdminReportService {
         this.clock = clock;
     }
 
+    // [#92 | Anh Đoàn] Tổng hợp KPI, biểu đồ ghi danh/doanh thu 6 tháng, phân bổ học viên theo khóa và trạng thái lớp cho Dashboard Admin.
     public DashboardOverview dashboard(AuthUserSession user, String rawPeriod) {
         requireAdmin(user, "dashboard.view");
         String period = "3m".equals(rawPeriod) ? "3m" : "6m";
@@ -113,6 +115,7 @@ public class AdminReportService {
                 classBreakdown);
     }
 
+    // [#93 | Anh Đoàn] Tổng hợp báo cáo tuyển sinh, doanh thu ghi danh, tỷ lệ chuyên cần theo cơ sở và xếp hạng đề thi TOEIC theo kỳ/cơ sở.
     public ReportsSummary reportsSummary(AuthUserSession user, UUID branchId, String rawPeriod) {
         requireAdmin(user, "reports.view");
         String period = "3m".equals(rawPeriod) ? "3m" : "6m";

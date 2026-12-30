@@ -18,7 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import static org.springframework.http.HttpStatus.*;
 
-// Xử lý nghiệp vụ khách hàng (Lead): dashboard, tìm kiếm, kiểm tra trùng, tạo/sửa và nhận khách từ web.
+// [Phụ trách: Công] Phase 06 · Xử lý nghiệp vụ khách hàng (Lead): dashboard, tìm kiếm, kiểm tra trùng, tạo/sửa và nhận khách từ web (API #94–100).
 @Service
 @Transactional(readOnly = true)
 public class LeadService {
@@ -30,7 +30,7 @@ public class LeadService {
         this.clock = clock;
     }
 
-    // #94 Thống kê khách hàng mới, số khách đã ghi danh và tỷ lệ chuyển đổi trong tháng hiện tại.
+    // [#94 | Công] Thống kê khách hàng mới, số khách đã ghi danh và tỷ lệ chuyển đổi trong tháng hiện tại.
     public Dashboard dashboard(AuthUserSession user) {
         SalesAccess.require(user, "sales.dashboard.view");
         // Lấy mốc [đầu tháng, đầu tháng sau) theo múi giờ của clock để lọc created_at.
@@ -38,7 +38,7 @@ public class LeadService {
         return leads.dashboard(user.userId(), start.toOffsetDateTime(), start.plusMonths(1).toOffsetDateTime());
     }
 
-    // #95 Lấy danh sách khách hàng có tìm kiếm và phân trang.
+    // [#95 | Công] Lấy danh sách khách hàng có tìm kiếm và phân trang.
     // Tầng Service chỉ kiểm tra quyền và quy tắc nghiệp vụ, KHÔNG tự lọc hay cắt trang trong RAM
     // mà truyền điều kiện xuống LeadRepository để PostgreSQL lọc/tìm/phân trang trực tiếp bằng SQL.
     public LeadList list(AuthUserSession user, Bucket bucket, String q, PageQuery page,
@@ -62,7 +62,7 @@ public class LeadService {
         return leads.list(user.userId(), bucket, q, page, availableOnly ? LocalDate.now(clock) : null, registrationId);
     }
 
-    // #96 Lấy chi tiết 1 khách hàng, đảm bảo thuộc quyền phụ trách (MINE) của Sale hiện tại.
+    // [#96 | Công] Lấy chi tiết 1 khách hàng, đảm bảo thuộc quyền phụ trách (MINE) của Sale hiện tại.
     public Lead detail(AuthUserSession user, UUID id) {
         SalesAccess.require(user, "sales.leads.view");
         return mine(user, id, false);
@@ -84,14 +84,14 @@ public class LeadService {
         }
     }
 
-    // #97 Chuẩn hóa SĐT/email rồi kiểm tra trùng lặp; khi sửa thì bỏ qua chính excludeId.
+    // [#97 | Công] Chuẩn hóa SĐT/email rồi kiểm tra trùng lặp; khi sửa thì bỏ qua chính excludeId.
     public Duplicates duplicates(AuthUserSession user, String phone, String email, UUID excludeId) {
         SalesAccess.require(user, "sales.leads.create", "sales.leads.update");
         if (excludeId != null) mine(user, excludeId, false);
         return leads.duplicates(ContactNormalizer.vietnamesePhone(phone), ContactNormalizer.identifierKey(email), excludeId);
     }
 
-    // #98 (id == null) Tạo mới khách hàng và #99 (id != null) Cập nhật khách hàng có kiểm tra version.
+    // [#98 (id == null), #99 (id != null) | Công] Tạo mới hoặc cập nhật khách hàng có kiểm tra version.
     @Transactional
     public Lead save(AuthUserSession user, UUID id, UpsertLeadRequest input) {
         boolean create = id == null;
@@ -109,7 +109,7 @@ public class LeadService {
         return mine(user, id, false);
     }
 
-    // #100 Nhận khách từ website: cập nhật có điều kiện để tránh 2 Sale cùng nhận 1 hồ sơ.
+    // [#100 | Công] Nhận khách từ website: cập nhật có điều kiện để tránh 2 Sale cùng nhận 1 hồ sơ.
     @Transactional
     public Lead claim(AuthUserSession user, UUID id) {
         SalesAccess.require(user, "sales.leads.update");

@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 
+// [Phụ trách: Anh Đoàn] Phase 05 · Nghiệp vụ Website công khai: ảnh theo vị trí, khung ca học, lịch khai giảng và form tư vấn (API #15–16, #20, #136).
 @Service
 @Transactional(readOnly = true)
 public class WebsiteService {
@@ -21,18 +22,22 @@ public class WebsiteService {
         this.website = website;
     }
 
+    // [#136 | Anh Đoàn] Lấy danh sách URL ảnh theo vị trí hiển thị và thông tin đề thi trang chủ.
     public SiteMedia siteMedia() {
         return website.siteMedia();
     }
 
+    // [#16 | Anh Đoàn] Lấy danh mục khung ca học chuẩn phục vụ lịch khai giảng và form tạo lớp.
     public List<ScheduleSlotDto> slots() {
         return website.slots();
     }
 
+    // [#15 | Anh Đoàn] Lấy danh sách lớp đã duyệt và công khai còn tuyển sinh theo cơ sở, khóa, tháng/năm.
     public List<PublicScheduleClassDto> schedules(UUID branchId, UUID courseId, Integer month, Integer year) {
         return website.schedules(branchId, courseId, month, year);
     }
 
+    // [#20 | Anh Đoàn] Tiếp nhận form tư vấn từ website, kiểm tra trùng/đang học mà không lộ thông tin và tạo lead WEB_UNASSIGNED cho Sale (Công).
     @Transactional
     public ConsultationResponse submit(UUID studentId, PublicConsultationRequest input) {
         UUID id = UUID.randomUUID();

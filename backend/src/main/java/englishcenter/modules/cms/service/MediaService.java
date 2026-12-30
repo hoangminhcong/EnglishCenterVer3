@@ -20,6 +20,7 @@ import static englishcenter.modules.cms.service.CmsAccess.requireAny;
 import static java.nio.charset.StandardCharsets.ISO_8859_1;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 
+// [Phụ trách: Anh Đoàn] Phase 03 · Quản lý tải lên (#88) và đọc nội dung nhị phân (#137) ảnh/âm thanh trong media_assets.
 @Service
 public class MediaService {
     private final MediaRepository media;
@@ -30,6 +31,7 @@ public class MediaService {
         this.clock = clock;
     }
 
+    // [#88 | Anh Đoàn] Xác thực loại tệp theo magic bytes, giới hạn dung lượng (ảnh <= 5 MiB, tổng <= 25 MiB), băm SHA-256 và lưu vào media_assets.
     public MediaAssetDto upload(AuthUserSession user, String category, MultipartFile file) {
         switch (category) {
             case "COURSE" -> requireAny(user, "courses.create", "courses.update");
@@ -73,6 +75,7 @@ public class MediaService {
         return asset;
     }
 
+    // [#137 | Anh Đoàn] Đọc dữ liệu nhị phân, MIME và SHA-256 của tệp media theo UUID.
     public Optional<MediaRepository.BinaryAsset> findBinary(UUID id) {
         return media.findBinaryById(id);
     }

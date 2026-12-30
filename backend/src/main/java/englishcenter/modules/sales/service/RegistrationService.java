@@ -31,7 +31,7 @@ import tools.jackson.databind.ObjectMapper;
 
 import static org.springframework.http.HttpStatus.*;
 
-// Xử lý nghiệp vụ ghi danh khóa lẻ/combo của Sale: chọn ưu đãi, xem trước, chốt giá, cập nhật và hủy.
+// [Phụ trách: Công] Phase 06 · Xử lý nghiệp vụ ghi danh khóa lẻ/combo của Sale: chọn ưu đãi, xem trước, chốt giá, cập nhật và hủy (API #101–107).
 @Service
 @Transactional(readOnly = true)
 public class RegistrationService {
@@ -61,7 +61,7 @@ public class RegistrationService {
         this.clock = clock;
     }
 
-    // #101 Lấy danh sách khóa lẻ/combo đang mở bán; nếu truyền leadId thì kiểm tra điều kiện ghi danh và trả các ưu đãi phù hợp.
+    // [#101 | Công] Lấy danh sách khóa lẻ/combo đang mở bán; nếu truyền leadId thì kiểm tra điều kiện ghi danh và trả các ưu đãi phù hợp.
     public Options options(AuthUserSession user, Kind kind, UUID courseId, UUID comboId,
                            UUID leadId, UUID registrationId) {
         SalesAccess.require(user, "sales.courses.view", "sales.registrations.create");
@@ -100,13 +100,13 @@ public class RegistrationService {
         return kind == Kind.COMBO ? comboId : courseId;
     }
 
-    // #102 Danh sách ghi danh đang hiệu lực của Sale theo tháng/năm và phân trang.
+    // [#102 | Công] Danh sách ghi danh đang hiệu lực của Sale theo tháng/năm và phân trang.
     public RegistrationList list(AuthUserSession user, Integer month, Integer year, PageQuery page) {
         SalesAccess.require(user, "sales.registrations.view");
         return registrations.list(user.userId(), month, year, page);
     }
 
-    // #103 Xem chi tiết 1 hồ sơ ghi danh đang hiệu lực (ENROLLED).
+    // [#103 | Công] Xem chi tiết 1 hồ sơ ghi danh đang hiệu lực (ENROLLED).
     public Registration detail(AuthUserSession user, UUID id) {
         SalesAccess.require(user, "sales.registrations.view");
         return active(user, id, false);
@@ -122,7 +122,7 @@ public class RegistrationService {
         return item;
     }
 
-    // #104 Xem trước thông tin lớp, cam kết đầu ra và học phí sau ưu đãi mà không khóa dòng hay ghi DB.
+    // [#104 | Công] Xem trước thông tin lớp, cam kết đầu ra và học phí sau ưu đãi mà không khóa dòng hay ghi DB.
     public Preview preview(AuthUserSession user, RegistrationRequest input) {
         var editing = input.registrationId()!=null;
         SalesAccess.require(user, editing ? "sales.registrations.update" : "sales.registrations.create");
@@ -185,7 +185,7 @@ public class RegistrationService {
         return new Prepared(view, lead, customer, classroom);
     }
 
-    // #105 Tạo ghi danh mới trong transaction; hỗ trợ Idempotency-Key để trả lại kết quả cũ nếu gửi lặp cùng nội dung.
+    // [#105 | Công] Tạo ghi danh mới trong transaction; hỗ trợ Idempotency-Key để trả lại kết quả cũ nếu gửi lặp cùng nội dung.
     @Transactional
     public Registration create(AuthUserSession user, RegistrationRequest input, String key) {
         SalesAccess.require(user, "sales.registrations.create");
@@ -205,7 +205,7 @@ public class RegistrationService {
         return created;
     }
 
-    // #106 Cập nhật ghi danh: kiểm tra version, chặn sửa nếu đã đối soát học phí, chặn đổi lớp sau ngày khai giảng hoặc đã có điểm.
+    // [#106 | Công] Cập nhật ghi danh: kiểm tra version, chặn sửa nếu đã đối soát học phí, chặn đổi lớp sau ngày khai giảng hoặc đã có điểm.
     @Transactional
     public Registration update(AuthUserSession user, UUID id, RegistrationRequest input) {
         SalesAccess.require(user, "sales.registrations.update");
@@ -254,7 +254,7 @@ public class RegistrationService {
         return active(user, id, false);
     }
 
-    // #107 Hủy ghi danh: kiểm tra version, chặn hủy nếu đã đối soát học phí hoặc học viên đã có điểm.
+    // [#107 | Công] Hủy ghi danh: kiểm tra version, chặn hủy nếu đã đối soát học phí hoặc học viên đã có điểm.
     @Transactional
     public Registration cancel(AuthUserSession user, UUID id, CancelRequest input) {
         SalesAccess.require(user, "sales.registrations.update");

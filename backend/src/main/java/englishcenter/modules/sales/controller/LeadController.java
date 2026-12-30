@@ -11,7 +11,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
-// API quản lý khách hàng tiềm năng (Lead) và dashboard hiệu suất của Sale.
+// [Phụ trách: Công] Phase 06 · Quản lý khách hàng tiềm năng (Lead) và dashboard hiệu suất của Sale (API #94–100).
 @RestController
 @RequestMapping("/staff/sales")
 public class LeadController {
@@ -21,13 +21,13 @@ public class LeadController {
         this.leads = leads;
     }
 
-    // #94 Xem chỉ số hiệu suất trong tháng của Sale đang đăng nhập.
+    // [#94 | Công] Xem chỉ số hiệu suất trong tháng của Sale đang đăng nhập.
     @GetMapping("/dashboard")
     Dashboard dashboard(@AuthenticationPrincipal SessionPrincipal caller) {
         return leads.dashboard(caller.user());
     }
 
-    // #95 Danh sách khách hàng theo bucket MINE (của mình) hoặc WEB_UNASSIGNED (từ web).
+    // [#95 | Công] Danh sách khách hàng theo bucket MINE (của mình) hoặc WEB_UNASSIGNED (từ web).
     // Ghép với @RequestMapping("/staff/sales") ở trên -> URL đầy đủ: GET /staff/sales/leads
     // Ví dụ gọi thực tế từ frontend: GET /staff/sales/leads?bucket=MINE&q=an&page=1&pageSize=20
     @GetMapping("/leads")
@@ -49,34 +49,34 @@ public class LeadController {
         return leads.list(caller.user(), bucket, q, page, availableOnly, registrationId);
     }
 
-    // #96 Chi tiết 1 hồ sơ khách hàng do Sale phụ trách (kèm version để kiểm tra khi cập nhật).
+    // [#96 | Công] Chi tiết 1 hồ sơ khách hàng do Sale phụ trách (kèm version để kiểm tra khi cập nhật).
     @GetMapping("/leads/{id}")
     Lead detail(@AuthenticationPrincipal SessionPrincipal caller, @PathVariable UUID id) {
         return leads.detail(caller.user(), id);
     }
 
-    // #97 Kiểm tra trùng SĐT hoặc email với hồ sơ khách hàng khác trước khi tạo/sửa.
+    // [#97 | Công] Kiểm tra trùng SĐT hoặc email với hồ sơ khách hàng khác trước khi tạo/sửa.
     @GetMapping("/leads/duplicates")
     Duplicates duplicates(@AuthenticationPrincipal SessionPrincipal caller, @RequestParam(required = false) String phone,
                           @RequestParam(required = false) String email, @RequestParam(required = false) UUID excludeLeadId) {
         return leads.duplicates(caller.user(), phone, email, excludeLeadId);
     }
 
-    // #98 Tạo hồ sơ khách hàng mới thủ công (gán thẳng vào bucket MINE của Sale hiện tại).
+    // [#98 | Công] Tạo hồ sơ khách hàng mới thủ công (gán thẳng vào bucket MINE của Sale hiện tại).
     @PostMapping("/leads")
     @ResponseStatus(HttpStatus.CREATED)
     Lead create(@AuthenticationPrincipal SessionPrincipal caller, @Valid @RequestBody UpsertLeadRequest body) {
         return leads.save(caller.user(), null, body);
     }
 
-    // #99 Cập nhật thông tin và nhu cầu học của khách hàng (bắt buộc khớp version).
+    // [#99 | Công] Cập nhật thông tin và nhu cầu học của khách hàng (bắt buộc khớp version).
     @PatchMapping("/leads/{id}")
     Lead update(@AuthenticationPrincipal SessionPrincipal caller, @PathVariable UUID id,
                 @Valid @RequestBody UpsertLeadRequest body) {
         return leads.save(caller.user(), id, body);
     }
 
-    // #100 Nhận phụ trách khách hàng đăng ký từ website (chuyển WEB_UNASSIGNED -> MINE).
+    // [#100 | Công] Nhận phụ trách khách hàng đăng ký từ website (chuyển WEB_UNASSIGNED -> MINE).
     @PostMapping("/leads/{id}/claim")
     Lead claim(@AuthenticationPrincipal SessionPrincipal caller, @PathVariable UUID id) {
         return leads.claim(caller.user(), id);

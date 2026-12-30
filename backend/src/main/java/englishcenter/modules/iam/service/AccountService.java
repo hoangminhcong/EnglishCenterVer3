@@ -22,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 import static englishcenter.common.normalization.ContactNormalizer.identifierKey;
 import static org.springframework.http.HttpStatus.*;
 
+// [Phụ trách: Anh Đoàn] Phase 01 · Nghiệp vụ xác thực, đăng ký học viên, đổi/khôi phục mật khẩu và hồ sơ cá nhân (API #1–2, #5–10, #138).
 @Service
 public class AccountService {
     private final AccountRepository accounts;
@@ -44,6 +45,7 @@ public class AccountService {
         this.dummyHash = encoder.encode(TokenSecrets.generate());
     }
 
+    // [#1 | Anh Đoàn] Nghiệp vụ đăng nhập dùng chung cho Học viên (CLIENT) và Nhân sự (STAFF).
     // Bước 2 (Nghiệp vụ đăng nhập - dùng chung cho cả Học viên CLIENT và Nhân sự STAFF):
     @Transactional
     public Renewal login(Login input, String agent) {
@@ -67,6 +69,7 @@ public class AccountService {
 
     public record RegisterResult(Renewal session, boolean verificationRequired, String message) {}
 
+    // [#2 | Anh Đoàn] Đăng ký học viên: tạo ngay (201) hoặc gửi email xác nhận nếu trùng email đã ghi danh (202).
     // Nghiệp vụ đăng ký học viên (chạy trong 1 transaction):
     @Transactional
     public RegisterResult register(RegisterStudentRequest input, String agent) {
@@ -99,6 +102,7 @@ public class AccountService {
         return new RegisterResult(refresh.start(user, false, agent), false, "Đăng ký thành công.");
     }
 
+    // [#138 | Anh Đoàn] Xác nhận liên kết đăng ký tạm qua email, tạo tài khoản, nối các ghi danh cũ và cấp phiên.
     // Nghiệp vụ xác nhận link đăng ký tạm (nhánh A ở trên):
     @Transactional
     public Renewal verifyRegistration(VerifyRegistration input, String agent) {
@@ -145,6 +149,7 @@ public class AccountService {
         return account.get();
     }
 
+    // [#8 | Anh Đoàn] Kích hoạt tài khoản nhân sự bằng đổi mật khẩu lần đầu và cấp JWT + cookie phiên.
     // Chặng 2 (Nghiệp vụ kích hoạt tài khoản Staff khi đăng nhập lần đầu):
     @Transactional
     public Renewal firstPassword(FirstPassword input, String agent) {
@@ -161,6 +166,7 @@ public class AccountService {
                 false, agent);
     }
 
+    // [#7 | Anh Đoàn] Đổi mật khẩu khi đang đăng nhập, kiểm tra mật khẩu cũ và thu hồi các phiên khác.
     @Transactional
     public void changePassword(SessionPrincipal current, ChangePassword input) {
         UUID id = current.user().userId();
@@ -171,6 +177,7 @@ public class AccountService {
         replacePassword(id, input.newPassword(), hash, false, current.sessionId());
     }
 
+    // [#9 | Anh Đoàn] Tạo token đặt lại mật khẩu (hạn 15 phút) và gửi email sau khi commit transaction.
     @Transactional
     public void forgot(ForgotPassword input) {
         String email = identifierKey(input.email());
@@ -183,6 +190,7 @@ public class AccountService {
         mail.resetAfterCommit(email, token);
     }
 
+    // [#10 | Anh Đoàn] Tiêu thụ token đặt lại mật khẩu một lần, cập nhật mật khẩu mới và thu hồi mọi phiên.
     @Transactional
     public void reset(ResetPassword input) {
         UUID id = accounts.consumeReset(TokenSecrets.hash(input.token()), clock.instant())
@@ -190,10 +198,12 @@ public class AccountService {
         replacePassword(id, input.newPassword(), accounts.currentHash(id), false, null);
     }
 
+    // [#5 | Anh Đoàn] Lấy hồ sơ cá nhân của nhân sự đang đăng nhập.
     public StaffProfileDto profile(AuthUserSession user) {
         return accounts.profile(user);
     }
 
+    // [#6 | Anh Đoàn] Cập nhật họ tên/SĐT cá nhân của nhân sự (có kiểm tra version).
     @Transactional
     public StaffProfileDto update(AuthUserSession user, UpdateProfile input) {
         String fullName = input.fullName() == null ? null : input.fullName().strip();

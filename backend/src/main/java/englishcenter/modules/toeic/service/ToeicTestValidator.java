@@ -5,6 +5,7 @@ import java.util.*;
 
 import englishcenter.modules.toeic.dto.ToeicAuthoringDtos.*;
 
+// [Phụ trách: Anh Đoàn] Phase 11 · Bộ chuẩn hóa cấu trúc 7 Part, đánh lại số câu hỏi và kiểm định điều kiện xuất bản đề thi TOEIC.
 public final class ToeicTestValidator {
     private ToeicTestValidator() {}
 
@@ -85,6 +86,7 @@ public final class ToeicTestValidator {
         return errors;
     }
 
+    // Chuẩn hóa 7 Part, đánh số lại thứ tự câu hỏi và map lại UUID (sinh mới toàn bộ nếu freshUuids=true khi clone/publish v2+).
     public static NormalizedContent renumberAndNormalize(List<AuthoringTestPart> rawParts,
             Map<String, AuthoringAnswerKey> rawKeys, boolean freshUuids) {
         Map<Integer, AuthoringTestPart> byNumber = new HashMap<>();
@@ -165,6 +167,7 @@ public final class ToeicTestValidator {
         return new NormalizedContent(List.copyOf(outParts), Map.copyOf(normalizedKeys), questionSeq);
     }
 
+    // Kiểm định toàn bộ điều kiện bắt buộc trước khi xuất bản đề thi TOEIC (media, đoạn văn Part 6–7, ảnh Part 1, audio Listening, đáp án đúng).
     public static List<String> validateForPublish(String thumbnailUrl, List<AuthoringTestPart> parts,
             Map<String, AuthoringAnswerKey> answerKeys) {
         List<String> errors = new ArrayList<>();

@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import static org.springframework.http.HttpStatus.*;
 
+// [Phụ trách: Anh Đoàn] Phase 04 / 05 · Nghiệp vụ danh mục khóa học, combo (#68–73), khóa học công khai (#13–14) và cung cấp gói đăng ký cho Sale.
 @Service
 @Transactional(readOnly = true)
 public class CourseService {
@@ -28,15 +29,18 @@ public class CourseService {
         this.courses = courses;
     }
 
+    // [#13 | Anh Đoàn] Lấy danh sách khóa học ACTIVE hiển thị trên Website công khai (lọc theo featured nếu có).
     public List<CourseRecord> publicCourses(Boolean featured) {
         return courses.list(CourseStatus.ACTIVE).stream()
                 .filter(course -> featured == null || course.isFeatured() == featured).toList();
     }
 
+    // [#14 | Anh Đoàn] Xem chi tiết 1 khóa học ACTIVE theo slug (kèm nội dung trang chi tiết details).
     public CourseRecord publicCourse(String slug) {
         return courses.activeCourse(slug).orElseThrow(() -> new ApiException(NOT_FOUND, "Không tìm thấy khóa học."));
     }
 
+    // [Dùng bởi #101 (Sale) | Anh Đoàn] Trả danh sách khóa lẻ hoặc combo đang ACTIVE phục vụ bước chọn sản phẩm ghi danh.
     public List<Offer> registrationOffers(boolean combos) {
         var active = courses.list(CourseStatus.ACTIVE);
         if (!combos) return active.stream().map(course -> offer(null, List.of(course))).toList();
@@ -47,6 +51,7 @@ public class CourseService {
                 .map(c -> offer(c, c.courseIds().stream().map(byId::get).toList())).toList();
     }
 
+    // [Dùng bởi #104–106 (Sale) | Anh Đoàn] Tải thông tin khóa lẻ/combo đang mở bán (có tùy chọn khóa dòng khi chốt ghi danh).
     public Offer registrationOffer(UUID id, boolean combo, boolean lock) {
         var unavailable = new ApiException(CONFLICT, "Khóa học hoặc combo không còn mở đăng ký.");
         ComboHeader header = combo ? courses.offerCombo(id, lock)
@@ -69,6 +74,7 @@ public class CourseService {
                         first.id(), ids, steps, combo.version(), first.minEntryScore());
     }
 
+    // [#68 | Anh Đoàn] Admin hoặc Giáo vụ xem danh sách khóa học (Admin không truyền context sẽ nhận thêm details và version).
     public List<CourseRecord> list(AuthUserSession user, CourseContext context, CourseStatus status) {
         require(user, true, "courses.view", "classes.view", "course-content.view", "training.view", "toeic_config.view");
         if (context == CourseContext.CLASS_CREATE) {
@@ -78,6 +84,7 @@ public class CourseService {
         return courses.list(status, context == null && "ADMIN".equals(user.role()));
     }
 
+    // [#69 (id == null), #70 (id != null) | Anh Đoàn] Admin tạo hoặc cập nhật khóa học và nội dung details (kiểm tra điểm đầu ra, URL media và version).
     @Transactional
     public CourseRecord save(AuthUserSession user, UUID id, UpsertCourseRequest input) {
         boolean create = id == null;
@@ -118,11 +125,13 @@ public class CourseService {
         }
     }
 
+    // [#71 | Anh Đoàn] Admin xem danh sách toàn bộ combo khóa học.
     public List<CourseComboRecord> combos(AuthUserSession user) {
         require(user, false, "courses.view");
         return courses.combos();
     }
 
+    // [#72 (id == null), #73 (id != null) | Anh Đoàn] Admin tạo hoặc sửa combo (tối thiểu 2 khóa khác nhau, kiểm tra version và thứ tự lộ trình).
     @Transactional
     public CourseComboRecord saveCombo(AuthUserSession user, UUID id, UpsertCourseComboRequest input) {
         boolean create = id == null;

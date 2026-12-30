@@ -25,6 +25,7 @@ import org.springframework.stereotype.Service;
  * Uses pipe-separated rows (en|pos|synonyms|vi|ipa) instead of verbose JSON
  * to cut output tokens by ~65% and speed up inference significantly.
  */
+// [Phụ trách: Anh Đoàn] Phase 13 · Tích hợp Cerebras AI để tra cứu IPA/POS (có cache RAM), tách văn bản từ vựng và quét ảnh trang vở.
 @Service
 public class VocabularyEnrichmentService {
     private static final int MAX_CACHE_ENTRIES = 5000;
@@ -80,6 +81,7 @@ public class VocabularyEnrichmentService {
 
     public record WordDraft(String en, String vi, String pos, String ipa, String synonyms, String clue) {}
 
+    // Tra cứu IPA và POS theo từng batch (ưu tiên lấy từ cache trong RAM trước khi gọi Cerebras).
     public Map<String, LookupTermItem> lookupTerms(List<String> rawTerms) {
         Map<String, LookupTermItem> results = new LinkedHashMap<>();
         if (rawTerms == null || rawTerms.isEmpty()) {
@@ -128,6 +130,7 @@ public class VocabularyEnrichmentService {
         return results;
     }
 
+    // Tự động điền IPA và POS còn trống cho danh sách từ mới trước khi lưu vào DB.
     public List<WordDraft> enrichMissing(List<WordDraft> drafts, int maxIpaLen, int maxPosLen) {
         if (drafts.isEmpty() || !cerebras.isConfigured()) {
             return drafts;
@@ -162,6 +165,7 @@ public class VocabularyEnrichmentService {
         return enriched;
     }
 
+    // Tách danh sách từ vựng từ văn bản dán tự do/OCR qua Cerebras theo định dạng gọn phân tách bằng dấu '|'.
     public List<VocabWordInput> parseRawVocabularyText(String rawText, int maxEnLen, int maxViLen, int maxIpaLen) {
         if (rawText == null || rawText.isBlank() || !cerebras.isConfigured()) {
             return List.of();
@@ -177,6 +181,7 @@ public class VocabularyEnrichmentService {
         return finalizeParsedEntries(parsePipeEntries(response.get(), maxEnLen, maxViLen, maxIpaLen), maxIpaLen);
     }
 
+    // Đọc ảnh chụp sổ từ vựng bằng Vision AI và chuẩn hóa thành danh sách từ (kèm cache IPA/POS).
     public List<VocabWordInput> scanVocabularyImage(String imageDataUrl, int maxEnLen, int maxViLen, int maxIpaLen) {
         if (imageDataUrl == null || !imageDataUrl.startsWith("data:image/") || !cerebras.isConfigured()) {
             return List.of();

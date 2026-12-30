@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import static org.springframework.http.HttpStatus.*;
 
+// [Phụ trách: Công] Phase 09 · Nghiệp vụ Portal Giảng viên: theo dõi lớp, điểm danh, giao/chấm BTVN và bảng điểm MID/FINAL (API #126–134, #139).
 @Service
 @Transactional(readOnly = true)
 public class TeacherService {
@@ -25,6 +26,7 @@ public class TeacherService {
         this.teacher = teacher;
     }
 
+    // [#139 | Công] Tổng hợp tiến độ lớp, chuyên cần, BTVN, trạng thái cam kết (AT_RISK/LOST) và điểm MID/FINAL.
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public ClassProgress classProgress(AuthUserSession user, UUID classId) {
         UUID teacherId = requireTeacher(user, "teacher.classes.view");
@@ -40,6 +42,7 @@ public class TeacherService {
         return new ClassProgress(summary, students, studentsToWatch);
     }
 
+    // [#126 | Công] Tải danh sách học viên cần điểm danh của 1 buổi học thuộc lớp Giảng viên phụ trách.
     public AttendanceSheet attendance(AuthUserSession user, UUID sessionId) {
         UUID teacherId = requireTeacher(user, "attendance.view");
         var session = teacher.findSessionOwner(sessionId)
@@ -50,6 +53,7 @@ public class TeacherService {
         return new AttendanceSheet(teacher.attendanceEntries(session.classId(), sessionId));
     }
 
+    // [#127 | Công] Lưu điểm danh hàng loạt cả buổi học (kiểm tra trùng HV, version và tự ghi attendance_audit_logs).
     @Transactional
     public SaveAttendanceResponse saveAttendance(AuthUserSession user, SaveAttendanceRequest input) {
         UUID teacherId = requireTeacherAny(user, "attendance.create", "attendance.update");
@@ -96,6 +100,7 @@ public class TeacherService {
         return new SaveAttendanceResponse(input.sessionId());
     }
 
+    // [#128 | Công] Lấy danh sách bài tập đã giao của lớp và bảng bài nộp/chấm điểm theo assignmentId (nếu truyền).
     public AssignmentBoard assignments(AuthUserSession user, UUID classId, UUID assignmentId) {
         UUID teacherId = requireTeacher(user, "assignments.view");
         verifyClassOwner(teacherId, classId);
@@ -110,6 +115,7 @@ public class TeacherService {
         return new AssignmentBoard(list, count, teacher.submissionRoster(classId, assignmentId));
     }
 
+    // [#129 | Công] Tạo BTVN mới (số thứ tự duy nhất theo lớp) và tự khởi tạo bản ghi bài nộp cho toàn bộ HV trong lớp.
     @Transactional
     public ClassAssignment createAssignment(AuthUserSession user, CreateAssignmentRequest input) {
         UUID teacherId = requireTeacher(user, "assignments.create");
@@ -128,6 +134,7 @@ public class TeacherService {
         return teacher.findAssignment(id).orElseThrow();
     }
 
+    // [#130 | Công] Chỉnh sửa số thứ tự và nội dung BTVN đã giao (kiểm tra quyền chủ lớp, version và chống trùng số thứ tự).
     @Transactional
     public ClassAssignment updateAssignment(AuthUserSession user, UUID assignmentId, UpdateAssignmentRequest input) {
         UUID teacherId = requireTeacher(user, "assignments.update");
@@ -153,6 +160,7 @@ public class TeacherService {
         return teacher.findAssignment(assignmentId).orElseThrow();
     }
 
+    // [#131 | Công] Chấm điểm & nhận xét BTVN cho từng học viên (PASS/FAIL/COMPLETED/MISSING, có kiểm tra version).
     @Transactional
     public SubmissionRosterItem gradeSubmission(AuthUserSession user, UUID assignmentId, UUID enrollmentId,
             GradeSubmissionRequest input) {
@@ -183,6 +191,7 @@ public class TeacherService {
         return teacher.findSubmissionItem(assignmentId, enrollmentId).orElseThrow();
     }
 
+    // [#132 | Công] Xem bảng điểm kiểm tra chính thức (MID/FINAL) của lớp kèm quyền thêm/sửa.
     public Gradebook grades(AuthUserSession user, UUID classId, ExamCategory category) {
         UUID teacherId = requireTeacher(user, "grades.view");
         verifyClassOwner(teacherId, classId);
@@ -190,6 +199,7 @@ public class TeacherService {
                 user.permissions().contains("grades.update")));
     }
 
+    // [#133 | Công] Nhập điểm MID/FINAL 8 phần TOEIC, quy đổi LC/RC, ghi grade_audit_logs và tự đẩy vào placement_queue khi nhập FINAL.
     @Transactional
     public ExamGradeRow createGrades(AuthUserSession user, CreateGradesRequest input) {
         UUID teacherId = requireTeacher(user, "grades.create");
@@ -218,6 +228,7 @@ public class TeacherService {
         return teacher.findGradeRow(firstCreatedId, user.permissions().contains("grades.update")).orElseThrow();
     }
 
+    // [#134 | Công] Sửa điểm kiểm tra MID/FINAL (kiểm tra version, quy đổi lại điểm và ghi lịch sử grade_audit_logs).
     @Transactional
     public ExamGradeRow updateGrade(AuthUserSession user, UUID gradeId, UpdateGradeRequest input) {
         UUID teacherId = requireTeacher(user, "grades.update");
@@ -241,6 +252,7 @@ public class TeacherService {
         return teacher.findGradeRow(gradeId, true).orElseThrow();
     }
 
+    // Tự động đẩy học viên vào hàng đợi xếp lớp sau khi có điểm FINAL: RETAKE nếu chưa đạt passing_score, CONTINUE nếu đạt và thuộc combo.
     private void enqueueAfterFinal(TeacherRepository.EnrollmentRef enrollment, int totalScore) {
         int passing = teacher.coursePassingScore(enrollment.courseId()).orElse(0);
         boolean passed = totalScore >= passing;
