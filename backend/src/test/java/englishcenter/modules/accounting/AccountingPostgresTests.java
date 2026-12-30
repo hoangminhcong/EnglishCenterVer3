@@ -27,7 +27,9 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.matchesPattern;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -137,10 +139,30 @@ class AccountingPostgresTests {
     private void assertRequests(UUID enrollment, int expected) throws Exception {
         login("STUDENT");
         for (String type : List.of("REPEAT", "HOLD", "RETURN", "CONTINUE")) {
-            send(post("/support-requests"), Map.of("enrollmentId", enrollment, "requestType", type,
+            var result = send(post("/support-requests"), Map.of("enrollmentId", enrollment, "requestType", type,
                     "desiredBranchId", branch, "desiredShift", "18h", "desiredScheduleDays", "2-4-6",
                     "resumeMode", "CONTINUE")).andExpect(status().is(expected));
+            if (expected == 201) result.andExpect(jsonPath("$.requestCode").value(matchesPattern("YC[0-9]{4,}")));
         }
+    }
+
+    @Test
+    void studentAndClaimedLeadShareOneSeriesAndLinkingUsesTheProfileCode() {
+        var student = createStudent();
+        var lead = UUID.randomUUID();
+        db.update("INSERT INTO leads(id, full_name) VALUES (?, 'Test')", lead);
+        String code = db.queryForObject("SELECT student_code FROM student_profiles WHERE id=?", String.class, student);
+        assertEquals("HV10000", db.queryForObject("SELECT business_code('HV',10000)", String.class));
+        assertEquals(1, db.update("""
+                UPDATE leads SET bucket='MINE',owner_user_id=?,student_code='HV-' || id
+                WHERE id=? AND student_code IS NULL
+                """, sale, lead));
+        assertTrue(db.queryForObject("""
+                SELECT student_code ~ '^HV[0-9]{4,}$' AND substring(student_code,3)::bigint > ?
+                FROM leads WHERE id=?
+                """, Boolean.class, Long.parseLong(code.substring(2)), lead));
+        db.update("UPDATE leads SET linked_student_id=? WHERE id=?", student, lead);
+        assertEquals(code, db.queryForObject("SELECT student_code FROM leads WHERE id=?", String.class, lead));
     }
 
     @Test
@@ -388,12 +410,14 @@ class AccountingPostgresTests {
                 String.class, UUID.fromString(id)));
         send(post(ROOT + "refunds"), Map.of("id",UUID.randomUUID(),"enrollmentId",id,"method","BANK",
                 "amountVnd",tuition,"reason","Test")).andExpect(status().isConflict());
-        send(get(path), null).andExpect(jsonPath("$.items.length()").value(2));
+        send(get(path), null).andExpect(jsonPath("$.items.length()").value(2))
+                .andExpect(jsonPath("$.items[?(@.status=='REFUND')].code").value(contains(matchesPattern("HT[0-9]{4,}"))));
         var expense = Map.of("id",UUID.randomUUID(),"category","RENT","method","BANK",
                 "amountVnd",2000,"description","Test");
         send(post(ROOT + "expenses"), expense).andExpect(status().isNoContent());
         send(post(ROOT + "expenses"), expense).andExpect(status().isConflict());
         send(get(ROOT + "expenses?month=" + month), null).andExpect(jsonPath("$.bank").value(tuition - 2000))
+                .andExpect(jsonPath("$.items[0].code").value(matchesPattern("PC[0-9]{4,}")))
                 .andExpect(jsonPath("$.cash").value(-1000));
         send(get(ROOT + "overview?month=" + month), null).andExpect(status().isOk())
                 .andExpect(jsonPath("$.products[0].income").value(tuition));
@@ -480,11 +504,13 @@ class AccountingPostgresTests {
         login("ACCOUNTANT");
         String payments = ROOT + "payments?month=" + month;
         send(get(payments), null).andExpect(status().isOk()).andExpect(jsonPath("$.items[0].method").value("BANK"))
+                .andExpect(jsonPath("$.items[0].code").value(matchesPattern("GD[0-9]{4,}")))
                 .andExpect(jsonPath("$.items[0].originalVnd").value(original))
                 .andExpect(jsonPath("$.items[0].amountVnd").value(net));
         send(post(ROOT + "payments/" + id + "/approve"), Map.of("version", 2, "method", "BANK", "reference", id))
                 .andExpect(status().isNoContent());
         send(get(payments), null).andExpect(jsonPath("$.items[0].originalVnd").value(original))
+                .andExpect(jsonPath("$.items[0].code").value(matchesPattern("PT[0-9]{4,}")))
                 .andExpect(jsonPath("$.items[0].amountVnd").value(net));
         send(get(payroll), null).andExpect(jsonPath("$.lines[?(@.role=='SALES')].revenue").value(contains(net)));
         send(post(ROOT + "refunds"), Map.of("id", UUID.randomUUID(), "enrollmentId", id, "method", "BANK",

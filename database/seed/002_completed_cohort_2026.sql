@@ -1,5 +1,5 @@
 -- Dữ liệu minh họa riêng cho DB có lộ trình FD → BG → CB → SUB.
--- Chạy một lần bằng psql -v ON_ERROR_STOP=1. Mã duy nhất ngăn chạy trùng.
+-- Chạy sau migration 019 bằng psql -v ON_ERROR_STOP=1. Mã lớp ngăn chạy trùng.
 BEGIN;
 SET LOCAL TIME ZONE 'Asia/Ho_Chi_Minh';
 SET LOCAL lock_timeout='4s';
@@ -23,7 +23,8 @@ DECLARE
     combo uuid;
     next_course uuid;
     queue_kind text;
-    code_hv text;
+    cohort_ids uuid[] := '{}';
+    registration_ids uuid[] := '{}';
     score int;
     req uuid;
 BEGIN
@@ -61,7 +62,6 @@ BEGIN
         IF lesson_count<>24 THEN RAISE EXCEPTION 'Thiếu buổi học'; END IF;
 
         FOR j IN 1..10 LOOP
-            code_hv := 'DEMO26-'||CASE WHEN j<=3 THEN 1 ELSE i END||'-'||lpad(j::text,2,'0');
             prior := NULL;
             combo := NULL;
             next_course := NULL;
@@ -80,23 +80,27 @@ BEGIN
             END IF;
             IF i>1 AND j<=3 THEN
                 SELECT e.student_id,e.id INTO STRICT sid,prior FROM enrollments e
-                JOIN student_profiles sp ON sp.id=e.student_id JOIN classes c ON c.id=e.class_id
-                WHERE sp.student_code=code_hv AND c.class_code=codes[i-1] AND c.end_date<first_day;
+                JOIN classes c ON c.id=e.class_id
+                WHERE e.student_id=cohort_ids[j] AND c.class_code=codes[i-1] AND c.end_date<first_day;
             ELSE
-                INSERT INTO student_profiles(student_code,full_name,email,branch_id,learning_status,note,created_at)
-                VALUES(code_hv,names[j]||' (Mẫu '||i||')',lower(code_hv)||'@example.test',
+                INSERT INTO student_profiles(full_name,email,branch_id,learning_status,note,created_at)
+                VALUES(CASE WHEN i=1 THEN names[j] ELSE
+                    (ARRAY['Nguyễn','Trịnh','Dương','Lâm'])[i]||substr(names[j],strpos(names[j],' ')) END,
+                       lower(codes[i])||'-'||j||'@example.test',
                        branch,CASE WHEN j<=3 OR queue_kind IS NULL THEN 'COMPLETED'
-                                   ELSE 'WAITING_PLACEMENT' END,'Dữ liệu mẫu 2026',first_day-10)
+                                   ELSE 'WAITING_PLACEMENT' END,'Hồ sơ mô phỏng đào tạo 2026',first_day-10)
                 RETURNING id INTO sid;
+                cohort_ids := array_append(cohort_ids,sid);
             END IF;
-            INSERT INTO enrollments(enrollment_code,student_id,class_id,course_id,branch_id,kind,combo_id,
+            INSERT INTO enrollments(student_id,class_id,course_id,branch_id,kind,combo_id,
                     previous_enrollment_id,commitment_status,academic_status,registered_at,ended_at,note,created_at)
-            VALUES('DEMO26-'||codes[i]||'-'||j,sid,cls,course.id,branch,
+            VALUES(sid,cls,course.id,branch,
                    CASE WHEN combo IS NULL THEN 'SINGLE' ELSE 'COMBO' END,combo,prior,
                    CASE WHEN j=8 THEN 'LOST' ELSE 'VALID' END,
                    CASE WHEN j=9 THEN 'ON_HOLD' ELSE 'COMPLETED' END,first_day-5,
-                   CASE WHEN j<>9 THEN last_day+time '20:00' END,'Dữ liệu mẫu 2026',first_day-5)
+                   CASE WHEN j<>9 THEN last_day+time '20:00' END,'Ghi danh mô phỏng đào tạo 2026',first_day-5)
             RETURNING id INTO eid;
+            registration_ids := array_append(registration_ids,eid);
             IF prior IS NOT NULL THEN
                 UPDATE placement_queue SET status='RESOLVED',resolved_enrollment_id=eid
                 WHERE enrollment_id=prior AND queue_type='CONTINUE' AND target_course_id=course.id
@@ -122,13 +126,13 @@ BEGIN
             END LOOP;
 
             IF j=9 THEN
-                INSERT INTO student_academic_requests(request_code,student_id,enrollment_id,current_class_id,
+                INSERT INTO student_academic_requests(student_id,enrollment_id,current_class_id,
                         current_course_id,request_type,desired_branch_id,status,reason,created_at,reviewed_at)
-                VALUES(code_hv||'-H',sid,eid,cls,course.id,'HOLD',branch,'APPROVED','Bảo lưu giữa khóa',
+                VALUES(sid,eid,cls,course.id,'HOLD',branch,'APPROVED','Bảo lưu giữa khóa',
                        first_day+26,first_day+27);
-                INSERT INTO student_academic_requests(request_code,student_id,enrollment_id,current_class_id,
+                INSERT INTO student_academic_requests(student_id,enrollment_id,current_class_id,
                         current_course_id,request_type,desired_branch_id,reason,created_at)
-                VALUES(code_hv||'-R',sid,eid,cls,course.id,'RETURN',branch,'Xin học lại sau bảo lưu',last_day+1)
+                VALUES(sid,eid,cls,course.id,'RETURN',branch,'Xin học lại sau bảo lưu',last_day+1)
                 RETURNING id INTO req;
             END IF;
             IF queue_kind IS NOT NULL THEN
@@ -139,10 +143,10 @@ BEGIN
             END IF;
         END LOOP;
     END LOOP;
-    IF (SELECT count(*) FROM enrollments WHERE enrollment_code LIKE 'DEMO26-%')<>40
-       OR (SELECT count(*) FROM student_profiles WHERE student_code LIKE 'DEMO26-%')<>31
-       OR (SELECT count(*) FROM placement_queue p JOIN enrollments e ON e.id=p.enrollment_id
-           WHERE e.enrollment_code LIKE 'DEMO26-%' AND p.status='WAITING')<>22 THEN
+    IF (SELECT count(*) FROM enrollments WHERE id=ANY(registration_ids))<>40
+       OR (SELECT count(*) FROM student_profiles WHERE id=ANY(cohort_ids))<>31
+       OR (SELECT count(*) FROM placement_queue p
+           WHERE p.enrollment_id=ANY(registration_ids) AND p.status='WAITING')<>22 THEN
         RAISE EXCEPTION 'Số lượng hồ sơ không đúng';
     END IF;
 END
